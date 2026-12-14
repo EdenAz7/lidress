@@ -378,6 +378,19 @@ revoke execute on function public.expire_stale() from public, anon;
 revoke execute on function public.handle_new_user() from public, anon, authenticated;
 grant execute on function public.expire_stale() to authenticated;
 
+
+-- ---------------------------------------------------------------- API access (explicit, since new tables are not exposed automatically)
+grant usage on schema public to anon, authenticated;
+grant select on public.profiles, public.listings, public.listing_images to anon, authenticated;
+grant update (first_name, city, bio, avatar_url) on public.profiles to authenticated;
+grant select on public.profile_private to authenticated;
+grant update (phone, marketing_opt_in) on public.profile_private to authenticated;
+grant insert, update, delete on public.listings, public.listing_images to authenticated;
+grant select, insert, delete on public.favorites to authenticated;
+grant select, insert, update, delete on public.blocks to authenticated;
+grant select on public.rentals to authenticated;
+grant select, insert on public.messages to authenticated;
+
 -- ---------------------------------------------------------------- storage for photos
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('listing-images', 'listing-images', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
