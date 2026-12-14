@@ -1,6 +1,6 @@
 import { supabase } from './supabase.js';
 
-export const LISTING_FIELDS = 'id, owner_id, title, description, category, size, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, area_note, buffer_days, status, is_sample, created_at, listing_images(id, url, position), owner:profiles(first_name, city, created_at)';
+export const LISTING_FIELDS = 'id, owner_id, title, description, category, size, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, area_note, buffer_days, status, is_sample, created_at, listing_images(id, url, position), owner:profiles!listings_owner_id_fkey(first_name, city, created_at)';
 
 export async function fetchListings({ category, sizes, city, min, max, q, ids, excludeOwner, limit = 60 } = {}) {
   let query = supabase.from('listings').select(LISTING_FIELDS).eq('status', 'active').order('created_at', { ascending: false }).limit(limit);

@@ -1,3 +1,3 @@
-// Supabase project settings. The publishable (anon) key is meant to be public; the database is protected by row level security.
-export const SUPABASE_URL = '';
-export const SUPABASE_KEY = '';
+// Supabase project connection (public values: URL + publishable key)
+export const SUPABASE_URL = 'https://tbqlrlnftwwufwmdmybt.supabase.co';
+export const SUPABASE_KEY = 'sb_publishable_9FcztmLWoPzxOb4fH9AFBQ_CpwECBVI';
