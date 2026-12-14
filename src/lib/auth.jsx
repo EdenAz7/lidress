@@ -13,7 +13,7 @@ export function AuthProvider({ children }) {
     if (!uid) { setProfile(null); return; }
     const [{ data: p }, { data: pp }] = await Promise.all([
       supabase.from('profiles').select('id, first_name, city, bio, avatar_url, created_at').eq('id', uid).maybeSingle(),
-      supabase.from('profile_private').select('phone, marketing_opt_in, is_admin').eq('id', uid).maybeSingle(),
+      supabase.from('profile_private').select('phone, marketing_opt_in, staff_role, suspended_at, suspended_reason').eq('id', uid).maybeSingle(),
     ]);
     setProfile(p ? { ...p, ...(pp || {}) } : null);
   }, []);

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { Heart, Loader, ErrorBox, Empty, Chip } from '../components/ui.jsx';
+import ReportSheet from '../components/ReportSheet.jsx';
 import { fetchListing } from '../lib/api.js';
 import { errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -14,6 +15,7 @@ export default function Listing() {
   const [l, setL] = useState(undefined);
   const [err, setErr] = useState('');
   const [copied, setCopied] = useState(false);
+  const [report, setReport] = useState(false);
 
   useEffect(() => { fetchListing(id).then(setL).catch((e) => setErr(errorText(e))); }, [id]);
 
@@ -51,6 +53,7 @@ export default function Listing() {
         <div className="pad stack18">
           <div className="stack6">
             {l.is_sample && <Chip tone="warn">שמלה לדוגמה · אי אפשר להזמין</Chip>}
+            {mine && l.hidden_at && <p className="errbox">השמלה הוסתרה על ידי צוות LiDress ולא מופיעה בקטלוג. הסיבה: {l.hidden_reason}</p>}
             {mine && l.status !== 'active' && <Chip tone={LISTING_STATUS[l.status]?.tone}>{LISTING_STATUS[l.status]?.label}</Chip>}
             <h1 className="h1">{l.title}</h1>
             <p className="price-lg">{ils(l.price_event)} <small>לאירוע, עד 3 ימים{l.price_extra_day ? ` · יום נוסף ${ils(l.price_extra_day)}` : ''}</small></p>
@@ -90,6 +93,10 @@ export default function Listing() {
               <span className="muted small">{l.owner?.city}{l.owner?.created_at ? ` · ב-LiDress מ${new Date(l.owner.created_at).toLocaleDateString('he-IL', { month: 'long', year: 'numeric' })}` : ''}</span>
             </div>
           </section>
+          {!mine && !l.is_sample && (
+            <button type="button" className="btn-link muted small" style={{ alignSelf: 'flex-start' }}
+              onClick={() => (user ? setReport(true) : nav(`/login?next=/d/${l.id}`))}>דיווח על השמלה</button>
+          )}
         </div>
       </main>
       <footer className="actionbar">
@@ -101,6 +108,7 @@ export default function Listing() {
           : l.is_sample ? <button type="button" className="btn btn-primary grow" disabled>שמלה לדוגמה</button>
           : <Link to={`/d/${l.id}/book`} className="btn btn-primary grow">בקשת השכרה</Link>}
       </footer>
+      <ReportSheet open={report} onClose={() => setReport(false)} targetType="listing" targetId={l.id} title="דיווח על השמלה" />
     </>
   );
 }

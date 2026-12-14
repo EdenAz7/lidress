@@ -271,3 +271,7 @@ img { display: block; max-width: 100%; }
 @media (min-width: 520px) {
   body { padding: 0; }
 }
+
+/* staff notes inside the app's rental chat */
+.bubble.staff { align-self: stretch; max-width: 100%; background: var(--warn-bg); border: 1px solid #EBD7AE; }
+.bubble.staff b { font-size: 12px; color: var(--warn); }

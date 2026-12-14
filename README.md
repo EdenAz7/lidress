@@ -18,16 +18,21 @@
 - תשלום: כפתור ״תשלום (בדיקה)״ מסמן את ההזמנה כשולמה. צריך לחבר ספק סליקה.
 - פיקדון: מוצג בלבד. תפיסת מסגרת (J5) תחובר עם ספק הסליקה.
 - כניסה בנייד עם קוד SMS: צריך ספק SMS. כרגע כניסה במייל וסיסמה.
-- ממשק אדמין.
+
+## ממשק ניהול
+בכתובת `#/admin`. תפקידים: מנהלת (הכל), שירות (משתמשות, שמלות, הזמנות, בירורים, דיווחים), כספים (לוח בקרה, הזמנות, כספים), תוכן (שמלות).
+כל ההרשאות נבדקות במסד הנתונים. פעולות רגישות דורשות סיבה ונרשמות ביומן פעולות שאי אפשר לערוך.
+המנהלת הראשונה מוגדרת פעם אחת ב-SQL Editor:
+`update public.profile_private set staff_role = 'manager' where id = (select id from auth.users where email = 'המייל@שלך');`
 
 ## הקמה
-1. פרויקט חדש ב-Supabase. ב-SQL Editor להריץ את `supabase/schema.sql` ואחר כך את `supabase/samples.sql` (שמלות לדוגמה, לא ניתנות להזמנה).
+1. פרויקט חדש ב-Supabase. ב-SQL Editor להריץ לפי הסדר: `supabase/schema.sql`, `supabase/admin.sql` (ממשק ניהול, אפשר להריץ שוב), ואז `supabase/samples.sql` (שמלות לדוגמה, לא ניתנות להזמנה).
 2. Authentication → Sign In / Providers → Email: לכבות "Confirm email" לתקופת הבדיקות.
 3. למלא ב-`src/config.js` את כתובת הפרויקט ואת ה-publishable key.
 4. `npm install` ואז `npm run dev` לפיתוח, או `npm run build` לבנייה לתיקייה `dist`.
 
 ## בדיקה עצמית של השרת
-ב-SQL Editor להריץ את `supabase/selftest.sql`. הוא מריץ את כל תהליך ההשכרה עם שלוש משתמשות מדומות ומבטל הכול בסוף. ההודעה `SELFTEST OK` (שמופיעה כשגיאה) אומרת שכל הבדיקות עברו.
+ב-SQL Editor להריץ את `supabase/selftest.sql`. הוא מריץ את כל תהליך ההשכרה עם שלוש משתמשות מדומות ומבטל הכול בסוף. ההודעה `SELFTEST OK` (שמופיעה כשגיאה) אומרת שכל הבדיקות עברו. `supabase/selftest_admin.sql` בודק באותה דרך את ממשק הניהול.
 
 ## פרסום
 האתר מתפרסם ב-GitHub Pages מהענף `gh-pages`, שמכיל את תוכן `dist`.

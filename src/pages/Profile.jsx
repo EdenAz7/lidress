@@ -65,6 +65,13 @@ export default function Profile() {
           </div>
           <button type="button" className="btn-link" onClick={() => setEdit(!edit)}>{edit ? 'סגירה' : 'עריכה'}</button>
         </section>
+        {profile?.suspended_at && <p className="errbox" role="alert">החשבון שלך מושעה: {profile.suspended_reason}. בזמן ההשעיה אי אפשר לפרסם, להזמין או לכתוב בצ׳אט. לפרטים אפשר לפנות לשירות.</p>}
+        {profile?.staff_role && (
+          <Link to="/admin" className="promo">
+            <span className="quick-ic quick-ic-strong"><Icon name="shield" size={20} width={2} /></span>
+            <span className="stack2"><strong>ממשק הניהול</strong><span className="muted small">לוח בקרה, משתמשות, שמלות, הזמנות ודיווחים</span></span>
+          </Link>
+        )}
         {ok && <p className="okbox" role="status">{ok}</p>}
         {edit && (
           <form onSubmit={save} className="stack14 card-pad">

@@ -19,6 +19,8 @@ import Closet from './pages/Closet.jsx';
 import Editor from './pages/Editor.jsx';
 import Profile from './pages/Profile.jsx';
 import { Accessibility, Terms } from './pages/Static.jsx';
+import { lazy, Suspense } from 'react';
+const AdminShell = lazy(() => import('./pages/admin/AdminShell.jsx'));
 
 function ScrollTop() {
   const { pathname } = useLocation();
@@ -42,8 +44,9 @@ function App() {
     <AuthProvider>
       <FavoritesProvider>
         <ScrollTop />
-        <div className="shell">
-          <Routes>
+        <Routes>
+          <Route path="/admin/*" element={<Suspense fallback={null}><AdminShell /></Suspense>} />
+          <Route path="*" element={<div className="shell"><Routes>
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
             <Route path="/catalog" element={<Catalog />} />
@@ -60,8 +63,8 @@ function App() {
             <Route path="/accessibility" element={<Accessibility />} />
             <Route path="/terms" element={<Terms />} />
             <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </div>
+          </Routes></div>} />
+        </Routes>
       </FavoritesProvider>
     </AuthProvider>
   );

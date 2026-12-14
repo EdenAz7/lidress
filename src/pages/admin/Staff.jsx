@@ -1,0 +1,155 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Confirm, ErrorBox } from '../../components/ui.jsx';
+import { supabase, errorText } from '../../lib/supabase.js';
+import { useAuth } from '../../lib/auth.jsx';
+import { ROLES, ACTION_LABEL, PAGE, TARGET_LABEL, REPORT_STATUS, fmtDateTime } from '../../lib/admin.js';
+import { STATUS, LISTING_STATUS } from '../../lib/format.js';
+import { Head, Pager, ListState } from './kit.jsx';
+
+const ROLE_TEXT = {
+  manager: 'הכל, כולל צוות ויומן פעולות',
+  service: 'משתמשות, שמלות, הזמנות, בירורים ודיווחים',
+  finance: 'לוח בקרה, הזמנות (צפייה) וכספים',
+  content: 'שמלות (הסתרה והחזרה)',
+};
+
+const KEY = { status: 'סטטוס', hidden: 'מוסתרת', hidden_at: 'הוסתרה', suspended: 'מושעית', suspended_at: 'הושעתה', reason: 'סיבה', role: 'תפקיד', title: 'שמלה', from: 'מ', to: 'עד' };
+function val(k, x) {
+  if (x === true) return 'כן';
+  if (x === false) return 'לא';
+  if (x == null) return '—';
+  if (k === 'role') return ROLES[x] || x;
+  if (k === 'status') return STATUS[x]?.label || LISTING_STATUS[x]?.label || REPORT_STATUS[x]?.label || x;
+  if (/_at$/.test(k)) return fmtDateTime(x);
+  return String(x);
+}
+function showVal(v) {
+  if (!v) return '';
+  return Object.entries(v).filter(([k]) => k !== 'title').map(([k, x]) => `${KEY[k] || k}: ${val(k, x)}`).join(', ');
+}
+function target(a) {
+  const label = TARGET_LABEL[a.target_type] || (a.target_type === 'report' ? 'דיווח' : a.target_type || '');
+  const name = a.before?.title || (a.target_type === 'rental' ? a.target_id : '');
+  return `${label}${name ? ` ${name}` : ''}`;
+}
+
+export default function Staff() {
+  const { user, reloadProfile } = useAuth();
+  const [staff, setStaff] = useState(null);
+  const [err, setErr] = useState('');
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState('service');
+  const [ok, setOk] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [remove, setRemove] = useState(null);
+  const [log, setLog] = useState(null);
+  const [logErr, setLogErr] = useState('');
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
+
+  const loadStaff = useCallback(async () => {
+    const { data, error } = await supabase.rpc('admin_users', { p_search: null, p_filter: 'staff', p_limit: 100, p_offset: 0 });
+    if (error) { setErr(errorText(error)); setStaff([]); return; }
+    setStaff(data);
+  }, []);
+  const loadLog = useCallback(async () => {
+    setLogErr('');
+    const { data, error, count } = await supabase.from('admin_audit')
+      .select('id, at, actor_role, action, target_type, target_id, reason, before, after, actor:profiles!admin_audit_actor_id_fkey(first_name)', { count: 'exact' })
+      .order('at', { ascending: false }).range(page * PAGE, page * PAGE + PAGE - 1);
+    if (error) { setLogErr(errorText(error)); setLog([]); return; }
+    setLog(data); setTotal(count || 0);
+  }, [page]);
+  useEffect(() => { loadStaff(); }, [loadStaff]);
+  useEffect(() => { loadLog(); }, [loadLog]);
+
+  async function setStaffRole(mail, r) {
+    setBusy(true); setErr(''); setOk('');
+    const { error } = await supabase.rpc('admin_set_staff_role', { p_email: mail, p_role: r });
+    setBusy(false);
+    if (error) { setErr(errorText(error)); return false; }
+    setOk(r ? `${mail} קיבלה תפקיד ${ROLES[r]}.` : `התפקיד של ${mail} הוסר.`);
+    loadStaff(); loadLog(); reloadProfile();
+    return true;
+  }
+  async function add(e) {
+    e.preventDefault();
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErr('צריך מייל תקין.');
+    if (await setStaffRole(email.trim(), role)) setEmail('');
+  }
+
+  return (
+    <>
+      <Head title="צוות ויומן פעולות" text="רק מנהלת יכולה לתת תפקידים. כל פעולה רגישה נרשמת ביומן ואי אפשר לערוך או למחוק אותו." />
+      <section className="adm-card stack12">
+        <h2>הוספת אשת צוות</h2>
+        <p className="muted small">היא צריכה להירשם לאתר קודם עם המייל הזה.</p>
+        <form className="adm-toolbar" onSubmit={add}>
+          <label className="adm-label">מייל<input className="adm-input" type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <label className="adm-label">תפקיד
+            <select className="adm-select" value={role} onChange={(e) => setRole(e.target.value)}>
+              {Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+          <button className="btn btn-sm btn-primary" disabled={busy}>הוספה</button>
+        </form>
+        <p className="muted small">{ROLES[role]}: {ROLE_TEXT[role]}</p>
+        <ErrorBox>{err}</ErrorBox>
+        {ok && <p className="okbox" role="status">{ok}</p>}
+      </section>
+
+      <ListState loading={!staff} empty={staff?.length === 0} />
+      {staff?.length > 0 && (
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>שם</th><th>מייל</th><th>תפקיד</th><th>כניסה אחרונה</th><th></th></tr></thead>
+            <tbody>
+              {staff.map((s) => (
+                <tr key={s.id}>
+                  <td><strong>{s.first_name}</strong>{s.id === user.id && <span className="sub">את/ה</span>}</td>
+                  <td dir="ltr" style={{ textAlign: 'right' }}>{s.email}</td>
+                  <td>
+                    <label className="sr-only" htmlFor={`role-${s.id}`}>תפקיד של {s.first_name}</label>
+                    <select id={`role-${s.id}`} className="adm-select" value={s.staff_role} disabled={busy} onChange={(e) => setStaffRole(s.email, e.target.value)}>
+                      {Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    </select>
+                  </td>
+                  <td className="nowrap">{fmtDateTime(s.last_sign_in_at)}</td>
+                  <td><button type="button" className="btn-link muted" onClick={() => setRemove(s)}>הסרה מהצוות</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <section className="stack10">
+        <h2 className="h2">יומן פעולות</h2>
+        <ListState loading={!log} error={logErr} empty={log?.length === 0} onRetry={loadLog} emptyText="עוד אין פעולות ביומן" />
+        {log?.length > 0 && (
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead><tr><th>מתי</th><th>מי</th><th>פעולה</th><th>על</th><th>סיבה</th><th>לפני ← אחרי</th></tr></thead>
+              <tbody>
+                {log.map((a) => (
+                  <tr key={a.id}>
+                    <td className="nowrap">{fmtDateTime(a.at)}</td>
+                    <td>{a.actor?.first_name}<span className="sub">{ROLES[a.actor_role] || ''}</span></td>
+                    <td>{ACTION_LABEL[a.action] || a.action}</td>
+                    <td className="small">{target(a)}</td>
+                    <td>{a.reason}</td>
+                    <td className="small muted">{showVal(a.before)}{a.before && a.after ? ' ← ' : ''}{showVal(a.after)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <Pager page={page} total={total} onPage={setPage} />
+      </section>
+
+      <Confirm open={!!remove} title={`להסיר את ${remove?.first_name} מהצוות?`} text="היא תישאר משתמשת רגילה באתר, בלי גישה לממשק הניהול." confirmLabel="הסרה"
+        busy={busy} onCancel={() => setRemove(null)} onConfirm={async () => { await setStaffRole(remove.email, null); setRemove(null); }} />
+    </>
+  );
+}

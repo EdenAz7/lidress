@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { TopBar, Loader, ErrorBox, Chip, Confirm } from '../components/ui.jsx';
+import ReportSheet from '../components/ReportSheet.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { RENTAL_FIELDS } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -29,7 +30,7 @@ function explain(r, isOwner) {
     case 'completed': return 'ההשכרה הסתיימה. תודה!';
     case 'declined': return r.cancelled_by === 'system' ? 'התאריכים נתפסו בהזמנה אחרת. אפשר לבחור תאריכים אחרים או שמלה אחרת.' : 'הבקשה נדחתה. אפשר לחפש שמלה אחרת.';
     case 'expired': return 'הבקשה פקעה כי לא נענתה או לא שולמה בזמן.';
-    case 'cancelled': return r.cancelled_by === 'owner' ? 'המשכירה ביטלה את ההזמנה.' : 'השוכרת ביטלה את ההזמנה.';
+    case 'cancelled': return r.cancelled_by === 'admin' ? 'ההזמנה בוטלה על ידי צוות LiDress. ההסבר מופיע בצ׳אט.' : r.cancelled_by === 'owner' ? 'המשכירה ביטלה את ההזמנה.' : 'השוכרת ביטלה את ההזמנה.';
     case 'disputed': return 'נפתח בירור. צוות LiDress יחזור לשני הצדדים.';
     default: return '';
   }
@@ -46,6 +47,7 @@ export default function Rental() {
   const [ask, setAsk] = useState(null);
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
+  const [report, setReport] = useState(false);
   const endRef = useRef(null);
 
   const load = useCallback(async () => {
@@ -60,7 +62,7 @@ export default function Rental() {
   }, [id]);
 
   const loadMsgs = useCallback(async () => {
-    const { data } = await supabase.from('messages').select('id, sender_id, body, created_at').eq('rental_id', id).order('created_at');
+    const { data } = await supabase.from('messages').select('id, sender_id, body, kind, created_at').eq('rental_id', id).order('created_at');
     setMsgs(data || []);
   }, [id]);
 
@@ -104,7 +106,7 @@ export default function Rental() {
     const body = text.trim();
     if (!body) return;
     setText('');
-    const { data, error } = await supabase.from('messages').insert({ rental_id: r.id, sender_id: user.id, body }).select('id, sender_id, body, created_at').single();
+    const { data, error } = await supabase.from('messages').insert({ rental_id: r.id, sender_id: user.id, body }).select('id, sender_id, body, kind, created_at').single();
     if (error) { setErr(errorText(error)); setText(body); return; }
     setMsgs((m) => (m.some((x) => x.id === data.id) ? m : [...m, data]));
   }
@@ -162,7 +164,8 @@ export default function Rental() {
           <div className="msgs">
             {msgs.length === 0 && <p className="muted small center">עוד אין הודעות.</p>}
             {msgs.map((m) => (
-              <div key={m.id} className={`bubble ${m.sender_id === user.id ? 'me' : 'them'}`}>
+              <div key={m.id} className={`bubble ${m.kind === 'staff' ? 'staff' : m.sender_id === user.id ? 'me' : 'them'}`}>
+                {m.kind === 'staff' && <b>צוות LiDress</b>}
                 <span>{m.body}</span>
                 <time>{fmtTime(m.created_at)}</time>
               </div>
@@ -175,10 +178,14 @@ export default function Rental() {
             <button className="round-btn primary" aria-label="שליחה" disabled={!text.trim()}><Icon name="send" size={20} /></button>
           </form>
         </section>
-        <Link to={`/d/${r.listing_id}`} className="link-strong small">לעמוד השמלה</Link>
+        <div className="row between wrap gap10">
+          <Link to={`/d/${r.listing_id}`} className="link-strong small">לעמוד השמלה</Link>
+          <button type="button" className="btn-link muted small" onClick={() => setReport(true)}>דיווח לצוות על ההזמנה</button>
+        </div>
       </main>
       <Confirm open={!!ask} title={ask && ACTIONS[ask].title} text={ask && ACTIONS[ask].text} confirmLabel={ask && ACTIONS[ask].confirm}
         busy={busy} onConfirm={run} onCancel={() => setAsk(null)} />
+      <ReportSheet open={report} onClose={() => setReport(false)} targetType="rental" targetId={r.id} title="דיווח על ההזמנה" />
     </>
   );
 }

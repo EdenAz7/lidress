@@ -57,13 +57,14 @@ export default function Closet() {
                 {img ? <img src={imgUrl(img)} alt="" /> : <span className="ocard-noimg"><Icon name="camera" /></span>}
               </Link>
               <div className="stack4 grow minw0">
-                <Chip tone={st?.tone}>{st?.label}</Chip>
+                {l.hidden_at ? <Chip tone="err">הוסתרה ע״י הצוות</Chip> : <Chip tone={st?.tone}>{st?.label}</Chip>}
                 <strong>{l.title}</strong>
+                {l.hidden_at && <span className="small" style={{ color: 'var(--red)' }}>הסיבה: {l.hidden_reason}. לשאלות אפשר לפנות לשירות.</span>}
                 <span className="muted small">{ils(l.price_event)} לאירוע · מידה {l.size}</span>
                 <div className="row gap14 small wrap">
                   <Link to={`/publish/${l.id}`} className="link-strong">עריכה</Link>
-                  {l.status === 'active' && <button type="button" className="btn-link" onClick={() => setStatus(l, 'paused')}>השהיה</button>}
-                  {l.status === 'paused' && <button type="button" className="btn-link" onClick={() => setStatus(l, 'active')}>החזרה לפרסום</button>}
+                  {!l.hidden_at && l.status === 'active' && <button type="button" className="btn-link" onClick={() => setStatus(l, 'paused')}>השהיה</button>}
+                  {!l.hidden_at && l.status === 'paused' && <button type="button" className="btn-link" onClick={() => setStatus(l, 'active')}>החזרה לפרסום</button>}
                   <button type="button" className="btn-link muted" onClick={() => setDel(l)}>מחיקה</button>
                 </div>
               </div>
