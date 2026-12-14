@@ -1,0 +1,54 @@
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from './supabase.js';
+import { useAuth } from './auth.jsx';
+
+const FavCtx = createContext(null);
+
+export function FavoritesProvider({ children }) {
+  const { user } = useAuth();
+  const [ids, setIds] = useState(new Set());
+
+  useEffect(() => {
+    if (!user) { setIds(new Set()); return; }
+    supabase.from('favorites').select('listing_id').then(({ data }) => setIds(new Set((data || []).map((r) => r.listing_id))));
+  }, [user]);
+
+  const toggle = useCallback(async (listingId) => {
+    if (!user) return false;
+    const on = ids.has(listingId);
+    const next = new Set(ids);
+    on ? next.delete(listingId) : next.add(listingId);
+    setIds(next);
+    const { error } = on
+      ? await supabase.from('favorites').delete().eq('user_id', user.id).eq('listing_id', listingId)
+      : await supabase.from('favorites').insert({ user_id: user.id, listing_id: listingId });
+    if (error) setIds(ids);
+    return true;
+  }, [ids, user]);
+
+  return <FavCtx.Provider value={{ ids, toggle }}>{children}</FavCtx.Provider>;
+}
+
+// Heart button logic: guests are sent to sign in first.
+export function useFavorite(listingId) {
+  const { ids, toggle } = useContext(FavCtx);
+  const { user } = useAuth();
+  const nav = useNavigate();
+  const on = ids.has(listingId);
+  const flip = (e) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+    if (!user) { nav('/login?next=' + encodeURIComponent(location.hash.slice(1) || '/')); return; }
+    toggle(listingId);
+  };
+  return [on, flip];
+}
+
+export function useFavoriteIds() {
+  return useContext(FavCtx).ids;
+}
+
+export function useFavActions() {
+  return useContext(FavCtx);
+}

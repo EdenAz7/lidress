@@ -1,0 +1,37 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { BottomNav, ListingCard, Loader, ErrorBox, Empty } from '../components/ui.jsx';
+import { fetchListings } from '../lib/api.js';
+import { errorText } from '../lib/supabase.js';
+import { useFavoriteIds } from '../lib/favorites.jsx';
+
+export default function Favorites() {
+  const ids = useFavoriteIds();
+  const [items, setItems] = useState(null);
+  const [err, setErr] = useState('');
+  const key = [...ids].sort().join(',');
+
+  useEffect(() => {
+    fetchListings({ ids: [...ids], limit: 200 }).then(setItems).catch((e) => setErr(errorText(e)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  const hidden = items ? ids.size - items.length : 0;
+  return (
+    <>
+      <header className="topbar plain"><h1 className="topbar-title">מועדפים</h1></header>
+      <main className="page pad stack12">
+        <ErrorBox>{err}</ErrorBox>
+        {!items && !err && <Loader />}
+        {items && items.length === 0 && (
+          <Empty icon="heart" title="עוד לא שמרת שמלות" text="לחצי על הלב בשמלה שאהבת, והיא תחכה לך כאן."
+            action={<Link to="/catalog" className="btn btn-primary">גלי שמלות</Link>} />
+        )}
+        {items && items.length > 0 && <p className="muted small">{items.length} שמלות שמורות</p>}
+        {hidden > 0 && <p className="muted small">{hidden} שמלות ששמרת כבר לא זמינות כרגע.</p>}
+        <div className="grid2 gap-cards">{items?.map((l) => <ListingCard key={l.id} l={l} />)}</div>
+      </main>
+      <BottomNav />
+    </>
+  );
+}

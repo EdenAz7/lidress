@@ -1,0 +1,321 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import Icon from '../components/Icon.jsx';
+import { Loader, ErrorBox } from '../components/ui.jsx';
+import { supabase, errorText } from '../lib/supabase.js';
+import { LISTING_FIELDS, uploadListingImage } from '../lib/api.js';
+import { useAuth } from '../lib/auth.jsx';
+import { CATEGORIES, SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, ils, imgUrl, COMMISSION, todayIL } from '../lib/format.js';
+
+const STEPS = ['תמונות', 'פרטים', 'מחיר ותנאים', 'זמינות ופרסום'];
+const BLANK = {
+  title: '', description: '', category: '', size: '', color: '', length: '', sleeve: '', modest: false, brand: '', condition: 'כמו חדשה',
+  price_event: '', price_extra_day: '', deposit: '', cleaning: 'included', city: '', area_note: '', buffer_days: 1,
+};
+
+export default function Editor() {
+  const { id } = useParams();
+  const { user, profile } = useAuth();
+  const nav = useNavigate();
+  const [step, setStep] = useState(0);
+  const [f, setF] = useState(null);
+  const [status, setStatus] = useState('draft');
+  const [images, setImages] = useState([]);         // {id?, url?, file?, preview}
+  const [removedImgs, setRemovedImgs] = useState([]);
+  const [blocks, setBlocks] = useState([]);         // {id?, start_date, end_date}
+  const [removedBlocks, setRemovedBlocks] = useState([]);
+  const [nb, setNb] = useState({ start: '', end: '' });
+  const [errs, setErrs] = useState({});
+  const [err, setErr] = useState('');
+  const [saving, setSaving] = useState('');
+
+  useEffect(() => {
+    if (!id) { setF({ ...BLANK, city: profile?.city && CITIES.includes(profile.city) ? profile.city : '' }); return; }
+    (async () => {
+      const { data, error } = await supabase.from('listings').select(LISTING_FIELDS).eq('id', id).maybeSingle();
+      if (error || !data) return setErr(error ? errorText(error) : 'השמלה לא נמצאה');
+      if (data.owner_id !== user.id) return setErr('אפשר לערוך רק שמלות שלך.');
+      const { listing_images, owner, ...rest } = data;
+      setF({ ...BLANK, ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v ?? ''])) });
+      setStatus(data.status);
+      setImages((listing_images || []).sort((a, b) => a.position - b.position).map((im) => ({ id: im.id, url: im.url, preview: imgUrl(im.url) })));
+      const { data: bl } = await supabase.from('blocks').select('id, start_date, end_date').eq('listing_id', id).order('start_date');
+      setBlocks(bl || []);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  if (err && !f) return <main className="page pad"><ErrorBox>{err}</ErrorBox></main>;
+  if (!f) return <Loader />;
+
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const num = (k) => (e) => setF({ ...f, [k]: e.target.value.replace(/\D/g, '').slice(0, 5) });
+
+  function addFiles(list) {
+    const room = 8 - images.length;
+    const add = [...list].filter((x) => x.type.startsWith('image/')).slice(0, room).map((file) => ({ file, preview: URL.createObjectURL(file) }));
+    setImages([...images, ...add]);
+  }
+  function removeImg(i) {
+    const im = images[i];
+    if (im.id) setRemovedImgs([...removedImgs, im.id]);
+    setImages(images.filter((_, j) => j !== i));
+  }
+  function makeCover(i) {
+    const copy = images.slice();
+    const [im] = copy.splice(i, 1);
+    setImages([im, ...copy]);
+  }
+
+  function validate(s, publishing) {
+    const e = {};
+    if (s === 0 && publishing && images.length === 0) e.images = 'צריך לפחות תמונה אחת כדי לפרסם.';
+    if (s === 1) {
+      if (f.title.trim().length < 2) e.title = 'חסר שם לשמלה.';
+      if (!f.category) e.category = 'בחרי סוג אירוע.';
+      if (!f.size) e.size = 'בחרי מידה.';
+    }
+    if (s === 2) {
+      const p = Number(f.price_event);
+      if (!p || p < 50 || p > 5000) e.price_event = 'מחיר בין 50 ל-5,000 ₪.';
+      if (Number(f.price_extra_day) > 1000) e.price_extra_day = 'עד 1,000 ₪ ליום.';
+      if (Number(f.deposit) > 10000) e.deposit = 'עד 10,000 ₪.';
+      if (!f.city) e.city = 'בחרי עיר לאיסוף.';
+    }
+    return e;
+  }
+  function next() {
+    const e = validate(step, false);
+    setErrs(e);
+    if (Object.keys(e).length === 0) setStep(step + 1);
+  }
+
+  function addBlock() {
+    if (!nb.start || !nb.end || nb.end < nb.start) return setErrs({ block: 'בחרי תאריך התחלה וסיום תקינים.' });
+    setBlocks([...blocks, { start_date: nb.start, end_date: nb.end }]);
+    setNb({ start: '', end: '' }); setErrs({});
+  }
+  function removeBlock(i) {
+    const b = blocks[i];
+    if (b.id) setRemovedBlocks([...removedBlocks, b.id]);
+    setBlocks(blocks.filter((_, j) => j !== i));
+  }
+
+  async function save(publish) {
+    // a paused or active listing keeps its status when saved; "publish" makes it active
+    const target = publish ? 'active' : status === 'draft' ? 'draft' : status;
+    for (let s = 0; s < 3; s++) {
+      const e = validate(s, target === 'active');
+      if (Object.keys(e).length) { setErrs(e); setStep(s); return; }
+    }
+    if (!f.title.trim()) { setErrs({ title: 'חסר שם לשמלה.' }); setStep(1); return; }
+    setErr(''); setSaving(publish ? 'מפרסמת…' : 'שומרת…');
+    try {
+      const row = {
+        title: f.title.trim(), description: f.description.trim(), category: f.category || 'אחר', size: f.size || 'מידה אחת',
+        color: f.color.trim(), length: f.length || null, sleeve: f.sleeve || null, modest: !!f.modest, brand: f.brand.trim() || null,
+        condition: f.condition, price_event: Number(f.price_event) || 50, price_extra_day: Number(f.price_extra_day) || 0,
+        deposit: Number(f.deposit) || 0, cleaning: f.cleaning, city: f.city || profile?.city || 'לא צוין', area_note: f.area_note.trim() || null,
+        buffer_days: Number(f.buffer_days), status: target,
+      };
+      let listingId = id;
+      if (!listingId) {
+        const { data, error } = await supabase.from('listings').insert({ ...row, owner_id: user.id }).select('id').single();
+        if (error) throw error;
+        listingId = data.id;
+      } else {
+        const { error } = await supabase.from('listings').update(row).eq('id', listingId);
+        if (error) throw error;
+      }
+      if (removedImgs.length) {
+        const { error } = await supabase.from('listing_images').delete().in('id', removedImgs);
+        if (error) throw error;
+      }
+      for (let i = 0; i < images.length; i++) {
+        const im = images[i];
+        if (im.file) {
+          const url = await uploadListingImage(user.id, listingId, im.file);
+          const { error } = await supabase.from('listing_images').insert({ listing_id: listingId, url, position: i });
+          if (error) throw error;
+        } else {
+          const { error } = await supabase.from('listing_images').update({ position: i }).eq('id', im.id);
+          if (error) throw error;
+        }
+      }
+      if (removedBlocks.length) {
+        const { error } = await supabase.from('blocks').delete().in('id', removedBlocks);
+        if (error) throw error;
+      }
+      const fresh = blocks.filter((b) => !b.id).map((b) => ({ ...b, listing_id: listingId }));
+      if (fresh.length) {
+        const { error } = await supabase.from('blocks').insert(fresh);
+        if (error) throw error;
+      }
+      nav(target === 'active' ? `/d/${listingId}` : '/closet', { replace: true });
+    } catch (e) {
+      setErr(errorText(e));
+      setSaving('');
+    }
+  }
+
+  const price = Number(f.price_event) || 0;
+  const fee = Math.round(price * 100 * COMMISSION) / 100;
+
+  return (
+    <>
+      <header className="topbar">
+        <h1 className="topbar-title">{id ? 'עריכת שמלה' : 'פרסום שמלה'}</h1>
+        <div className="topbar-end">
+          <button type="button" className="icon-btn" aria-label="יציאה בלי לשמור" onClick={() => nav(-1)}><Icon name="close" /></button>
+        </div>
+      </header>
+      <div className="progress pad">
+        <div className="progress-bars" aria-hidden="true">{STEPS.map((s, i) => <span key={s} className={i <= step ? 'on' : ''} />)}</div>
+        <div className="row between small">
+          <span className="muted">שלב {step + 1} מתוך {STEPS.length}: {STEPS[step]}</span>
+          {step > 0 && <button type="button" className="btn-link small" onClick={() => setStep(step - 1)}>לשלב הקודם</button>}
+        </div>
+      </div>
+
+      <main className="page pad stack16 has-footer">
+        {step === 0 && (
+          <>
+            <p className="muted">עד 8 תמונות. התמונה הראשונה היא תמונת השער. כדאי לצלם באור יום: חזית, גב ופרטים.</p>
+            <div className="photos">
+              {images.map((im, i) => (
+                <div key={im.id || im.preview} className="photo">
+                  <img src={im.preview} alt={`תמונה ${i + 1}`} />
+                  {i === 0 ? <span className="photo-cover">שער</span>
+                    : <button type="button" className="photo-cover btn-as" onClick={() => makeCover(i)}>לשער</button>}
+                  <button type="button" className="photo-del" aria-label={`מחיקת תמונה ${i + 1}`} onClick={() => removeImg(i)}><Icon name="trash" size={16} /></button>
+                </div>
+              ))}
+              {images.length < 8 && (
+                <label className="photo add">
+                  <Icon name="camera" size={28} />
+                  <span>הוספת תמונות</span>
+                  <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+                </label>
+              )}
+            </div>
+            <ErrorBox>{errs.images}</ErrorBox>
+            <p className="muted small">אני מאשרת שהשמלה שלי ושהתמונות צולמו על ידי או שיש לי זכות להשתמש בהן.</p>
+          </>
+        )}
+
+        {step === 1 && (
+          <>
+            <label className="field">שם השמלה
+              <input value={f.title} onChange={set('title')} maxLength={80} placeholder="למשל: שמלת ערב סאטן ורודה" />
+              {errs.title && <span className="err-text">{errs.title}</span>}
+            </label>
+            <label className="field">תיאור
+              <textarea rows={4} value={f.description} onChange={set('description')} maxLength={1500} placeholder="בד, גזרה, איך היא יושבת, כמה פעמים נלבשה" />
+            </label>
+            <div className="grid2 gap10">
+              <label className="field">סוג אירוע
+                <select value={f.category} onChange={set('category')}><option value="">בחירה</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
+                {errs.category && <span className="err-text">{errs.category}</span>}
+              </label>
+              <label className="field">מידה
+                <select value={f.size} onChange={set('size')}><option value="">בחירה</option>{SIZES.map((c) => <option key={c}>{c}</option>)}</select>
+                {errs.size && <span className="err-text">{errs.size}</span>}
+              </label>
+              <label className="field">צבע<input value={f.color} onChange={set('color')} maxLength={30} /></label>
+              <label className="field">מותג (לא חובה)<input value={f.brand} onChange={set('brand')} maxLength={40} /></label>
+              <label className="field">אורך
+                <select value={f.length} onChange={set('length')}><option value="">לא צוין</option>{LENGTHS.map((c) => <option key={c}>{c}</option>)}</select>
+              </label>
+              <label className="field">שרוול
+                <select value={f.sleeve} onChange={set('sleeve')}><option value="">לא צוין</option>{SLEEVES.map((c) => <option key={c}>{c}</option>)}</select>
+              </label>
+              <label className="field">מצב
+                <select value={f.condition} onChange={set('condition')}>{CONDITIONS.map((c) => <option key={c}>{c}</option>)}</select>
+              </label>
+            </div>
+            <label className="check"><input type="checkbox" checked={!!f.modest} onChange={set('modest')} /><span>מתאימה לסגנון צנוע</span></label>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <div className="grid2 gap10">
+              <label className="field">מחיר לאירוע (עד 3 ימים)
+                <span className="money"><input inputMode="numeric" value={f.price_event} onChange={num('price_event')} /><span>₪</span></span>
+                {errs.price_event && <span className="err-text">{errs.price_event}</span>}
+              </label>
+              <label className="field">כל יום נוסף
+                <span className="money"><input inputMode="numeric" value={f.price_extra_day} onChange={num('price_extra_day')} /><span>₪</span></span>
+                {errs.price_extra_day && <span className="err-text">{errs.price_extra_day}</span>}
+              </label>
+            </div>
+            <section className="sumbox" aria-live="polite">
+              <div className="sumrow"><span>מחיר לשוכרת</span><span>{ils(price)}</span></div>
+              <div className="sumrow muted"><span>עמלת LiDress (18%)</span><span>‎−{ils(fee)}</span></div>
+              <div className="sumrow total"><span>נטו משוער לך</span><span>{ils(price - fee)}</span></div>
+            </section>
+            <label className="field">פיקדון
+              <span className="money"><input inputMode="numeric" value={f.deposit} onChange={num('deposit')} /><span>₪</span></span>
+              <span className="hint">נתפס כמסגרת באשראי של השוכרת לפני המסירה, ולא חיוב.</span>
+              {errs.deposit && <span className="err-text">{errs.deposit}</span>}
+            </label>
+            <fieldset className="fs">
+              <legend>ניקוי</legend>
+              {[['included', 'ניקוי כלול, אני דואגת לו'], ['renter', 'השוכרת מחזירה אחרי ניקוי יבש']].map(([v, t]) => (
+                <label key={v} className={`radio ${f.cleaning === v ? 'on' : ''}`}>
+                  <input type="radio" name="clean" checked={f.cleaning === v} onChange={() => setF({ ...f, cleaning: v })} />{t}
+                </label>
+              ))}
+            </fieldset>
+            <div className="grid2 gap10">
+              <label className="field">עיר לאיסוף
+                <select value={f.city} onChange={set('city')}><option value="">בחירה</option>{CITIES.map((c) => <option key={c}>{c}</option>)}</select>
+                {errs.city && <span className="err-text">{errs.city}</span>}
+              </label>
+              <label className="field">אזור כללי (לא חובה)<input value={f.area_note} onChange={set('area_note')} maxLength={40} placeholder="למשל: צפון העיר" /></label>
+            </div>
+            <p className="muted small">הכתובת המדויקת לא מוצגת. תשלחי אותה בצ׳אט אחרי שהשוכרת שילמה.</p>
+          </>
+        )}
+
+        {step === 3 && (
+          <>
+            <label className="field">ימי הכנה וניקוי לפני ואחרי כל השכרה
+              <select value={f.buffer_days} onChange={set('buffer_days')}>{[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 0 ? 'בלי' : n === 1 ? 'יום אחד' : `${n} ימים`}</option>)}</select>
+              <span className="hint">בימים האלה המערכת לא תאפשר הזמנה צמודה.</span>
+            </label>
+            <fieldset className="fs">
+              <legend>תאריכים שהשמלה לא זמינה</legend>
+              {blocks.length === 0 && <p className="muted small">אין חסימות.</p>}
+              {blocks.map((b, i) => (
+                <div key={b.id || b.start_date + i} className="row between blockrow">
+                  <span>{b.start_date === b.end_date ? b.start_date.split('-').reverse().join('.') : `${b.start_date.split('-').reverse().join('.')} – ${b.end_date.split('-').reverse().join('.')}`}</span>
+                  <button type="button" className="btn-link" onClick={() => removeBlock(i)}>הסרה</button>
+                </div>
+              ))}
+              <div className="grid2 gap10">
+                <label className="field">מתאריך<input type="date" min={todayIL()} value={nb.start} onChange={(e) => setNb({ ...nb, start: e.target.value, end: nb.end || e.target.value })} /></label>
+                <label className="field">עד תאריך<input type="date" min={nb.start || todayIL()} value={nb.end} onChange={(e) => setNb({ ...nb, end: e.target.value })} /></label>
+              </div>
+              <ErrorBox>{errs.block}</ErrorBox>
+              <button type="button" className="btn btn-outline btn-sm" onClick={addBlock}>חסימת התאריכים</button>
+            </fieldset>
+            <section className="infobox small stack4">
+              <strong className="fs16">לפני הפרסום</strong>
+              <span>{f.title || 'בלי שם'} · מידה {f.size || '?'} · {ils(Number(f.price_event) || 0)} לאירוע · פיקדון {ils(Number(f.deposit) || 0)}</span>
+              <span>{images.length} תמונות · איסוף ב{f.city || '?'}</span>
+            </section>
+          </>
+        )}
+        <ErrorBox>{err}</ErrorBox>
+      </main>
+
+      <footer className="actionbar">
+        <button type="button" className="btn btn-outline" disabled={!!saving} onClick={() => save(false)}>{status === 'draft' ? 'שמירת טיוטה' : 'שמירה'}</button>
+        {step < STEPS.length - 1
+          ? <button type="button" className="btn btn-primary grow" onClick={next}>המשך: {STEPS[step + 1]}</button>
+          : <button type="button" className="btn btn-primary grow" disabled={!!saving} onClick={() => save(true)}>{saving || (status === 'active' ? 'שמירה ופרסום' : 'פרסום')}</button>}
+      </footer>
+    </>
+  );
+}

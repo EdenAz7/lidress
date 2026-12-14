@@ -1,0 +1,74 @@
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
+import './styles.css';
+import { configured } from './lib/supabase.js';
+import { AuthProvider, RequireAuth } from './lib/auth.jsx';
+import { FavoritesProvider } from './lib/favorites.jsx';
+import Home from './pages/Home.jsx';
+import Login from './pages/Login.jsx';
+import Catalog from './pages/Catalog.jsx';
+import Swipe from './pages/Swipe.jsx';
+import Listing from './pages/Listing.jsx';
+import Book from './pages/Book.jsx';
+import Favorites from './pages/Favorites.jsx';
+import Orders from './pages/Orders.jsx';
+import Rental from './pages/Rental.jsx';
+import Closet from './pages/Closet.jsx';
+import Editor from './pages/Editor.jsx';
+import Profile from './pages/Profile.jsx';
+import { Accessibility, Terms } from './pages/Static.jsx';
+
+function ScrollTop() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
+}
+
+function NotConfigured() {
+  return (
+    <div className="shell"><div className="page pad center-col">
+      <img src={import.meta.env.BASE_URL + 'brand/logo_full.png'} alt="LiDress Showroom" style={{ width: 240 }} />
+      <h1 className="h1">האתר עוד לא מחובר למסד הנתונים</h1>
+      <p className="muted">צריך למלא את כתובת הפרויקט והמפתח בקובץ src/config.js.</p>
+    </div></div>
+  );
+}
+
+function App() {
+  if (!configured) return <NotConfigured />;
+  return (
+    <AuthProvider>
+      <FavoritesProvider>
+        <ScrollTop />
+        <div className="shell">
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/catalog" element={<Catalog />} />
+            <Route path="/swipe" element={<Swipe />} />
+            <Route path="/d/:id" element={<Listing />} />
+            <Route path="/d/:id/book" element={<RequireAuth><Book /></RequireAuth>} />
+            <Route path="/favorites" element={<RequireAuth><Favorites /></RequireAuth>} />
+            <Route path="/orders" element={<RequireAuth><Orders /></RequireAuth>} />
+            <Route path="/r/:id" element={<RequireAuth><Rental /></RequireAuth>} />
+            <Route path="/closet" element={<RequireAuth><Closet /></RequireAuth>} />
+            <Route path="/publish" element={<RequireAuth><Editor /></RequireAuth>} />
+            <Route path="/publish/:id" element={<RequireAuth><Editor /></RequireAuth>} />
+            <Route path="/me" element={<Profile />} />
+            <Route path="/accessibility" element={<Accessibility />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </div>
+      </FavoritesProvider>
+    </AuthProvider>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <HashRouter><App /></HashRouter>
+  </React.StrictMode>
+);

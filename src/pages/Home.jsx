@@ -1,0 +1,81 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import Icon from '../components/Icon.jsx';
+import { BottomNav, ListingCard, Loader, ErrorBox } from '../components/ui.jsx';
+import { fetchListings } from '../lib/api.js';
+import { errorText } from '../lib/supabase.js';
+import { useAuth } from '../lib/auth.jsx';
+import { CATEGORIES } from '../lib/format.js';
+
+export default function Home() {
+  const { user, profile } = useAuth();
+  const [items, setItems] = useState(null);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    fetchListings({ limit: 8 }).then(setItems).catch((e) => setErr(errorText(e)));
+  }, []);
+
+  return (
+    <>
+      <header className="homebar">
+        <img src={import.meta.env.BASE_URL + 'brand/logo_word.png'} alt="LiDress Showroom" className="homebar-logo" />
+        <div className="row">
+          {user ? (
+            <Link to="/orders" className="icon-btn" aria-label="הזמנות והודעות"><Icon name="chat" size={24} /></Link>
+          ) : (
+            <Link to="/login" className="btn btn-sm btn-outline">כניסה</Link>
+          )}
+        </div>
+      </header>
+      <main className="page pad stack22">
+        {profile?.first_name && <p className="hello">שלום {profile.first_name}</p>}
+        <Link to="/catalog" className="searchlink">
+          <Icon name="search" size={20} /> חיפוש שמלה, צבע או מותג
+        </Link>
+
+        <section className="banner">
+          <div className="banner-text">
+            <h2>השמלה לאירוע הבא שלך כבר בארון של מישהי</h2>
+            <Link to="/catalog" className="btn btn-primary btn-sm">לקטלוג</Link>
+          </div>
+          <img src={import.meta.env.BASE_URL + 'brand/banner.jpg'} alt="" />
+        </section>
+
+        <section aria-label="קטגוריות" className="cats">
+          {CATEGORIES.slice(0, 5).map((c) => (
+            <Link key={c} to={`/catalog?cat=${encodeURIComponent(c)}`} className="cat">
+              <span className="cat-circle"><Icon name="dress" size={28} width={1.6} /></span>
+              {c}
+            </Link>
+          ))}
+        </section>
+
+        <section className="grid2 gap10">
+          <Link to="/publish" className="quick">
+            <span className="quick-ic quick-ic-strong"><Icon name="plus" size={18} width={2} /></span>
+            לפרסם שמלה
+          </Link>
+          <Link to="/orders" className="quick">
+            <span className="quick-ic"><Icon name="calendar" size={18} /></span>
+            ההזמנות שלי
+          </Link>
+        </section>
+
+        <section className="stack12">
+          <div className="row between">
+            <h2 className="h2">שמלות חדשות</h2>
+            <Link to="/catalog" className="link-strong">הצג הכל</Link>
+          </div>
+          <ErrorBox>{err}</ErrorBox>
+          {!items && !err && <Loader />}
+          {items && items.length === 0 && <p className="muted">עוד אין שמלות. אפשר להיות הראשונה לפרסם.</p>}
+          <div className="grid2 gap-cards">
+            {items?.map((l) => <ListingCard key={l.id} l={l} />)}
+          </div>
+        </section>
+      </main>
+      <BottomNav />
+    </>
+  );
+}

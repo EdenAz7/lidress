@@ -1,0 +1,97 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import Icon from '../components/Icon.jsx';
+import { BottomNav, ErrorBox, Empty } from '../components/ui.jsx';
+import { supabase, errorText } from '../lib/supabase.js';
+import { useAuth } from '../lib/auth.jsx';
+import { CITIES, validPhone } from '../lib/format.js';
+
+export default function Profile() {
+  const { user, profile, ready, reloadProfile, signOut } = useAuth();
+  const nav = useNavigate();
+  const [edit, setEdit] = useState(false);
+  const [f, setF] = useState({ first_name: '', city: '', phone: '', marketing_opt_in: false });
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState('');
+
+  useEffect(() => {
+    if (profile) setF({ first_name: profile.first_name || '', city: profile.city || '', phone: profile.phone || '', marketing_opt_in: !!profile.marketing_opt_in });
+  }, [profile]);
+
+  if (!ready) return null;
+  if (!user) {
+    return (
+      <>
+        <header className="topbar plain"><h1 className="topbar-title">אישי</h1></header>
+        <main className="page pad">
+          <Empty icon="user" title="עוד לא התחברת" text="כדי לשמור שמלות, להזמין ולפרסם צריך חשבון."
+            action={<Link to="/login?next=/me" className="btn btn-primary">כניסה או הרשמה</Link>} />
+          <nav className="menu"><Link to="/accessibility"><Icon name="access" /><span className="grow">הצהרת נגישות</span></Link><Link to="/terms"><Icon name="info" /><span className="grow">תנאי שימוש ופרטיות</span></Link></nav>
+        </main>
+        <BottomNav />
+      </>
+    );
+  }
+
+  async function save(e) {
+    e.preventDefault();
+    setErr(''); setOk('');
+    if (!f.first_name.trim()) return setErr('חסר שם פרטי.');
+    if (f.phone && !validPhone(f.phone)) return setErr('מספר הנייד צריך להיות ישראלי, למשל 050-1234567.');
+    const a = await supabase.from('profiles').update({ first_name: f.first_name.trim(), city: f.city.trim() }).eq('id', user.id);
+    const b = await supabase.from('profile_private').update({ phone: f.phone.replace(/[\s-]/g, '') || null, marketing_opt_in: f.marketing_opt_in }).eq('id', user.id);
+    if (a.error || b.error) return setErr(errorText(a.error || b.error));
+    await reloadProfile();
+    setOk('נשמר.'); setEdit(false);
+  }
+
+  const menu = [
+    ['/closet', 'hanger', 'הארון שלי'],
+    ['/orders', 'calendar', 'הזמנות ששכרתי'],
+    ['/orders?tab=lend', 'card', 'בקשות והשכרות שלי'],
+    ['/favorites', 'heart', 'מועדפים'],
+    ['/accessibility', 'access', 'הצהרת נגישות'],
+    ['/terms', 'info', 'תנאי שימוש ופרטיות'],
+  ];
+
+  return (
+    <>
+      <main className="page pad stack18">
+        <section className="row gap14">
+          <span className="avatar lg" aria-hidden="true">{(profile?.first_name || '?').slice(0, 1)}</span>
+          <div className="stack2 grow">
+            <h1 className="h1">{profile?.first_name || 'החשבון שלי'}</h1>
+            <span className="muted small">{profile?.city}{user.email ? ` · ${user.email}` : ''}</span>
+          </div>
+          <button type="button" className="btn-link" onClick={() => setEdit(!edit)}>{edit ? 'סגירה' : 'עריכה'}</button>
+        </section>
+        {ok && <p className="okbox" role="status">{ok}</p>}
+        {edit && (
+          <form onSubmit={save} className="stack14 card-pad">
+            <label className="field">שם פרטי<input value={f.first_name} onChange={(e) => setF({ ...f, first_name: e.target.value })} /></label>
+            <div className="grid2 gap10">
+              <label className="field">עיר<input value={f.city} list="cities2" onChange={(e) => setF({ ...f, city: e.target.value })} /></label>
+              <label className="field">נייד<input value={f.phone} dir="ltr" type="tel" onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
+            </div>
+            <datalist id="cities2">{CITIES.map((c) => <option key={c} value={c} />)}</datalist>
+            <label className="check"><input type="checkbox" checked={f.marketing_opt_in} onChange={(e) => setF({ ...f, marketing_opt_in: e.target.checked })} /><span>לקבל עדכונים ומבצעים</span></label>
+            <ErrorBox>{err}</ErrorBox>
+            <button className="btn btn-primary">שמירה</button>
+          </form>
+        )}
+        <Link to="/publish" className="promo">
+          <span className="quick-ic quick-ic-strong"><Icon name="plus" size={20} width={2} /></span>
+          <span className="stack2"><strong>יש לך שמלה בארון?</strong><span className="muted small">פרסמי אותה והרוויחי מכל השכרה</span></span>
+        </Link>
+        <nav className="menu" aria-label="תפריט אישי">
+          {menu.map(([to, icon, label]) => (
+            <Link key={to} to={to}><Icon name={icon} /><span className="grow">{label}</span><Icon name="forward" size={18} /></Link>
+          ))}
+          <button type="button" className="danger" onClick={async () => { await signOut(); nav('/'); }}><Icon name="logout" /><span className="grow">יציאה</span></button>
+        </nav>
+        <p className="muted small center">LiDress · גרסת בדיקה. תשלומים עדיין לא אמיתיים.</p>
+      </main>
+      <BottomNav />
+    </>
+  );
+}
