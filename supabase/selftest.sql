@@ -46,9 +46,16 @@ begin
     insert into public.listings (owner_id, title, category, size, price_event, city) values (b, 'זיוף', 'ערב', '38', 100, 'חיפה');
     raise exception 'FAIL: created a listing for another user';
   exception when others then if sqlerrm like 'FAIL:%' then raise; end if; end;
+  update public.listings set sizes = array['40', '38', '38'] where id = lid;
+  select count(*) into n from public.listings where id = lid and sizes = array['38', '40'] and size = '38' and sizes && array['40'];
+  if n <> 1 then raise exception 'FAIL: several sizes are not kept in order'; end if;
+  begin
+    insert into public.listings (owner_id, title, category, size, price_event, city) values (a, 'סוג לא קיים', 'חינה', '38', 100, 'חיפה');
+    raise exception 'FAIL: saved a listing with an unknown event type';
+  exception when others then if sqlerrm like 'FAIL:%' then raise; end if; end;
   insert into public.blocks (listing_id, start_date, end_date) values (lid, public.il_today() + 30, public.il_today() + 31);
   update public.profiles set city = 'יפו' where id = a;
-  ok := ok || 'publish+photo+block ';
+  ok := ok || 'publish+photo+sizes+block ';
 
   -- renter: profile, favorites, request
   step := 'renter requests';

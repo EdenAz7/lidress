@@ -56,8 +56,16 @@ export function imgUrl(url) {
   return import.meta.env.BASE_URL + url;
 }
 
-export const CATEGORIES = ['ערב', 'כלה', 'בת מצווה', 'חינה', 'אירוסין', 'אחר'];
+export const CATEGORIES = ['ערב', 'כלה', 'בת מצווה'];
 export const SIZES = ['32', '34', '36', '38', '40', '42', '44', '46', '48', '50', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'מידה אחת'];
+// A dress can fit several sizes (up to MAX_SIZES).
+export const MAX_SIZES = 5;
+export const sizesOf = (l) => (l?.sizes?.length ? l.sizes : l?.size ? [l.size] : []);
+export function sizeLabel(l) {
+  const s = sizesOf(l);
+  if (!s.length) return 'מידה ?';
+  return s.length === 1 ? `מידה ${s[0]}` : `מידות ${s.join(', ')}`;
+}
 export const LENGTHS = ['מיני', 'מידי', 'מקסי'];
 export const SLEEVES = ['ללא', 'קצר', 'שלושה רבעים', 'ארוך'];
 export const CONDITIONS = ['חדשה עם תווית', 'כמו חדשה', 'במצב טוב מאוד', 'במצב טוב'];

@@ -1,11 +1,11 @@
 import { supabase } from './supabase.js';
 
-export const LISTING_FIELDS = 'id, owner_id, title, description, category, size, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, area_note, buffer_days, status, is_sample, hidden_at, hidden_reason, created_at, listing_images(id, url, position), owner:profiles!listings_owner_id_fkey(first_name, city, created_at)';
+export const LISTING_FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, area_note, buffer_days, status, is_sample, hidden_at, hidden_reason, created_at, listing_images(id, url, position), owner:profiles!listings_owner_id_fkey(first_name, city, created_at)';
 
 export async function fetchListings({ category, sizes, city, min, max, q, ids, excludeOwner, limit = 60 } = {}) {
   let query = supabase.from('listings').select(LISTING_FIELDS).eq('status', 'active').order('created_at', { ascending: false }).limit(limit);
   if (category) query = query.eq('category', category);
-  if (sizes?.length) query = query.in('size', sizes);
+  if (sizes?.length) query = query.overlaps('sizes', sizes);
   if (city) query = query.eq('city', city);
   if (min) query = query.gte('price_event', Number(min));
   if (max) query = query.lte('price_event', Number(max));

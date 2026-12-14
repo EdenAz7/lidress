@@ -1,7 +1,7 @@
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import Icon from './Icon.jsx';
 import { useFavorite } from '../lib/favorites.jsx';
-import { ils, imgUrl } from '../lib/format.js';
+import { ils, imgUrl, sizeLabel } from '../lib/format.js';
 
 export function BottomNav() {
   const items = [
@@ -59,7 +59,7 @@ export function ListingCard({ l, note }) {
         </div>
         <span className="lcard-title">{l.title}</span>
         <span className="lcard-price">{ils(l.price_event)} <small>לאירוע</small></span>
-        <span className="lcard-meta">{note || `מידה ${l.size} · ${l.city}`}</span>
+        <span className="lcard-meta">{note || `${sizeLabel(l)} · ${l.city}`}</span>
       </Link>
       <Heart listingId={l.id} />
     </div>

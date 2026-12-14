@@ -5,11 +5,11 @@ import { Loader, ErrorBox } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { LISTING_FIELDS, uploadListingImage } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
-import { CATEGORIES, SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, ils, imgUrl, COMMISSION, todayIL } from '../lib/format.js';
+import { CATEGORIES, SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel } from '../lib/format.js';
 
 const STEPS = ['תמונות', 'פרטים', 'מחיר ותנאים', 'זמינות ופרסום'];
 const BLANK = {
-  title: '', description: '', category: '', size: '', color: '', length: '', sleeve: '', modest: false, brand: '', condition: 'כמו חדשה',
+  title: '', description: '', category: '', sizes: [], color: '', length: '', sleeve: '', modest: false, brand: '', condition: 'כמו חדשה',
   price_event: '', price_extra_day: '', deposit: '', cleaning: 'included', city: '', area_note: '', buffer_days: 1,
 };
 
@@ -35,8 +35,8 @@ export default function Editor() {
       const { data, error } = await supabase.from('listings').select(LISTING_FIELDS).eq('id', id).maybeSingle();
       if (error || !data) return setErr(error ? errorText(error) : 'השמלה לא נמצאה');
       if (data.owner_id !== user.id) return setErr('אפשר לערוך רק שמלות שלך.');
-      const { listing_images, owner, ...rest } = data;
-      setF({ ...BLANK, ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v ?? ''])) });
+      const { listing_images, owner, size, sizes, ...rest } = data;
+      setF({ ...BLANK, ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v ?? ''])), sizes: sizes?.length ? sizes : size ? [size] : [] });
       setStatus(data.status);
       setImages((listing_images || []).sort((a, b) => a.position - b.position).map((im) => ({ id: im.id, url: im.url, preview: imgUrl(im.url) })));
       const { data: bl } = await supabase.from('blocks').select('id, start_date, end_date').eq('listing_id', id).order('start_date');
@@ -73,7 +73,7 @@ export default function Editor() {
     if (s === 1) {
       if (f.title.trim().length < 2) e.title = 'חסר שם לשמלה.';
       if (!f.category) e.category = 'בחרי סוג אירוע.';
-      if (!f.size) e.size = 'בחרי מידה.';
+      if (!f.sizes.length) e.sizes = 'בחרי לפחות מידה אחת.';
     }
     if (s === 2) {
       const p = Number(f.price_event);
@@ -112,7 +112,7 @@ export default function Editor() {
     setErr(''); setSaving(publish ? 'מפרסמת…' : 'שומרת…');
     try {
       const row = {
-        title: f.title.trim(), description: f.description.trim(), category: f.category || 'אחר', size: f.size || 'מידה אחת',
+        title: f.title.trim(), description: f.description.trim(), category: f.category || 'ערב', sizes: f.sizes.length ? f.sizes : ['מידה אחת'],
         color: f.color.trim(), length: f.length || null, sleeve: f.sleeve || null, modest: !!f.modest, brand: f.brand.trim() || null,
         condition: f.condition, price_event: Number(f.price_event) || 50, price_extra_day: Number(f.price_extra_day) || 0,
         deposit: Number(f.deposit) || 0, cleaning: f.cleaning, city: f.city || profile?.city || 'לא צוין', area_note: f.area_note.trim() || null,
@@ -217,10 +217,6 @@ export default function Editor() {
                 <select value={f.category} onChange={set('category')}><option value="">בחירה</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
                 {errs.category && <span className="err-text">{errs.category}</span>}
               </label>
-              <label className="field">מידה
-                <select value={f.size} onChange={set('size')}><option value="">בחירה</option>{SIZES.map((c) => <option key={c}>{c}</option>)}</select>
-                {errs.size && <span className="err-text">{errs.size}</span>}
-              </label>
               <label className="field">צבע<input value={f.color} onChange={set('color')} maxLength={30} /></label>
               <label className="field">מותג (לא חובה)<input value={f.brand} onChange={set('brand')} maxLength={40} /></label>
               <label className="field">אורך
@@ -233,6 +229,21 @@ export default function Editor() {
                 <select value={f.condition} onChange={set('condition')}>{CONDITIONS.map((c) => <option key={c}>{c}</option>)}</select>
               </label>
             </div>
+            <fieldset className="field" style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
+              <legend style={{ padding: 0, marginBottom: 6 }}>מידות</legend>
+              <span className="muted small">אפשר לבחור כמה מידות אם השמלה מתאימה לכמה (עד {MAX_SIZES}).</span>
+              <div className="row wrap gap8" style={{ marginTop: 8 }}>
+                {SIZES.map((s) => {
+                  const on = f.sizes.includes(s);
+                  return (
+                    <button key={s} type="button" aria-pressed={on} className={`pill sq ${on ? 'on' : ''}`}
+                      disabled={!on && f.sizes.length >= MAX_SIZES}
+                      onClick={() => setF({ ...f, sizes: on ? f.sizes.filter((x) => x !== s) : SIZES.filter((x) => x === s || f.sizes.includes(x)) })}>{s}</button>
+                  );
+                })}
+              </div>
+              {errs.sizes && <span className="err-text">{errs.sizes}</span>}
+            </fieldset>
             <label className="check"><input type="checkbox" checked={!!f.modest} onChange={set('modest')} /><span>מתאימה לסגנון צנוע</span></label>
           </>
         )}
@@ -302,7 +313,7 @@ export default function Editor() {
             </fieldset>
             <section className="infobox small stack4">
               <strong className="fs16">לפני הפרסום</strong>
-              <span>{f.title || 'בלי שם'} · מידה {f.size || '?'} · {ils(Number(f.price_event) || 0)} לאירוע · פיקדון {ils(Number(f.deposit) || 0)}</span>
+              <span>{f.title || 'בלי שם'} · {sizeLabel(f)} · {ils(Number(f.price_event) || 0)} לאירוע · פיקדון {ils(Number(f.deposit) || 0)}</span>
               <span>{images.length} תמונות · איסוף ב{f.city || '?'}</span>
             </section>
           </>

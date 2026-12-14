@@ -5,7 +5,7 @@ import { TopBar, Loader, ErrorBox, Empty, Chip, Confirm } from '../components/ui
 import { supabase, errorText } from '../lib/supabase.js';
 import { LISTING_FIELDS } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
-import { LISTING_STATUS, ils, imgUrl } from '../lib/format.js';
+import { LISTING_STATUS, ils, imgUrl, sizeLabel } from '../lib/format.js';
 
 export default function Closet() {
   const { user } = useAuth();
@@ -60,7 +60,7 @@ export default function Closet() {
                 {l.hidden_at ? <Chip tone="err">הוסתרה ע״י הצוות</Chip> : <Chip tone={st?.tone}>{st?.label}</Chip>}
                 <strong>{l.title}</strong>
                 {l.hidden_at && <span className="small" style={{ color: 'var(--red)' }}>הסיבה: {l.hidden_reason}. לשאלות אפשר לפנות לשירות.</span>}
-                <span className="muted small">{ils(l.price_event)} לאירוע · מידה {l.size}</span>
+                <span className="muted small">{ils(l.price_event)} לאירוע · {sizeLabel(l)}</span>
                 <div className="row gap14 small wrap">
                   <Link to={`/publish/${l.id}`} className="link-strong">עריכה</Link>
                   {!l.hidden_at && l.status === 'active' && <button type="button" className="btn-link" onClick={() => setStatus(l, 'paused')}>השהיה</button>}

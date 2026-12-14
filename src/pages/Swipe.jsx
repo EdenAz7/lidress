@@ -6,7 +6,7 @@ import { fetchListings } from '../lib/api.js';
 import { errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { useFavActions } from '../lib/favorites.jsx';
-import { ils, imgUrl } from '../lib/format.js';
+import { ils, imgUrl, sizeLabel } from '../lib/format.js';
 
 const KEY = 'lidress.skipped';
 const readSkipped = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
@@ -17,7 +17,7 @@ export default function Swipe() {
   const nav = useNavigate();
   const [deck, setDeck] = useState(null);
   const [i, setI] = useState(0);
-  const [msg, setMsg] = useState('החליקי ימינה לשמירה ושמאלה לדילוג, או השתמשי בכפתורים.');
+  const [msg, setMsg] = useState('החליקי שמאלה, לכיוון הלב, כדי לשמור, וימינה כדי לדלג. אפשר גם בכפתורים.');
   const [err, setErr] = useState('');
   const [dx, setDx] = useState(0);
   const drag = useRef(null);
@@ -51,7 +51,7 @@ export default function Swipe() {
     if (!drag.current) return;
     const moved = drag.current.moved;
     drag.current = null;
-    if (dx > 110) save(); else if (dx < -110) skip(); else { setDx(0); if (!moved && card) nav(`/d/${card.id}`); }
+    if (dx < -110) save(); else if (dx > 110) skip(); else { setDx(0); if (!moved && card) nav(`/d/${card.id}`); }
   };
 
   const img = card?.listing_images?.slice().sort((a, b) => a.position - b.position)[0]?.url;
@@ -72,13 +72,13 @@ export default function Swipe() {
               <div className="deck-back1" aria-hidden="true" />
               <div className="deck-card" style={{ transform: `translateX(${dx}px) rotate(${dx / 22}deg)` }}
                 onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; setDx(0); }}
-                role="group" aria-label={`${card.title}, ${ils(card.price_event)} לאירוע, מידה ${card.size}`}>
+                role="group" aria-label={`${card.title}, ${ils(card.price_event)} לאירוע, ${sizeLabel(card)}`}>
                 {img ? <img src={imgUrl(img)} alt="" draggable="false" /> : <div className="noimg"><Icon name="dress" size={48} /></div>}
-                {dx > 40 && <span className="stamp stamp-save">שמירה</span>}
-                {dx < -40 && <span className="stamp stamp-skip">דילוג</span>}
+                {dx < -40 && <span className="stamp stamp-save">שמירה</span>}
+                {dx > 40 && <span className="stamp stamp-skip">דילוג</span>}
                 <div className="deck-info">
                   <strong>{card.title}</strong>
-                  <span><b>{ils(card.price_event)}</b> לאירוע · מידה {card.size} · {card.city}</span>
+                  <span><b>{ils(card.price_event)}</b> לאירוע · {sizeLabel(card)} · {card.city}</span>
                 </div>
               </div>
             </div>

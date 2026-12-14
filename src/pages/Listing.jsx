@@ -6,7 +6,7 @@ import ReportSheet from '../components/ReportSheet.jsx';
 import { fetchListing } from '../lib/api.js';
 import { errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
-import { ils, imgUrl, LISTING_STATUS } from '../lib/format.js';
+import { ils, imgUrl, LISTING_STATUS, sizeLabel } from '../lib/format.js';
 
 export default function Listing() {
   const { id } = useParams();
@@ -59,7 +59,7 @@ export default function Listing() {
             <p className="price-lg">{ils(l.price_event)} <small>לאירוע, עד 3 ימים{l.price_extra_day ? ` · יום נוסף ${ils(l.price_extra_day)}` : ''}</small></p>
           </div>
           <div className="wrap8">
-            <span className="tag">מידה {l.size}</span>
+            <span className="tag">{sizeLabel(l)}</span>
             <span className="tag">{l.category}</span>
             {l.color && <span className="tag">{l.color}</span>}
             {l.length && <span className="tag">{l.length}</span>}
