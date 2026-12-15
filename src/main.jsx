@@ -4,6 +4,7 @@ import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-d
 import { useEffect } from 'react';
 import './styles.css';
 import { configured } from './lib/supabase.js';
+import SiteGate from './components/SiteGate.jsx';
 import { AuthProvider, RequireAuth } from './lib/auth.jsx';
 import { FavoritesProvider } from './lib/favorites.jsx';
 import Home from './pages/Home.jsx';
@@ -41,6 +42,7 @@ function NotConfigured() {
 function App() {
   if (!configured) return <NotConfigured />;
   return (
+    <SiteGate>
     <AuthProvider>
       <FavoritesProvider>
         <ScrollTop />
@@ -67,6 +69,7 @@ function App() {
         </Routes>
       </FavoritesProvider>
     </AuthProvider>
+    </SiteGate>
   );
 }
 

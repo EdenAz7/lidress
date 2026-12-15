@@ -26,7 +26,7 @@
 `update public.profile_private set staff_role = 'manager' where id = (select id from auth.users where email = 'המייל@שלך');`
 
 ## הקמה
-1. פרויקט חדש ב-Supabase. ב-SQL Editor להריץ לפי הסדר: `supabase/schema.sql`, `supabase/admin.sql` (ממשק ניהול) ואז `supabase/sizes.sql` (כמה מידות לשמלה ושלושה סוגי אירוע).
+1. פרויקט חדש ב-Supabase. ב-SQL Editor להריץ לפי הסדר: `supabase/schema.sql`, `supabase/admin.sql` (ממשק ניהול) `supabase/sizes.sql` (כמה מידות לשמלה ושלושה סוגי אירוע), ואז `supabase/site.sql` (מצב שיפוצים עם קוד כניסה).
 2. Authentication → Sign In / Providers → Email: לכבות "Confirm email" לתקופת הבדיקות.
 3. למלא ב-`src/config.js` את כתובת הפרויקט ואת ה-publishable key.
 4. `npm install` ואז `npm run dev` לפיתוח, או `npm run build` לבנייה לתיקייה `dist`.

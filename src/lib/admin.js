@@ -16,7 +16,7 @@ export const SECTIONS = [
   { to: '/admin/disputes', label: 'בירורים', icon: 'shield', roles: ['manager', 'service'] },
   { to: '/admin/reports', label: 'דיווחים', icon: 'info', roles: ['manager', 'service'] },
   { to: '/admin/finance', label: 'כספים ודוחות', icon: 'card', roles: ['manager', 'finance'] },
-  { to: '/admin/staff', label: 'צוות ויומן פעולות', icon: 'access', roles: ['manager'] },
+  { to: '/admin/staff', label: 'צוות ומצב האתר', icon: 'access', roles: ['manager'] },
 ];
 
 export const can = (role, ...roles) => !!role && roles.includes(role);
@@ -51,6 +51,7 @@ export const ACTION_LABEL = {
   'report.closed': 'סגירת דיווח',
   'staff.role': 'שינוי תפקיד צוות',
   'export.rentals': 'ייצוא הזמנות',
+  'site.settings': 'שינוי מצב האתר',
 };
 
 export const ACTOR_KIND = { renter: 'השוכרת', owner: 'המשכירה', staff: 'צוות', system: 'המערכת' };

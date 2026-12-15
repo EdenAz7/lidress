@@ -169,6 +169,23 @@ begin
   perform public.admin_set_suspension(b, false, 'הבירור הסתיים');
   ok := ok || 'suspend ';
 
+  step := 'site gate';
+  begin
+    perform public.admin_set_site_settings(false, '1234');
+    raise exception 'FAIL: service role changed the site settings';
+  exception when others then if sqlerrm like 'FAIL:%' then raise; end if; end;
+  begin
+    perform count(*) from public.site_settings;
+    raise exception 'FAIL: the access code is readable through the API';
+  exception when others then if sqlerrm like 'FAIL:%' then raise; end if; end;
+  perform set_config('request.jwt.claims', json_build_object('sub', m, 'role', 'authenticated')::text, true);
+  perform public.admin_set_site_settings(true, 'ab12cd');
+  if not (public.site_gate('ab12cd')->>'ok')::boolean or (public.site_gate('000000')->>'ok')::boolean
+     or (public.site_gate(null)->>'ok')::boolean then raise exception 'FAIL: access code check'; end if;
+  perform public.admin_set_site_settings(false, 'ab12cd');
+  if not (public.site_gate(null)->>'ok')::boolean then raise exception 'FAIL: site stays closed after opening'; end if;
+  ok := ok || 'gate ';
+
   step := 'manager: roles and audit';
   perform set_config('request.jwt.claims', json_build_object('sub', m, 'role', 'authenticated')::text, true);
   perform public.admin_set_staff_role('adm-selftest-7@lidress.local', 'content');

@@ -13,7 +13,7 @@ const ROLE_TEXT = {
   content: 'שמלות (הסתרה והחזרה)',
 };
 
-const KEY = { status: 'סטטוס', hidden: 'מוסתרת', hidden_at: 'הוסתרה', suspended: 'מושעית', suspended_at: 'הושעתה', reason: 'סיבה', role: 'תפקיד', title: 'שמלה', from: 'מ', to: 'עד' };
+const KEY = { maintenance: 'שיפוצים', code_changed: 'קוד הוחלף', status: 'סטטוס', hidden: 'מוסתרת', hidden_at: 'הוסתרה', suspended: 'מושעית', suspended_at: 'הושעתה', reason: 'סיבה', role: 'תפקיד', title: 'שמלה', from: 'מ', to: 'עד' };
 function val(k, x) {
   if (x === true) return 'כן';
   if (x === false) return 'לא';
@@ -28,9 +28,59 @@ function showVal(v) {
   return Object.entries(v).filter(([k]) => k !== 'title').map(([k, x]) => `${KEY[k] || k}: ${val(k, x)}`).join(', ');
 }
 function target(a) {
-  const label = TARGET_LABEL[a.target_type] || (a.target_type === 'report' ? 'דיווח' : a.target_type || '');
+  const label = TARGET_LABEL[a.target_type] || ({ report: 'דיווח', site: 'האתר' })[a.target_type] || a.target_type || '';
   const name = a.before?.title || (a.target_type === 'rental' ? a.target_id : '');
   return `${label}${name ? ` ${name}` : ''}`;
+}
+
+function SiteSettings({ onSaved }) {
+  const [s, setS] = useState(null);
+  const [code, setCode] = useState('');
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState(null);
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.rpc('admin_site_settings');
+    if (error) return setErr(errorText(error));
+    setS(data); setCode(data.code);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  async function save(maintenance) {
+    setBusy(true); setErr(''); setOk('');
+    const { error } = await supabase.rpc('admin_set_site_settings', { p_maintenance: maintenance, p_code: code.trim() });
+    setBusy(false); setAsk(null);
+    if (error) return setErr(errorText(error));
+    setOk(maintenance ? 'נשמר. האתר בשיפוצים ונפתח רק עם הקוד.' : 'האתר פתוח עכשיו לכולם.');
+    load(); onSaved?.();
+  }
+
+  if (!s) return <section className="adm-card"><h2>מצב האתר</h2>{err ? <ErrorBox>{err}</ErrorBox> : <p className="muted">טוען…</p>}</section>;
+  return (
+    <section className="adm-card stack12">
+      <h2>מצב האתר</h2>
+      <p className="small">{s.maintenance
+        ? <><strong style={{ color: 'var(--red)' }}>האתר בשיפוצים.</strong> מבקרים רואים דף "האתר בשיפוצים", ונכנסים רק עם קוד הגישה.</>
+        : <><strong style={{ color: 'var(--green, #2E7D4F)' }}>האתר פתוח לכולם.</strong></>}</p>
+      <div className="adm-toolbar">
+        <label className="adm-label">קוד גישה<input className="adm-input" dir="ltr" value={code} maxLength={12} onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))} style={{ width: 140 }} /></label>
+        <button type="button" className="btn btn-sm btn-ghost" disabled={busy || code === s.code} onClick={() => save(s.maintenance)}>שמירת הקוד</button>
+        {s.maintenance
+          ? <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => setAsk('open')}>פתיחת האתר לכולם</button>
+          : <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={() => setAsk('close')}>החזרה למצב שיפוצים</button>}
+      </div>
+      <p className="muted small">שינוי הקוד מוציא את מי שנכנס עם הקוד הקודם. הקוד נשמר בשרת ולא מופיע בקוד האתר.</p>
+      <ErrorBox>{err}</ErrorBox>
+      {ok && <p className="okbox" role="status">{ok}</p>}
+      <Confirm open={!!ask} busy={busy}
+        title={ask === 'open' ? 'לפתוח את האתר לכולם?' : 'להחזיר את האתר למצב שיפוצים?'}
+        text={ask === 'open' ? 'כל מי שייכנס לכתובת יראה את האתר ויוכל להירשם.' : 'מבקרים יראו את דף השיפוצים, ורק מי שיש לו את הקוד ייכנס.'}
+        confirmLabel={ask === 'open' ? 'פתיחה' : 'החזרה לשיפוצים'}
+        onCancel={() => setAsk(null)} onConfirm={() => save(ask !== 'open')} />
+    </section>
+  );
 }
 
 export default function Staff() {
@@ -80,7 +130,8 @@ export default function Staff() {
 
   return (
     <>
-      <Head title="צוות ויומן פעולות" text="רק מנהלת יכולה לתת תפקידים. כל פעולה רגישה נרשמת ביומן ואי אפשר לערוך או למחוק אותו." />
+      <Head title="צוות, מצב האתר ויומן פעולות" text="רק מנהלת יכולה לתת תפקידים ולפתוח את האתר. כל פעולה רגישה נרשמת ביומן ואי אפשר לערוך או למחוק אותו." />
+      <SiteSettings onSaved={() => loadLog()} />
       <section className="adm-card stack12">
         <h2>הוספת אשת צוות</h2>
         <p className="muted small">היא צריכה להירשם לאתר קודם עם המייל הזה.</p>
