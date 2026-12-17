@@ -5,9 +5,11 @@ import { BottomNav, ErrorBox, Empty } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { CITIES, validPhone } from '../lib/format.js';
+import { useNotifications } from '../lib/notifications.jsx';
 
 export default function Profile() {
   const { user, profile, ready, reloadProfile, signOut } = useAuth();
+  const { unread } = useNotifications();
   const nav = useNavigate();
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState({ first_name: '', city: '', phone: '', marketing_opt_in: false });
@@ -95,7 +97,7 @@ export default function Profile() {
         </Link>
         <nav className="menu" aria-label="תפריט אישי">
           {menu.map(([to, icon, label]) => (
-            <Link key={to} to={to}><Icon name={icon} /><span className="grow">{label}</span><Icon name="forward" size={18} /></Link>
+            <Link key={to} to={to}><Icon name={icon} /><span className="grow">{label}</span>{to === '/notifications' && unread > 0 && <span className="menu-count">{unread}</span>}<Icon name="forward" size={18} /></Link>
           ))}
           <button type="button" className="danger" onClick={async () => { await signOut(); nav('/'); }}><Icon name="logout" /><span className="grow">יציאה</span></button>
         </nav>

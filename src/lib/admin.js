@@ -17,6 +17,7 @@ export const SECTIONS = [
   { to: '/admin/reports', label: 'דיווחים', icon: 'info', roles: ['manager', 'service'] },
   { to: '/admin/finance', label: 'כספים ודוחות', icon: 'card', roles: ['manager', 'finance'] },
   { to: '/admin/content', label: 'באנר בעמוד הבית', icon: 'camera', roles: ['manager', 'content'] },
+  { to: '/admin/emails', label: 'מיילים ללקוחות', icon: 'send', roles: ['manager', 'content'] },
   { to: '/admin/staff', label: 'צוות ומצב האתר', icon: 'access', roles: ['manager'] },
 ];
 

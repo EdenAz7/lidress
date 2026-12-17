@@ -6,6 +6,7 @@ import { useFavorite } from '../lib/favorites.jsx';
 import { ils, imgUrl, sizeLabel } from '../lib/format.js';
 
 export function BottomNav() {
+  const { unread } = useNotifications();
   const items = [
     ['/', 'בית', 'home'],
     ['/catalog', 'חיפוש', 'search'],
@@ -17,7 +18,7 @@ export function BottomNav() {
     <nav className="bottomnav" aria-label="ניווט ראשי">
       {items.map(([to, label, icon]) => (
         <NavLink key={to} to={to} end={to === '/'} className="bn-item">
-          <span className="bn-pill"><Icon name={icon} /></span>
+          <span className="bn-pill"><Icon name={icon} />{to === '/me' && unread > 0 && <span className="dot-count bn-count" aria-label={`${unread} התראות חדשות`}>{unread > 9 ? '9+' : unread}</span>}</span>
           <span>{label}</span>
         </NavLink>
       ))}
