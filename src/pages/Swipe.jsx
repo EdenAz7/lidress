@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { BottomNav, Loader, ErrorBox, Empty } from '../components/ui.jsx';
-import { fetchListings } from '../lib/api.js';
+import { useFilters, fetchFiltered, ActiveFilters, FilterButton, FilterSheet } from '../components/Filters.jsx';
 import { errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { useFavActions } from '../lib/favorites.jsx';
@@ -20,15 +20,18 @@ export default function Swipe() {
   const [msg, setMsg] = useState('החליקי שמאלה, לכיוון הלב, כדי לשמור, וימינה כדי לדלג. אפשר גם בכפתורים.');
   const [err, setErr] = useState('');
   const [dx, setDx] = useState(0);
+  const [open, setOpen] = useState(false);
   const drag = useRef(null);
+  const { f, update, reset, active, key } = useFilters();
 
   useEffect(() => {
     const skipped = new Set(readSkipped());
-    fetchListings({ excludeOwner: user?.id, limit: 80 })
+    setDeck(null); setI(0); setErr('');
+    fetchFiltered(f, { excludeOwner: user?.id, limit: 80 })
       .then((d) => setDeck(d.filter((l) => !skipped.has(l.id) && !favIds.has(l.id))))
       .catch((e) => setErr(errorText(e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [user?.id, key]);
 
   const card = deck?.[i];
 
@@ -60,9 +63,10 @@ export default function Swipe() {
     <>
       <header className="topbar plain">
         <h1 className="topbar-title">גילוי שמלות</h1>
-        <div className="topbar-end"><Link to="/catalog" className="icon-btn" aria-label="סינון בקטלוג"><Icon name="filter" /></Link></div>
+        <div className="topbar-end"><FilterButton active={active} onClick={() => setOpen(true)} /></div>
       </header>
       <main className="page pad swipe-page">
+        {active > 0 && <div className="swipe-filters"><ActiveFilters f={f} update={update} /></div>}
         <ErrorBox>{err}</ErrorBox>
         {!deck && !err && <Loader />}
         {deck && card && (
@@ -79,6 +83,7 @@ export default function Swipe() {
                 <div className="deck-info">
                   <strong>{card.title}</strong>
                   <span><b>{ils(card.price_event)}</b> לאירוע · {sizeLabel(card)} · {card.city}</span>
+                  {card.cleaning === 'included' && <span className="clean-badge">המחיר כולל ניקוי</span>}
                 </div>
               </div>
             </div>
@@ -90,14 +95,16 @@ export default function Swipe() {
           </>
         )}
         {deck && !card && (
-          <Empty icon="cards" title="עברת על כל השמלות" text="אפשר לראות את מה ששמרת או לחפש בקטלוג."
+          <Empty icon="cards" title={active ? 'אין עוד שמלות בסינון הזה' : 'עברת על כל השמלות'} text="אפשר לראות את מה ששמרת, להרחיב את הסינון או לחפש בקטלוג."
             action={<div className="stack10 center-col">
               <Link to="/favorites" className="btn btn-primary">למועדפים</Link>
+              {active > 0 && <button type="button" className="btn btn-outline" onClick={reset}>ביטול הסינון</button>}
               <button type="button" className="btn-link" onClick={restart}>להתחיל מחדש</button>
             </div>} />
         )}
       </main>
       <BottomNav />
+      <FilterSheet open={open} onClose={() => setOpen(false)} f={f} onApply={update} showCategory />
     </>
   );
 }

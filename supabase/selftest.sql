@@ -74,8 +74,14 @@ begin
   exception when others then if sqlerrm like 'FAIL:%' then raise; end if; end;
   r := public.request_rental(lid, public.il_today() + 10, public.il_today() + 14, 'היי! מתאים לי');
   rid := r.id;
-  if r.status <> 'pending' or r.days <> 5 or r.rent_amount <> 50000 or r.commission <> 9000
-     or r.owner_net <> 41000 or r.deposit <> 60000 then
+  -- price: 400 for the included days, 50 per extra day (calendar days before features.sql, business days after)
+  if to_regproc('public.business_days') is not null then
+    n := 40000 + greatest(public.business_days(r.start_date, r.end_date) - 5, 0) * 5000;
+  else
+    n := 50000;
+  end if;
+  if r.status <> 'pending' or r.days <> 5 or r.rent_amount <> n or r.commission <> round(n * 0.18)
+     or r.owner_net <> n - round(n * 0.18) or r.deposit <> 60000 then
     raise exception 'FAIL: price math % % % % %', r.days, r.rent_amount, r.commission, r.owner_net, r.deposit;
   end if;
   insert into public.messages (rental_id, sender_id, body) values (rid, b, 'הטלפון שלי 052-7654321 ואתר www.test.co.il');
@@ -129,8 +135,17 @@ begin
 
   -- owner hands over and confirms return
   step := 'handover/return';
+  -- (after features.sql the owner needs the renter's handover code; before it, the plain action works)
+  if to_regclass('public.rental_secrets') is not null then
+    perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+    execute 'select handover_code from public.rental_secrets where rental_id = $1' into t using rid;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    perform public.confirm_handover(rid, t);
+  else
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    r := public.rental_action(rid, 'handover');
+  end if;
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
-  r := public.rental_action(rid, 'handover');
   r := public.rental_action(rid, 'return_ok');
   if r.status <> 'completed' then raise exception 'FAIL: return -> %', r.status; end if;
   ok := ok || 'completed';

@@ -1,0 +1,189 @@
+import { useCallback, useEffect, useState } from 'react';
+import Icon from './Icon.jsx';
+import Stars from './Stars.jsx';
+import { ErrorBox, Sheet } from './ui.jsx';
+import { supabase, errorText } from '../lib/supabase.js';
+import { uploadRentalPhoto, fetchRentalPhotos } from '../lib/api.js';
+import { useAuth } from '../lib/auth.jsx';
+import { fmtTime } from '../lib/format.js';
+
+// ------------------------------------------------------------------ handover with a code
+// The renter sees a 4-digit code. At pickup she gives it to the owner, who types it here.
+// That is the proof that the dress was handed over. The renter can also confirm herself.
+export function Handover({ r, isOwner, onDone, onReceived }) {
+  const [code, setCode] = useState('');
+  const [mine, setMine] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (isOwner) return;
+    supabase.from('rental_secrets').select('handover_code').eq('rental_id', r.id).maybeSingle()
+      .then(({ data }) => setMine(data?.handover_code || ''));
+  }, [r.id, isOwner]);
+
+  async function submit(e) {
+    e.preventDefault();
+    setErr(''); setBusy(true);
+    const { data, error } = await supabase.rpc('confirm_handover', { p_id: r.id, p_code: code });
+    setBusy(false);
+    if (error) return setErr(errorText(error));
+    if (!data?.ok) return setErr(data.left > 0 ? `הקוד לא נכון. נשארו ${data.left} ניסיונות.` : 'הקוד לא נכון, ונגמרו הניסיונות. השוכרת יכולה לאשר בעצמה שקיבלה את השמלה.');
+    setOpen(false); onDone?.();
+  }
+
+  if (!isOwner) {
+    return (
+      <section className="codebox" aria-label="קוד מסירה">
+        <span className="muted small">קוד המסירה שלך</span>
+        <strong className="code" dir="ltr">{mine === null ? '····' : mine || '----'}</strong>
+        <span className="small">כשאת מקבלת את השמלה ובודקת שהיא תקינה, תני את הקוד למשכירה. לא לתת אותו לפני כן.</span>
+        <button type="button" className="btn-link small" onClick={onReceived}>המשכירה לא מצליחה להקליד? אפשר לאשר כאן שקיבלת</button>
+      </section>
+    );
+  }
+  return (
+    <>
+      <button type="button" className="btn btn-primary btn-block" onClick={() => { setCode(''); setErr(''); setOpen(true); }}>
+        <Icon name="key" size={20} /> מסירת השמלה עם קוד
+      </button>
+      <Sheet open={open} title="אישור מסירה" onClose={() => setOpen(false)}
+        footer={<button type="submit" form="handover-form" className="btn btn-primary grow" disabled={code.length !== 4 || busy}>{busy ? 'בודקת…' : 'אישור המסירה'}</button>}>
+        <form id="handover-form" onSubmit={submit} className="stack12">
+          <p className="muted" style={{ margin: 0 }}>בקשי מ{r.renter?.first_name || 'השוכרת'} את קוד המסירה בן 4 הספרות שמופיע אצלה בהזמנה. כדאי גם לצלם את השמלה לפני שהיא יוצאת.</p>
+          <label className="field">קוד מסירה
+            <input className="gate-input" inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={4} value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))} autoFocus />
+          </label>
+          <ErrorBox>{err}</ErrorBox>
+        </form>
+      </Sheet>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ photos at handover and return
+// Private photos with the server's time on them. Only the two sides and the service team see them.
+const STAGES = { handover: 'תיעוד במסירה', return: 'תיעוד בהחזרה' };
+
+export function RentalPhotos({ r, isOwner }) {
+  const { user } = useAuth();
+  const [photos, setPhotos] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [big, setBig] = useState(null);
+  const stage = r.status === 'paid' ? 'handover' : 'return';
+  const canAdd = ['paid', 'handed_over', 'returned', 'disputed'].includes(r.status);
+
+  const load = useCallback(() => fetchRentalPhotos(r.id).then(setPhotos).catch((e) => { setPhotos([]); setErr(errorText(e)); }), [r.id]);
+  useEffect(() => { load(); }, [load, r.status]);
+
+  async function add(files) {
+    setErr(''); setBusy(true);
+    try {
+      for (const file of [...files].filter((x) => x.type.startsWith('image/')).slice(0, 6)) {
+        await uploadRentalPhoto(user.id, r.id, stage, file);
+      }
+    } catch (e) { setErr(errorText(e)); }
+    setBusy(false);
+    load();
+  }
+
+  const who = (id) => (id === user.id ? 'את' : id === r.owner_id ? r.owner?.first_name : r.renter?.first_name);
+  const tip = stage === 'handover'
+    ? (isOwner ? 'צלמי את השמלה לפני שהיא יוצאת: חזית, גב, ופרטים כמו רוכסן ותחרה.' : 'כשאת מקבלת את השמלה, צלמי אותה. אם יש פגם, צלמי אותו מקרוב וכתבי בצ׳אט.')
+    : (isOwner ? 'כשהשמלה חוזרת, צלמי אותה. אם יש נזק, צלמי אותו ודווחי על בעיה תוך 48 שעות.' : 'לפני שאת מחזירה, צלמי את השמלה. זו ההגנה שלך אם תהיה טענה על נזק.');
+
+  return (
+    <section className="stack10" aria-label="תיעוד מצב השמלה">
+      <div className="row between">
+        <h2 className="h2">תיעוד מצב השמלה</h2>
+        {photos?.length > 0 && <span className="muted small">{photos.length} תמונות</span>}
+      </div>
+      {canAdd && <p className="muted small" style={{ margin: 0 }}>{tip} התמונות נשמרות עם התאריך והשעה, ורק את, הצד השני וצוות LiDress רואים אותן.</p>}
+      {Object.entries(STAGES).map(([k, label]) => {
+        const list = (photos || []).filter((p) => p.stage === k);
+        if (!list.length && k !== stage) return null;
+        return (
+          <div key={k} className="stack6">
+            <strong className="small">{label}</strong>
+            <div className="photos">
+              {list.map((p) => (
+                <button key={p.id} type="button" className="photo btn-as" onClick={() => setBig(p)} aria-label={`תמונה של ${who(p.author_id)}, ${fmtTime(p.created_at)}`}>
+                  {p.url ? <img src={p.url} alt="" /> : <span className="noimg"><Icon name="camera" /></span>}
+                  <span className="photo-stamp">{who(p.author_id)} · {fmtTime(p.created_at)}</span>
+                </button>
+              ))}
+              {canAdd && k === stage && (
+                <label className={`photo add ${busy ? 'is-busy' : ''}`}>
+                  <Icon name="camera" size={26} />
+                  <span>{busy ? 'מעלה…' : 'צילום / הוספה'}</span>
+                  <input type="file" accept="image/*" capture="environment" multiple className="sr-only" disabled={busy}
+                    onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
+                </label>
+              )}
+            </div>
+          </div>
+        );
+      })}
+      <ErrorBox>{err}</ErrorBox>
+      {big && (
+        <div className="overlay" onClick={() => setBig(null)} role="dialog" aria-label="תמונה">
+          <figure className="bigphoto" onClick={(e) => e.stopPropagation()}>
+            <img src={big.url} alt="" />
+            <figcaption>{STAGES[big.stage]} · {who(big.author_id)} · {fmtTime(big.created_at)}</figcaption>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => setBig(null)}>סגירה</button>
+          </figure>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ------------------------------------------------------------------ rating after the rental
+export function ReviewBox({ r, isOwner, other }) {
+  const { user } = useAuth();
+  const [mine, setMine] = useState(undefined);
+  const [starsV, setStars] = useState(0);
+  const [body, setBody] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    supabase.from('reviews').select('id, stars, body').eq('rental_id', r.id).eq('author_id', user.id).maybeSingle()
+      .then(({ data }) => setMine(data || null));
+  }, [r.id, user.id]);
+
+  async function send(e) {
+    e.preventDefault();
+    setErr(''); setBusy(true);
+    const { data, error } = await supabase.rpc('leave_review', { p_rental: r.id, p_stars: starsV, p_body: body });
+    setBusy(false);
+    if (error) return setErr(errorText(error));
+    setMine(data);
+  }
+
+  if (mine === undefined) return null;
+  if (mine) {
+    return (
+      <section className="okbox stack4" role="status">
+        <span>תודה! הדירוג שלך ל{other?.first_name}:</span>
+        <Stars value={mine.stars} size={16} />
+        {mine.body && <span className="small">״{mine.body}״</span>}
+      </section>
+    );
+  }
+  return (
+    <form className="card-pad stack10" onSubmit={send}>
+      <strong className="fs16">{isOwner ? `איך היה להשכיר ל${other?.first_name}?` : `איך היה לשכור מ${other?.first_name}?`}</strong>
+      <span className="muted small">{isOwner ? 'שמרה על השמלה, החזירה בזמן, תקשורת נעימה?' : 'השמלה התאימה לתמונות? המסירה הייתה נוחה?'} הדירוג גלוי לכולן ואי אפשר לערוך אותו אחר כך.</span>
+      <Stars value={starsV} size={32} onPick={setStars} label="בחירת דירוג" />
+      <label className="field">כמה מילים (לא חובה)
+        <textarea rows={3} maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)} />
+      </label>
+      <ErrorBox>{err}</ErrorBox>
+      <button className="btn btn-primary" disabled={!starsV || busy}>{busy ? 'שולחת…' : 'שליחת הדירוג'}</button>
+    </form>
+  );
+}

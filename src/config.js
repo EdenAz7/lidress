@@ -1,3 +1,12 @@
 // Supabase project connection (public values: URL + publishable key)
 export const SUPABASE_URL = 'https://tbqlrlnftwwufwmdmybt.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_9FcztmLWoPzxOb4fH9AFBQ_CpwECBVI';
+
+// Sign-in with Google. Turn on after setting up the Google provider in Supabase
+// (Authentication → Sign In / Providers → Google). Until then the button stays hidden.
+export const GOOGLE_LOGIN = false;
+
+// Store links for the apps, once they are published. Until then the site offers to install itself
+// on the phone's home screen (it works like an app: its own icon, full screen, notifications later).
+export const APP_STORE_URL = '';
+export const PLAY_STORE_URL = '';

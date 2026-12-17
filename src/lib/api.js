@@ -1,15 +1,36 @@
 import { supabase } from './supabase.js';
 
-export const LISTING_FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, area_note, buffer_days, status, is_sample, hidden_at, hidden_reason, created_at, listing_images(id, url, position), owner:profiles!listings_owner_id_fkey(first_name, city, created_at)';
+export const LISTING_FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, area_note, buffer_days, model_height, status, is_sample, hidden_at, hidden_reason, created_at, listing_images(id, url, position), owner:profiles!listings_owner_id_fkey(first_name, city, created_at)';
 
-export async function fetchListings({ category, sizes, city, min, max, q, ids, excludeOwner, limit = 60 } = {}) {
-  let query = supabase.from('listings').select(LISTING_FIELDS).eq('status', 'active').order('created_at', { ascending: false }).limit(limit);
+const like = (v) => `%${String(v).replace(/[%,()*]/g, ' ').trim()}%`;
+
+// Catalog search. Returns one page (PAGE_SIZE) and whether there are more.
+export const PAGE_SIZE = 24;
+export async function fetchListings({ category, sizes, city, min, max, q, ids, excludeOwner, colors, length, sleeve, condition, modest, cleaning,
+  height, sort = 'new', page = 0, limit } = {}) {
+  const size = limit || PAGE_SIZE;
+  let query = supabase.from('listings').select(LISTING_FIELDS).eq('status', 'active');
+  if (sort === 'price_asc') query = query.order('price_event', { ascending: true }).order('created_at', { ascending: false });
+  else if (sort === 'price_desc') query = query.order('price_event', { ascending: false }).order('created_at', { ascending: false });
+  else query = query.order('created_at', { ascending: false });
+  query = query.range(page * size, page * size + size - 1);
   if (category) query = query.eq('category', category);
   if (sizes?.length) query = query.overlaps('sizes', sizes);
   if (city) query = query.eq('city', city);
   if (min) query = query.gte('price_event', Number(min));
   if (max) query = query.lte('price_event', Number(max));
-  if (q) query = query.or(`title.ilike.%${q.replace(/[%,()]/g, ' ')}%,color.ilike.%${q.replace(/[%,()]/g, ' ')}%,brand.ilike.%${q.replace(/[%,()]/g, ' ')}%`);
+  if (length) query = query.eq('length', length);
+  if (sleeve) query = query.eq('sleeve', sleeve);
+  if (condition) query = query.eq('condition', condition);
+  if (modest) query = query.eq('modest', true);
+  if (cleaning) query = query.eq('cleaning', cleaning);
+  if (height) query = query.gte('model_height', Number(height) - 5).lte('model_height', Number(height) + 5);
+  // free text and colors are each an "or"; when both are set they are joined with "and"
+  const ors = [];
+  if (q) ors.push(['title', 'color', 'brand', 'description'].map((c) => `${c}.ilike.${like(q)}`).join(','));
+  if (colors?.length) ors.push(colors.map((c) => `color.ilike.${like(c)}`).join(','));
+  if (ors.length === 1) query = query.or(ors[0]);
+  if (ors.length === 2) query = query.or(`and(or(${ors[0]}),or(${ors[1]}))`);
   if (ids) query = query.in('id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000']);
   if (excludeOwner) query = query.neq('owner_id', excludeOwner);
   const { data, error } = await query;
@@ -50,3 +71,29 @@ export async function uploadListingImage(userId, listingId, file) {
   if (error) throw error;
   return supabase.storage.from('listing-images').getPublicUrl(path).data.publicUrl;
 }
+
+// Handover and return photos: private bucket, path <rental>/<user>/<file>.
+export async function uploadRentalPhoto(userId, rentalId, stage, file) {
+  const blob = await compressImage(file);
+  const path = `${rentalId}/${userId}/${stage}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const up = await supabase.storage.from('rental-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+  if (up.error) throw up.error;
+  const { error } = await supabase.from('rental_photos').insert({ rental_id: rentalId, author_id: userId, stage, path });
+  if (error) throw error;
+}
+
+export async function fetchRentalPhotos(rentalId) {
+  const { data, error } = await supabase.from('rental_photos').select('id, author_id, stage, path, created_at').eq('rental_id', rentalId).order('created_at');
+  if (error) throw error;
+  if (!data.length) return [];
+  const { data: signed } = await supabase.storage.from('rental-photos').createSignedUrls(data.map((p) => p.path), 3600);
+  const byPath = Object.fromEntries((signed || []).map((x) => [x.path, x.signedUrl]));
+  return data.map((p) => ({ ...p, url: byPath[p.path] }));
+}
+
+export async function fetchRating(userId) {
+  const { data } = await supabase.rpc('rating_summary', { p_user: userId });
+  return data?.[0] || null;
+}
+
+export const REVIEW_FIELDS = 'id, rental_id, listing_id, author_role, stars, body, created_at, author:profiles!reviews_author_id_fkey(first_name, city)';

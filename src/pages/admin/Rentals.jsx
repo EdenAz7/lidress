@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Chip } from '../../components/ui.jsx';
 import { supabase, errorText } from '../../lib/supabase.js';
 import { STATUS, agorot, fmtRange, imgUrl } from '../../lib/format.js';
+import { fetchRentalPhotos } from '../../lib/api.js';
 import { PAGE, ACTOR_KIND, can, fmtDate, fmtDateTime } from '../../lib/admin.js';
 import { Head, SearchBox, Pager, ListState, Drawer, ReasonDialog, rowProps, useRole } from './kit.jsx';
 
@@ -24,6 +25,7 @@ function RentalDrawer({ id, onClose, onChanged }) {
   const [parties, setParties] = useState([]);
   const [events, setEvents] = useState([]);
   const [msgs, setMsgs] = useState(null);
+  const [photos, setPhotos] = useState(null);
   const [err, setErr] = useState('');
   const [ask, setAsk] = useState(null);
 
@@ -38,6 +40,7 @@ function RentalDrawer({ id, onClose, onChanged }) {
       setParties(p.data || []);
       const m = await supabase.from('messages').select('id, sender_id, body, kind, created_at').eq('rental_id', id).order('created_at');
       setMsgs(m.data || []);
+      fetchRentalPhotos(id).then(setPhotos).catch(() => setPhotos([]));
     }
   }, [id, act]);
   useEffect(() => { load(); }, [load]);
@@ -98,6 +101,20 @@ function RentalDrawer({ id, onClose, onChanged }) {
               </li>
             ))}
           </ol>
+          {photos && (
+            <>
+              <h3 className="sec-title">תיעוד מצב השמלה ({photos.length})</h3>
+              {photos.length === 0 && <span className="muted small">לא הועלו תמונות.</span>}
+              <div className="evidence">
+                {photos.map((p) => (
+                  <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="evidence-item">
+                    <img src={p.url} alt="" />
+                    <span>{p.stage === 'handover' ? 'מסירה' : 'החזרה'} · {nameOf(p.author_id)} · {fmtDateTime(p.created_at)}</span>
+                  </a>
+                ))}
+              </div>
+            </>
+          )}
           {msgs && (
             <>
               <h3 className="sec-title">צ׳אט ({msgs.length})</h3>

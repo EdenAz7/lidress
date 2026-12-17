@@ -20,7 +20,7 @@ export default function Favorites() {
   return (
     <>
       <header className="topbar plain"><h1 className="topbar-title">מועדפים</h1></header>
-      <main className="page pad stack12">
+      <main className="page wide pad stack12">
         <ErrorBox>{err}</ErrorBox>
         {!items && !err && <Loader />}
         {items && items.length === 0 && (

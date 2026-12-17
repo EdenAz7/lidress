@@ -5,7 +5,8 @@ import { useEffect } from 'react';
 import './styles.css';
 import { configured } from './lib/supabase.js';
 import SiteGate from './components/SiteGate.jsx';
-import { AuthProvider, RequireAuth } from './lib/auth.jsx';
+import { AuthProvider, RequireAuth, ProfileGate } from './lib/auth.jsx';
+import { NotificationsProvider } from './lib/notifications.jsx';
 import { FavoritesProvider } from './lib/favorites.jsx';
 import Home from './pages/Home.jsx';
 import Login from './pages/Login.jsx';
@@ -19,6 +20,13 @@ import Rental from './pages/Rental.jsx';
 import Closet from './pages/Closet.jsx';
 import Editor from './pages/Editor.jsx';
 import Profile from './pages/Profile.jsx';
+import Notifications from './pages/Notifications.jsx';
+import PublicProfile from './pages/PublicProfile.jsx';
+import Welcome from './pages/Welcome.jsx';
+import Reset from './pages/Reset.jsx';
+import GetApp from './pages/GetApp.jsx';
+import { TopNav } from './components/ui.jsx';
+import { registerServiceWorker } from './lib/install.js';
 import { Accessibility, Terms } from './pages/Static.jsx';
 import { lazy, Suspense } from 'react';
 const AdminShell = lazy(() => import('./pages/admin/AdminShell.jsx'));
@@ -45,10 +53,11 @@ function App() {
     <SiteGate>
     <AuthProvider>
       <FavoritesProvider>
+      <NotificationsProvider>
         <ScrollTop />
         <Routes>
           <Route path="/admin/*" element={<Suspense fallback={null}><AdminShell /></Suspense>} />
-          <Route path="*" element={<div className="shell"><Routes>
+          <Route path="*" element={<div className="shell"><TopNav /><ProfileGate><Routes>
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
             <Route path="/catalog" element={<Catalog />} />
@@ -62,16 +71,24 @@ function App() {
             <Route path="/publish" element={<RequireAuth><Editor /></RequireAuth>} />
             <Route path="/publish/:id" element={<RequireAuth><Editor /></RequireAuth>} />
             <Route path="/me" element={<Profile />} />
+            <Route path="/u/:id" element={<PublicProfile />} />
+            <Route path="/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
+            <Route path="/welcome" element={<Welcome />} />
+            <Route path="/reset" element={<Reset />} />
+            <Route path="/app" element={<GetApp />} />
             <Route path="/accessibility" element={<Accessibility />} />
             <Route path="/terms" element={<Terms />} />
             <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes></div>} />
+          </Routes></ProfileGate></div>} />
         </Routes>
+      </NotificationsProvider>
       </FavoritesProvider>
     </AuthProvider>
     </SiteGate>
   );
 }
+
+registerServiceWorker();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

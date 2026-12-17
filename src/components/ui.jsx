@@ -1,4 +1,6 @@
 import { NavLink, Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../lib/auth.jsx';
+import { useNotifications } from '../lib/notifications.jsx';
 import Icon from './Icon.jsx';
 import { useFavorite } from '../lib/favorites.jsx';
 import { ils, imgUrl, sizeLabel } from '../lib/format.js';
@@ -20,6 +22,35 @@ export function BottomNav() {
         </NavLink>
       ))}
     </nav>
+  );
+}
+
+// Site header for computers (wide screens). On phones the bottom bar is used instead.
+export function TopNav() {
+  const { user } = useAuth();
+  const { unread } = useNotifications();
+  const items = [['/', 'בית'], ['/catalog', 'קטלוג'], ['/swipe', 'Swipe'], ['/favorites', 'מועדפים'], ['/orders', 'ההזמנות שלי']];
+  return (
+    <header className="topnav">
+      <div className="topnav-in">
+        <Link to="/" className="topnav-logo"><img src={import.meta.env.BASE_URL + 'brand/logo_word.png'} alt="LiDress Showroom" /></Link>
+        <nav aria-label="ניווט ראשי" className="topnav-links">
+          {items.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}
+        </nav>
+        <div className="topnav-end">
+          <Link to="/app" className="btn-link small">הורדת האפליקציה</Link>
+          <Link to="/publish" className="btn btn-primary btn-sm"><Icon name="plus" size={16} width={2.2} /> לפרסם שמלה</Link>
+          {user ? (
+            <>
+              <Link to="/notifications" className="icon-btn bell" aria-label={unread ? `התראות, ${unread} חדשות` : 'התראות'}>
+                <Icon name="bell" />{unread > 0 && <span className="dot-count">{unread > 9 ? '9+' : unread}</span>}
+              </Link>
+              <Link to="/me" className="icon-btn" aria-label="אישי"><Icon name="user" /></Link>
+            </>
+          ) : <Link to="/login" className="btn btn-outline btn-sm">כניסה</Link>}
+        </div>
+      </div>
+    </header>
   );
 }
 
@@ -60,6 +91,7 @@ export function ListingCard({ l, note }) {
         <span className="lcard-title">{l.title}</span>
         <span className="lcard-price">{ils(l.price_event)} <small>לאירוע</small></span>
         <span className="lcard-meta">{note || `${sizeLabel(l)} · ${l.city}`}</span>
+        {!note && l.cleaning === 'included' && <span className="clean-badge"><Icon name="drop" size={13} /> המחיר כולל ניקוי</span>}
       </Link>
       <Heart listingId={l.id} />
     </div>

@@ -5,12 +5,12 @@ import { Loader, ErrorBox } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { LISTING_FIELDS, uploadListingImage } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
-import { CATEGORIES, SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel } from '../lib/format.js';
+import { CATEGORIES, SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, BASE_DAYS, fmtHeight } from '../lib/format.js';
 
 const STEPS = ['תמונות', 'פרטים', 'מחיר ותנאים', 'זמינות ופרסום'];
 const BLANK = {
   title: '', description: '', category: '', sizes: [], color: '', length: '', sleeve: '', modest: false, brand: '', condition: 'כמו חדשה',
-  price_event: '', price_extra_day: '', deposit: '', cleaning: 'included', city: '', area_note: '', buffer_days: 1,
+  price_event: '', price_extra_day: '', deposit: '', cleaning: 'included', city: '', area_note: '', buffer_days: 1, model_height: '',
 };
 
 export default function Editor() {
@@ -74,6 +74,8 @@ export default function Editor() {
       if (f.title.trim().length < 2) e.title = 'חסר שם לשמלה.';
       if (!f.category) e.category = 'בחרי סוג אירוע.';
       if (!f.sizes.length) e.sizes = 'בחרי לפחות מידה אחת.';
+      const mh = Number(f.model_height);
+      if (f.model_height !== '' && (mh < MODEL_HEIGHT.min || mh > MODEL_HEIGHT.max)) e.model_height = `גובה בס״מ, בין ${MODEL_HEIGHT.min} ל-${MODEL_HEIGHT.max}.`;
     }
     if (s === 2) {
       const p = Number(f.price_event);
@@ -116,7 +118,7 @@ export default function Editor() {
         color: f.color.trim(), length: f.length || null, sleeve: f.sleeve || null, modest: !!f.modest, brand: f.brand.trim() || null,
         condition: f.condition, price_event: Number(f.price_event) || 50, price_extra_day: Number(f.price_extra_day) || 0,
         deposit: Number(f.deposit) || 0, cleaning: f.cleaning, city: f.city || profile?.city || 'לא צוין', area_note: f.area_note.trim() || null,
-        buffer_days: Number(f.buffer_days), status: target,
+        buffer_days: Number(f.buffer_days), model_height: f.model_height === '' ? null : Number(f.model_height), status: target,
       };
       let listingId = id;
       if (!listingId) {
@@ -217,7 +219,8 @@ export default function Editor() {
                 <select value={f.category} onChange={set('category')}><option value="">בחירה</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
                 {errs.category && <span className="err-text">{errs.category}</span>}
               </label>
-              <label className="field">צבע<input value={f.color} onChange={set('color')} maxLength={30} /></label>
+              <label className="field">צבע<input value={f.color} onChange={set('color')} maxLength={30} list="colors" placeholder="בחירה או הקלדה" /></label>
+              <datalist id="colors">{COLORS.map((c) => <option key={c} value={c} />)}</datalist>
               <label className="field">מותג (לא חובה)<input value={f.brand} onChange={set('brand')} maxLength={40} /></label>
               <label className="field">אורך
                 <select value={f.length} onChange={set('length')}><option value="">לא צוין</option>{LENGTHS.map((c) => <option key={c}>{c}</option>)}</select>
@@ -244,6 +247,11 @@ export default function Editor() {
               </div>
               {errs.sizes && <span className="err-text">{errs.sizes}</span>}
             </fieldset>
+            <label className="field">הגובה של מי שמצולמת בשמלה (לא חובה)
+              <span className="money"><input inputMode="numeric" value={f.model_height} placeholder="למשל 165" onChange={(e) => setF({ ...f, model_height: e.target.value.replace(/\D/g, '').slice(0, 3) })} /><span>ס״מ</span></span>
+              <span className="hint">עוזר לשוכרות להבין איך השמלה תיפול עליהן, למשל אם היא תגיע עד הרצפה{f.model_height ? `. יוצג: "בתמונות: אישה בגובה ${fmtHeight(Number(f.model_height))}"` : ''}.</span>
+              {errs.model_height && <span className="err-text">{errs.model_height}</span>}
+            </label>
             <label className="check"><input type="checkbox" checked={!!f.modest} onChange={set('modest')} /><span>מתאימה לסגנון צנוע</span></label>
           </>
         )}
@@ -251,11 +259,11 @@ export default function Editor() {
         {step === 2 && (
           <>
             <div className="grid2 gap10">
-              <label className="field">מחיר לאירוע (עד 3 ימים)
+              <label className="field">מחיר לאירוע (עד {f.cleaning === 'renter' ? BASE_DAYS + CLEANING_FREE_DAYS : BASE_DAYS} ימי עסקים)
                 <span className="money"><input inputMode="numeric" value={f.price_event} onChange={num('price_event')} /><span>₪</span></span>
                 {errs.price_event && <span className="err-text">{errs.price_event}</span>}
               </label>
-              <label className="field">כל יום נוסף
+              <label className="field">כל יום עסקים נוסף
                 <span className="money"><input inputMode="numeric" value={f.price_extra_day} onChange={num('price_extra_day')} /><span>₪</span></span>
                 {errs.price_extra_day && <span className="err-text">{errs.price_extra_day}</span>}
               </label>
@@ -272,7 +280,7 @@ export default function Editor() {
             </label>
             <fieldset className="fs">
               <legend>ניקוי</legend>
-              {[['included', 'ניקוי כלול, אני דואגת לו'], ['renter', 'השוכרת מחזירה אחרי ניקוי יבש']].map(([v, t]) => (
+              {[['included', 'ניקוי כלול, אני דואגת לו'], ['renter', `השוכרת מחזירה אחרי ניקוי יבש (מקבלת ${CLEANING_FREE_DAYS} ימי עסקים נוספים בלי תשלום)`]].map(([v, t]) => (
                 <label key={v} className={`radio ${f.cleaning === v ? 'on' : ''}`}>
                   <input type="radio" name="clean" checked={f.cleaning === v} onChange={() => setF({ ...f, cleaning: v })} />{t}
                 </label>

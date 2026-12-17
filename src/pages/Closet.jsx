@@ -42,7 +42,7 @@ export default function Closet() {
   return (
     <>
       <TopBar title="הארון שלי" to="/me" end={<Link to="/publish" className="btn btn-sm btn-primary"><Icon name="plus" size={16} width={2.2} />הוספה</Link>} />
-      <main className="page pad stack12">
+      <main className="page wide pad stack12">
         <ErrorBox>{err}</ErrorBox>
         {!rows && !err && <Loader />}
         {rows && rows.length === 0 && (

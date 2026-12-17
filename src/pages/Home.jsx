@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase.js';
+import { AppPromo } from './GetApp.jsx';
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { BottomNav, ListingCard, Loader, ErrorBox } from '../components/ui.jsx';
@@ -6,14 +8,17 @@ import { fetchListings } from '../lib/api.js';
 import { errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { CATEGORIES } from '../lib/format.js';
+import { Bell } from './Notifications.jsx';
 
 export default function Home() {
   const { user, profile } = useAuth();
   const [items, setItems] = useState(null);
   const [err, setErr] = useState('');
 
+  const [banner, setBanner] = useState(null);
   useEffect(() => {
     fetchListings({ limit: 8 }).then(setItems).catch((e) => setErr(errorText(e)));
+    supabase.rpc('site_banner').then(({ data }) => setBanner(data || {}));
   }, []);
 
   return (
@@ -22,25 +27,40 @@ export default function Home() {
         <img src={import.meta.env.BASE_URL + 'brand/logo_word.png'} alt="LiDress Showroom" className="homebar-logo" />
         <div className="row">
           {user ? (
-            <Link to="/orders" className="icon-btn" aria-label="הזמנות והודעות"><Icon name="chat" size={24} /></Link>
+            <>
+              <Bell />
+              <Link to="/orders" className="icon-btn" aria-label="הזמנות והודעות"><Icon name="chat" size={24} /></Link>
+            </>
           ) : (
             <Link to="/login" className="btn btn-sm btn-outline">כניסה</Link>
           )}
         </div>
       </header>
-      <main className="page pad stack22">
+      <main className="page wide pad stack22">
         {profile?.first_name && <p className="hello">שלום {profile.first_name}</p>}
         <Link to="/catalog" className="searchlink">
           <Icon name="search" size={20} /> חיפוש שמלה, צבע או מותג
         </Link>
 
-        <section className="banner">
-          <div className="banner-text">
-            <h2>השמלה לאירוע הבא שלך כבר בארון של מישהי</h2>
-            <Link to="/catalog" className="btn btn-primary btn-sm">לקטלוג</Link>
-          </div>
-          <img src={import.meta.env.BASE_URL + 'brand/banner.jpg'} alt="" />
-        </section>
+        {banner?.url ? (
+          <section className="hero">
+            <img src={banner.url} alt="" />
+            {(banner.title || banner.button) && (
+              <div className="hero-text">
+                {banner.title && <h2>{banner.title}</h2>}
+                {banner.button && <Link to={banner.link || '/catalog'} className="btn btn-primary btn-sm">{banner.button}</Link>}
+              </div>
+            )}
+          </section>
+        ) : (
+          <section className="banner">
+            <div className="banner-text">
+              <h2>השמלה לאירוע הבא שלך כבר בארון של מישהי</h2>
+              <Link to="/catalog" className="btn btn-primary btn-sm">לקטלוג</Link>
+            </div>
+            <img src={import.meta.env.BASE_URL + 'brand/banner.jpg'} alt="" />
+          </section>
+        )}
 
         <section aria-label="קטגוריות" className="cats">
           {CATEGORIES.slice(0, 5).map((c) => (
@@ -51,7 +71,9 @@ export default function Home() {
           ))}
         </section>
 
-        <section className="grid2 gap10">
+        <AppPromo />
+
+        <section className="grid2 gap10 quicks">
           <Link to="/publish" className="quick">
             <span className="quick-ic quick-ic-strong"><Icon name="plus" size={18} width={2} /></span>
             לפרסם שמלה

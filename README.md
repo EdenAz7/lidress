@@ -13,6 +13,18 @@
 - עמלה 18% ונטו למשכירה מחושבים בשרת, באגורות.
 - צ׳אט לכל הזמנה בזמן אמת. טלפונים וקישורים מוסתרים עד התשלום. הטלפון של הצד השני נחשף רק אחרי תשלום.
 - הגנה בשרת מהזמנות חופפות לאותה שמלה, כולל ימי הכנה.
+- מחיר האירוע כולל 5 ימי עסקים (שישי ושבת לא נספרים). כשהשוכרת מחזירה אחרי ניקוי יבש: 2 ימי עסקים נוספים בחינם.
+- התראות באתר (פעמון ודף התראות, בזמן אמת): בקשה, אישור, תשלום, הודעה בצ׳אט, מסירה, החזרה, דירוג.
+- מסירה עם קוד: לשוכרת יש קוד בן 4 ספרות שהיא נותנת למשכירה באיסוף (5 ניסיונות). השוכרת יכולה גם לאשר בעצמה שקיבלה.
+- תיעוד מצב השמלה: תמונות פרטיות במסירה ובהחזרה, עם תאריך ושעה מהשרת. רק שני הצדדים והשירות רואים אותן.
+- החזרה: השוכרת מסמנת שהחזירה, ולמשכירה יש 48 שעות לאשר או לפתוח בירור. אחר כך ההשכרה נסגרת לבד.
+- דירוגים אחרי השכרה שהושלמה (14 יום), פרופיל ציבורי למשכירה, דירוגים בעמוד השמלה.
+- סינון בקטלוג וב-Swipe לפי כל מה שהמשכירה ממלאת, מיון, ״עוד שמלות״, והסינון נשמר בכתובת.
+- גובה מי שמצולמת בשמלה, וסינון ״הגובה שלי״.
+- שושבינה כסוג אירוע.
+- שחזור סיסמה במייל, כניסה עם Google (כבויה עד ההגדרה, ראו למטה) ומסך השלמת פרטים.
+- באנר עמוד הבית ניתן לעריכה בממשק הניהול (1600×600).
+- תצוגה מלאה למחשב, והתקנה כאפליקציה (PWA) עם עמוד ״הורדת האפליקציה״.
 
 ## מה עוד לא אמיתי
 - תשלום: כפתור ״תשלום (בדיקה)״ מסמן את ההזמנה כשולמה. צריך לחבר ספק סליקה.
@@ -26,13 +38,19 @@
 `update public.profile_private set staff_role = 'manager' where id = (select id from auth.users where email = 'המייל@שלך');`
 
 ## הקמה
-1. פרויקט חדש ב-Supabase. ב-SQL Editor להריץ לפי הסדר: `supabase/schema.sql`, `supabase/admin.sql` (ממשק ניהול) `supabase/sizes.sql` (כמה מידות לשמלה ושלושה סוגי אירוע), ואז `supabase/site.sql` (מצב שיפוצים עם קוד כניסה).
+1. פרויקט חדש ב-Supabase. ב-SQL Editor להריץ לפי הסדר: `supabase/schema.sql`, `supabase/admin.sql` (ממשק ניהול) `supabase/sizes.sql` (כמה מידות לשמלה ושלושה סוגי אירוע), `supabase/site.sql` (מצב שיפוצים עם קוד כניסה), ואז `supabase/features.sql` (התראות, קוד מסירה, תמונות, דירוגים, ימי עסקים, שושבינה, באנר).
 2. Authentication → Sign In / Providers → Email: לכבות "Confirm email" לתקופת הבדיקות.
 3. למלא ב-`src/config.js` את כתובת הפרויקט ואת ה-publishable key.
 4. `npm install` ואז `npm run dev` לפיתוח, או `npm run build` לבנייה לתיקייה `dist`.
 
+## כניסה עם Google
+1. ב-Google Cloud Console ליצור OAuth Client מסוג Web, ולהוסיף ל-Authorized redirect URIs את `https://tbqlrlnftwwufwmdmybt.supabase.co/auth/v1/callback`.
+2. ב-Supabase: Authentication → Sign In / Providers → Google, להדביק Client ID ו-Secret.
+3. ב-Authentication → URL Configuration להוסיף ל-Redirect URLs את `https://li-dress.com/` ואת `https://li-dress.com/preview/`.
+4. ב-`src/config.js` לשנות `GOOGLE_LOGIN = true`.
+
 ## בדיקה עצמית של השרת
-ב-SQL Editor להריץ את `supabase/selftest.sql`. הוא מריץ את כל תהליך ההשכרה עם שלוש משתמשות מדומות ומבטל הכול בסוף. ההודעה `SELFTEST OK` (שמופיעה כשגיאה) אומרת שכל הבדיקות עברו. `supabase/selftest_admin.sql` בודק באותה דרך את ממשק הניהול.
+ב-SQL Editor להריץ את `supabase/selftest.sql`. הוא מריץ את כל תהליך ההשכרה עם שלוש משתמשות מדומות ומבטל הכול בסוף. ההודעה `SELFTEST OK` (שמופיעה כשגיאה) אומרת שכל הבדיקות עברו. `supabase/selftest_admin.sql` בודק באותה דרך את ממשק הניהול, ו-`supabase/selftest_features.sql` את מה שנוסף ב-`features.sql`.
 
 ## פרסום
-האתר מתפרסם ב-GitHub Pages מהענף `gh-pages`, שמכיל את תוכן `dist`.
+האתר מתפרסם ב-GitHub Pages מהענף `gh-pages`, שמכיל את תוכן `dist`. גרסת תצוגה נמצאת בתיקייה `preview/` באותו ענף (li-dress.com/preview/).

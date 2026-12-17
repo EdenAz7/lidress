@@ -3,10 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { Heart, Loader, ErrorBox, Empty, Chip } from '../components/ui.jsx';
 import ReportSheet from '../components/ReportSheet.jsx';
-import { fetchListing } from '../lib/api.js';
+import { fetchListing, fetchRating, REVIEW_FIELDS } from '../lib/api.js';
+import { supabase } from '../lib/supabase.js';
+import Stars from '../components/Stars.jsx';
 import { errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
-import { ils, imgUrl, LISTING_STATUS, sizeLabel } from '../lib/format.js';
+import { ils, imgUrl, LISTING_STATUS, sizeLabel, includedDays, fmtHeight, CLEANING_FREE_DAYS, BASE_DAYS, timeAgo } from '../lib/format.js';
 
 export default function Listing() {
   const { id } = useParams();
@@ -17,7 +19,16 @@ export default function Listing() {
   const [copied, setCopied] = useState(false);
   const [report, setReport] = useState(false);
 
+  const [rating, setRating] = useState(null);
+  const [reviews, setReviews] = useState([]);
+
   useEffect(() => { fetchListing(id).then(setL).catch((e) => setErr(errorText(e))); }, [id]);
+  useEffect(() => {
+    if (!l?.owner_id) return;
+    fetchRating(l.owner_id).then(setRating).catch(() => {});
+    supabase.from('reviews').select(REVIEW_FIELDS).eq('listing_id', l.id).eq('author_role', 'renter').order('created_at', { ascending: false }).limit(10)
+      .then(({ data }) => setReviews(data || []));
+  }, [l?.id, l?.owner_id]);
 
   if (err) return <main className="page pad"><ErrorBox>{err}</ErrorBox></main>;
   if (l === undefined) return <Loader />;
@@ -33,7 +44,7 @@ export default function Listing() {
 
   return (
     <>
-      <main className="page has-footer">
+      <main className="page wide has-footer listing-page">
         <div className="gallery">
           <div className="gallery-track">
             {imgs.length ? imgs.map((im, i) => <img key={im.id} src={imgUrl(im.url)} alt={`${l.title}, תמונה ${i + 1} מתוך ${imgs.length}`} />)
@@ -56,7 +67,7 @@ export default function Listing() {
             {mine && l.hidden_at && <p className="errbox">השמלה הוסתרה על ידי צוות LiDress ולא מופיעה בקטלוג. הסיבה: {l.hidden_reason}</p>}
             {mine && l.status !== 'active' && <Chip tone={LISTING_STATUS[l.status]?.tone}>{LISTING_STATUS[l.status]?.label}</Chip>}
             <h1 className="h1">{l.title}</h1>
-            <p className="price-lg">{ils(l.price_event)} <small>לאירוע, עד 3 ימים{l.price_extra_day ? ` · יום נוסף ${ils(l.price_extra_day)}` : ''}</small></p>
+            <p className="price-lg">{ils(l.price_event)} <small>לאירוע, עד {includedDays(l)} ימי עסקים{l.price_extra_day ? ` · יום עסקים נוסף ${ils(l.price_extra_day)}` : ''}</small></p>
           </div>
           <div className="wrap8">
             <span className="tag">{sizeLabel(l)}</span>
@@ -65,6 +76,7 @@ export default function Listing() {
             {l.length && <span className="tag">{l.length}</span>}
             {l.sleeve && <span className="tag">שרוול: {l.sleeve}</span>}
             {l.modest && <span className="tag">סגנון צנוע</span>}
+            {l.model_height && <span className="tag tag-strong"><Icon name="ruler" size={16} /> בתמונות: אישה בגובה {fmtHeight(l.model_height)}</span>}
             {l.brand && <span className="tag">{l.brand}</span>}
             <span className="tag">מצב: {l.condition}</span>
           </div>
@@ -77,8 +89,8 @@ export default function Listing() {
             </div>
             <div className="info-row">
               <Icon name="drop" style={{ color: '#782345', flexShrink: 0 }} />
-              <div><strong>{l.cleaning === 'included' ? 'ניקוי כלול במחיר' : 'מחזירים אחרי ניקוי יבש'}</strong><br />
-                <span className="muted">{l.cleaning === 'included' ? 'מחזירים בלי ניקוי. המשכירה דואגת לניקוי.' : 'השוכרת דואגת לניקוי יבש לפני ההחזרה.'}</span></div>
+              <div><strong>{l.cleaning === 'included' ? 'ניקוי כלול במחיר' : `מחזירים אחרי ניקוי יבש · ${CLEANING_FREE_DAYS} ימי עסקים נוספים חינם`}</strong><br />
+                <span className="muted">{l.cleaning === 'included' ? 'מחזירים בלי ניקוי. המשכירה דואגת לניקוי.' : `השוכרת דואגת לניקוי יבש לפני ההחזרה, ולכן המחיר כולל ${includedDays(l)} ימי עסקים במקום ${BASE_DAYS}.`}</span></div>
             </div>
             <div className="info-row">
               <Icon name="pin" style={{ color: '#782345', flexShrink: 0 }} />
@@ -86,13 +98,29 @@ export default function Listing() {
             </div>
           </section>
 
-          <section className="row gap12">
+          <Link to={`/u/${l.owner_id}`} className="row gap12 owner-link">
             <span className="avatar" aria-hidden="true">{(l.owner?.first_name || '?').slice(0, 1)}</span>
-            <div className="stack2">
+            <div className="stack2 grow">
               <strong>{l.owner?.first_name || 'משכירה'}</strong>
+              {rating?.count_owner > 0
+                ? <span className="row gap4 small"><Stars value={rating.avg_owner} size={14} /> {rating.avg_owner} · {rating.count_owner} דירוגים</span>
+                : <span className="muted small">עוד אין דירוגים</span>}
               <span className="muted small">{l.owner?.city}{l.owner?.created_at ? ` · ב-LiDress מ${new Date(l.owner.created_at).toLocaleDateString('he-IL', { month: 'long', year: 'numeric' })}` : ''}</span>
             </div>
-          </section>
+            <Icon name="forward" size={18} />
+          </Link>
+          {reviews.length > 0 && (
+            <section className="stack10" aria-label="דירוגים על השמלה">
+              <h2 className="h2">מה אמרו על השמלה</h2>
+              {reviews.map((rv) => (
+                <article key={rv.id} className="review">
+                  <div className="row between"><Stars value={rv.stars} size={14} /><span className="muted small">{timeAgo(rv.created_at)}</span></div>
+                  {rv.body && <p>{rv.body}</p>}
+                  <span className="muted small">{rv.author?.first_name}{rv.author?.city ? `, ${rv.author.city}` : ''}</span>
+                </article>
+              ))}
+            </section>
+          )}
           {!mine && !l.is_sample && (
             <button type="button" className="btn-link muted small" style={{ alignSelf: 'flex-start' }}
               onClick={() => (user ? setReport(true) : nav(`/login?next=/d/${l.id}`))}>דיווח על השמלה</button>

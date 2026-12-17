@@ -46,6 +46,9 @@ export default function Profile() {
   }
 
   const menu = [
+    ['/notifications', 'bell', 'התראות'],
+    ['/app', 'phone', 'הורדת האפליקציה'],
+    [`/u/${user.id}`, 'star', 'הפרופיל הציבורי והדירוגים שלי'],
     ['/closet', 'hanger', 'הארון שלי'],
     ['/orders', 'calendar', 'הזמנות ששכרתי'],
     ['/orders?tab=lend', 'card', 'בקשות והשכרות שלי'],

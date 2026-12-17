@@ -13,6 +13,7 @@ import Rentals from './Rentals.jsx';
 import Reports from './Reports.jsx';
 import Finance from './Finance.jsx';
 import Staff from './Staff.jsx';
+import Content from './Content.jsx';
 
 function Denied({ signedIn }) {
   return (
@@ -89,6 +90,7 @@ export default function AdminShell() {
           {S('reports', ['manager', 'service'], <Reports />)}
           {S('finance', ['manager', 'finance'], <Finance />)}
           {S('staff', ['manager'], <Staff />)}
+          {S('content', ['manager', 'content'], <Content />)}
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Routes>
       </main>

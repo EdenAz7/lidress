@@ -77,8 +77,8 @@ begin
   step := 'finance role';
   perform set_config('request.jwt.claims', json_build_object('sub', f, 'role', 'authenticated')::text, true);
   j := public.admin_stats(public.il_today() - 30, public.il_today());
-  if (j->>'deals')::int < 1 or (j->>'commission')::int < 9000 then raise exception 'FAIL: dashboard numbers %', j; end if;
-  select count(*) into n from public.admin_finance(public.il_today() - 1, public.il_today()) a where a.owner_id = o and a.net = 41000;
+  if (j->>'deals')::int < 1 or (j->>'commission')::int < 7200 then raise exception 'FAIL: dashboard numbers %', j; end if;
+  select count(*) into n from public.admin_finance(public.il_today() - 1, public.il_today()) a where a.owner_id = o and a.net = (select owner_net from public.rentals where id = rid);
   if n <> 1 then raise exception 'FAIL: finance per owner'; end if;
   select count(*) into n from public.admin_export_rentals(public.il_today() - 1, public.il_today()) e where e.code = r.code;
   if n <> 1 then raise exception 'FAIL: export'; end if;

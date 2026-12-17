@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from './supabase.js';
 
 const AuthCtx = createContext(null);
@@ -8,12 +8,13 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [ready, setReady] = useState(false);
+  const nav = useNavigate();
 
   const loadProfile = useCallback(async (uid) => {
     if (!uid) { setProfile(null); return; }
     const [{ data: p }, { data: pp }] = await Promise.all([
       supabase.from('profiles').select('id, first_name, city, bio, avatar_url, created_at').eq('id', uid).maybeSingle(),
-      supabase.from('profile_private').select('phone, marketing_opt_in, staff_role, suspended_at, suspended_reason').eq('id', uid).maybeSingle(),
+      supabase.from('profile_private').select('phone, marketing_opt_in, staff_role, suspended_at, suspended_reason, terms_accepted_at').eq('id', uid).maybeSingle(),
     ]);
     setProfile(p ? { ...p, ...(pp || {}) } : null);
   }, []);
@@ -25,11 +26,20 @@ export function AuthProvider({ children }) {
       setSession(data.session);
       loadProfile(data.session?.user?.id).finally(() => alive && setReady(true));
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
       loadProfile(s?.user?.id);
+      // the link in the "reset password" email signs the user in; send her to choose a new password
+      if (event === 'PASSWORD_RECOVERY') setTimeout(() => nav('/reset', { replace: true }), 0);
+      // back from Google: return to the page she was on before
+      if (event === 'SIGNED_IN') {
+        let next = null;
+        try { next = sessionStorage.getItem('lidress_next'); sessionStorage.removeItem('lidress_next'); } catch { /* private mode */ }
+        if (next) setTimeout(() => nav(next, { replace: true }), 0);
+      }
     });
     return () => { alive = false; sub.subscription.unsubscribe(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadProfile]);
 
   const value = {
@@ -52,5 +62,16 @@ export function RequireAuth({ children }) {
   const loc = useLocation();
   if (!ready) return null;
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
+  return children;
+}
+
+// Someone who signed in with Google has no city, mobile or accepted terms yet: ask once.
+const FREE_PATHS = ['/welcome', '/terms', '/accessibility', '/reset'];
+export function ProfileGate({ children }) {
+  const { user, profile } = useAuth();
+  const loc = useLocation();
+  if (user && profile && !profile.terms_accepted_at && !FREE_PATHS.includes(loc.pathname) && !loc.pathname.startsWith('/admin')) {
+    return <Navigate to={`/welcome?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
+  }
   return children;
 }

@@ -5,6 +5,8 @@ import { TopBar, Loader, ErrorBox, Chip, Confirm } from '../components/ui.jsx';
 import ReportSheet from '../components/ReportSheet.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { RENTAL_FIELDS } from '../lib/api.js';
+import { Handover, RentalPhotos, ReviewBox } from '../components/RentalExtras.jsx';
+import { useNotifications } from '../lib/notifications.jsx';
 import { useAuth } from '../lib/auth.jsx';
 import { STATUS, agorot, fmtRange, fmtTime, imgUrl } from '../lib/format.js';
 
@@ -15,8 +17,9 @@ const ACTIONS = {
   decline: { label: 'דחייה', title: 'לדחות את הבקשה?', text: 'השוכרת תקבל עדכון שהבקשה נדחתה, ולא תחויב.', confirm: 'דחייה', outline: true },
   pay: { label: 'תשלום (בדיקה)', title: 'תשלום בדיקה', text: 'ספק סליקה עוד לא מחובר, ולכן לא מתבצע חיוב אמיתי. הלחיצה מסמנת את ההזמנה כשולמה כדי לבדוק את התהליך.', confirm: 'סימון כשולם' },
   cancel: { label: 'ביטול ההזמנה', title: 'לבטל את ההזמנה?', text: 'הצד השני יקבל עדכון. החזרים לפי מדיניות הביטול [נוסח מדיניות הביטול ממתין לאישור משפטי].', confirm: 'ביטול ההזמנה', outline: true },
-  handover: { label: 'השמלה נמסרה', title: 'לסמן שהשמלה נמסרה?', text: 'מומלץ לצלם את השמלה במסירה ולשלוח בצ׳אט.', confirm: 'סימון מסירה' },
-  return_ok: { label: 'השמלה חזרה תקינה', title: 'לאשר שהשמלה חזרה תקינה?', text: 'ההזמנה תסומן כהושלמה והפיקדון ישתחרר.', confirm: 'אישור החזרה' },
+  received: { label: 'קיבלתי את השמלה', title: 'לאשר שקיבלת את השמלה?', text: 'אפשר במקום לתת למשכירה את קוד המסירה. אחרי האישור אי אפשר לבטל את ההזמנה.', confirm: 'קיבלתי', outline: true },
+  returned: { label: 'החזרתי את השמלה', title: 'לסמן שהחזרת את השמלה?', text: 'למשכירה יהיו 48 שעות לבדוק את השמלה ולאשר שהיא תקינה, או לדווח על בעיה. כדאי לצלם את השמלה לפני ההחזרה.', confirm: 'החזרתי' },
+  return_ok: { label: 'השמלה חזרה תקינה', title: 'לאשר שהשמלה חזרה תקינה?', text: 'ההזמנה תסומן כהושלמה והפיקדון ישתחרר. אחרי האישור אי אפשר לפתוח בירור.', confirm: 'אישור החזרה' },
   dispute: { label: 'דיווח על בעיה', title: 'לפתוח בירור?', text: 'צוות LiDress יבדוק את ההזמנה. כדאי לצרף תמונות והסבר בצ׳אט.', confirm: 'פתיחת בירור', outline: true },
 };
 
@@ -25,8 +28,18 @@ function explain(r, isOwner) {
   switch (r.status) {
     case 'pending': return isOwner ? `${other} מבקשת לשכור את השמלה. יש לך עד ${fmtTime(r.respond_by)} לענות.` : `הבקשה נשלחה. זו עוד לא הזמנה סופית, ולא חויבת. ${other} תענה עד ${fmtTime(r.respond_by)}.`;
     case 'approved': return isOwner ? `אישרת. ל${other} יש עד ${fmtTime(r.pay_by)} לשלם.` : `${other} אישרה! אפשר לשלם עד ${fmtTime(r.pay_by)}, ואז ההזמנה סופית.`;
-    case 'paid': return 'ההזמנה סופית. התאריכים חסומים ביומן. תאמו מסירה בצ׳אט.';
-    case 'handed_over': return 'השמלה נמסרה. אחרי ההחזרה המשכירה מאשרת שהיא תקינה.';
+    case 'paid': return isOwner
+      ? 'ההזמנה סופית. תאמו מסירה בצ׳אט. במסירה מבקשים מהשוכרת את קוד המסירה שלה, ומצלמים את השמלה.'
+      : 'ההזמנה סופית. תאמו מסירה בצ׳אט. כשמקבלים את השמלה נותנים למשכירה את קוד המסירה.';
+    case 'handed_over': return isOwner
+      ? 'השמלה אצל השוכרת. כשהיא חוזרת, בודקים אותה ומאשרים שהיא תקינה.'
+      : 'השמלה אצלך. תהני באירוע! כשמחזירים, מצלמים את השמלה ומסמנים כאן שהחזרת.';
+    case 'returned': {
+      const until = r.returned_at ? fmtTime(new Date(new Date(r.returned_at).getTime() + 48 * 3600000)) : '';
+      return isOwner
+        ? `${other} סימנה שהחזירה את השמלה. יש לך עד ${until} לבדוק ולאשר שהיא תקינה, או לדווח על בעיה. אחרי זה ההשכרה נסגרת כתקינה.`
+        : `סימנת שהחזרת את השמלה. ל${other} יש עד ${until} לבדוק אותה. אם לא תדווח על בעיה, ההשכרה תיסגר כתקינה.`;
+    }
     case 'completed': return 'ההשכרה הסתיימה. תודה!';
     case 'declined': return r.cancelled_by === 'system' ? 'התאריכים נתפסו בהזמנה אחרת. אפשר לבחור תאריכים אחרים או שמלה אחרת.' : 'הבקשה נדחתה. אפשר לחפש שמלה אחרת.';
     case 'expired': return 'הבקשה פקעה כי לא נענתה או לא שולמה בזמן.';
@@ -49,6 +62,8 @@ export default function Rental() {
   const [text, setText] = useState('');
   const [report, setReport] = useState(false);
   const endRef = useRef(null);
+  const { markRental } = useNotifications();
+  useEffect(() => { markRental?.(id); }, [id, markRental]);
 
   const load = useCallback(async () => {
     await supabase.rpc('expire_stale');
@@ -88,10 +103,10 @@ export default function Rental() {
   const actions = [];
   if (isOwner && r.status === 'pending') actions.push('approve', 'decline');
   if (!isOwner && r.status === 'approved') actions.push('pay');
-  if (isOwner && r.status === 'paid') actions.push('handover');
-  if (isOwner && r.status === 'handed_over') actions.push('return_ok');
+  if (!isOwner && r.status === 'handed_over') actions.push('returned');
+  if (isOwner && ['handed_over', 'returned'].includes(r.status)) actions.push('return_ok');
   if ((!isOwner && ['pending', 'approved', 'paid'].includes(r.status)) || (isOwner && ['approved', 'paid'].includes(r.status))) actions.push('cancel');
-  if (['paid', 'handed_over'].includes(r.status)) actions.push('dispute');
+  if (['paid', 'handed_over', 'returned'].includes(r.status)) actions.push('dispute');
 
   async function run() {
     setBusy(true); setErr('');
@@ -148,6 +163,10 @@ export default function Rental() {
         </section>
 
         {r.message && <blockquote className="quote">״{r.message}״</blockquote>}
+
+        {r.status === 'paid' && <Handover r={r} isOwner={isOwner} onDone={load} onReceived={() => setAsk('received')} />}
+        {PAID.includes(r.status) && <RentalPhotos r={r} isOwner={isOwner} />}
+        {r.status === 'completed' && <ReviewBox r={r} isOwner={isOwner} other={other} />}
 
         {actions.length > 0 && (
           <div className="stack10">

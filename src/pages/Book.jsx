@@ -5,7 +5,7 @@ import { TopBar, Loader, ErrorBox } from '../components/ui.jsx';
 import { fetchListing, fetchBusy } from '../lib/api.js';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
-import { ils, imgUrl, todayIL, addDays, daysBetween, fmtRange, priceFor } from '../lib/format.js';
+import { ils, imgUrl, todayIL, addDays, daysBetween, fmtRange, priceFor, includedDays, maxDays, businessDays, CLEANING_FREE_DAYS, MAX_CALENDAR_DAYS } from '../lib/format.js';
 
 export default function Book() {
   const { id } = useParams();
@@ -36,9 +36,11 @@ export default function Book() {
     { start_date: addDays(b.start_date, -buf), end_date: addDays(b.start_date, -1), kind: 'prep' },
     { start_date: addDays(b.end_date, 1), end_date: addDays(b.end_date, buf), kind: 'prep' }]) : busy;
   const clash = start && end && rangeHasBusy(calBusy, start, end);
-  const tooLong = days > 7;
+  const inc = includedDays(l);
+  const bd = start && end ? businessDays(start, end) : 0;
+  const tooLong = days > MAX_CALENDAR_DAYS || bd > maxDays(l);
   const valid = start && end && !clash && !tooLong;
-  const price = valid ? priceFor(l, days) : 0;
+  const price = valid ? priceFor(l, start, end) : 0;
   const img = l.listing_images?.slice().sort((a, b) => a.position - b.position)[0]?.url;
 
   async function send() {
@@ -57,7 +59,7 @@ export default function Book() {
           {img && <img src={imgUrl(img)} alt="" className="thumb" />}
           <div className="stack2">
             <strong>{l.title}</strong>
-            <span className="muted small">{ils(l.price_event)} לאירוע עד 3 ימים{l.price_extra_day ? ` · יום נוסף ${ils(l.price_extra_day)}` : ''}</span>
+            <span className="muted small">{ils(l.price_event)} לאירוע, עד {inc} ימי עסקים{l.price_extra_day ? ` · יום נוסף ${ils(l.price_extra_day)}` : ''}</span>
           </div>
         </section>
 
@@ -67,12 +69,13 @@ export default function Book() {
           {!start && <p className="muted">בחרי את יום האיסוף.</p>}
           {start && !end && <p className="muted">עכשיו בחרי את יום ההחזרה.</p>}
           {clash && <p className="err-text">הטווח כולל ימים תפוסים. בחרי טווח אחר.</p>}
-          {tooLong && <p className="err-text">אפשר להשכיר עד 7 ימים.</p>}
+          {tooLong && <p className="err-text">אפשר להשכיר עד {maxDays(l)} ימי עסקים, ועד {MAX_CALENDAR_DAYS} ימים בסך הכל.</p>}
           {valid && (
             <>
-              <div className="sumrow"><strong>{fmtRange(start, end)}</strong><span>{days} ימים</span></div>
-              <div className="sumrow"><span>דמי השכרה (עד 3 ימים)</span><span>{ils(l.price_event)}</span></div>
-              {days > 3 && <div className="sumrow"><span>{days - 3} ימים נוספים × {ils(l.price_extra_day)}</span><span>{ils((days - 3) * l.price_extra_day)}</span></div>}
+              <div className="sumrow"><strong>{fmtRange(start, end)}</strong><span>{bd} ימי עסקים</span></div>
+              <div className="sumrow"><span>דמי השכרה (עד {inc} ימי עסקים)</span><span>{ils(l.price_event)}</span></div>
+              <div className="sumrow muted small"><span>שישי ושבת לא נספרים{l.cleaning === 'renter' ? `, וכלולים ${CLEANING_FREE_DAYS} ימים לניקוי יבש` : ''}</span><span>✓</span></div>
+              {bd > inc && <div className="sumrow"><span>{bd - inc} ימי עסקים נוספים × {ils(l.price_extra_day)}</span><span>{ils((bd - inc) * l.price_extra_day)}</span></div>}
               <div className="sumrow"><span>דמי שירות</span><span>0 ₪</span></div>
               <div className="sumrow total"><span>לתשלום אחרי אישור</span><span>{ils(price)}</span></div>
               <div className="sumrow muted"><span>פיקדון (תפיסת מסגרת, לא חיוב)</span><span>{ils(l.deposit)}</span></div>
