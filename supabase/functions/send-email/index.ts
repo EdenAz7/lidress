@@ -52,10 +52,15 @@ Deno.serve(async (req) => {
   try { id = Number((await req.json()).id); } catch { return json({ error: "bad request" }, 400); }
   if (!Number.isFinite(id)) return json({ error: "bad request" }, 400);
 
-  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  // the project's secret key (new key system), or the legacy service role key
+  let secret = "";
+  try { secret = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default ?? ""; } catch { /* not set */ }
+  secret ||= Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, secret, { auth: { persistSession: false } });
 
   // only kinds with an active template are ever emailed
-  const { data: peek } = await db.from("notifications").select("kind").eq("id", id).maybeSingle();
+  const { data: peek, error: perr } = await db.from("notifications").select("kind").eq("id", id).maybeSingle();
+  if (perr) return json({ error: `db: ${perr.message}` }, 500);
   if (!peek) return json({ skipped: "not found" });
   const { data: tpl } = await db.from("email_templates").select("subject, body, button, enabled").eq("kind", peek.kind).maybeSingle();
   if (!tpl?.enabled) return json({ skipped: "no active template" });

@@ -105,3 +105,9 @@ revoke execute on function public.admin_email_templates(), public.admin_set_emai
                          public.admin_email_log(int) from public, anon;
 grant execute on function public.admin_email_templates(), public.admin_set_email_template(text, text, text, text, boolean),
                        public.admin_email_log(int) to authenticated;
+
+-- The email function works with the project's secret key (role service_role). New tables on this
+-- project get no API grants by themselves, so it gets exactly what it reads and writes.
+grant usage on schema public to service_role;
+grant select, update (emailed_at, email_error) on public.notifications to service_role;
+grant select on public.email_templates, public.rentals, public.profiles to service_role;
