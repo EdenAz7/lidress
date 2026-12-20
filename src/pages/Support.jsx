@@ -71,14 +71,11 @@ export default function Support() {
             <label className="field">{t('שם')}<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={80} autoComplete="name" /></label>
             <label className="field">{t('מייל לתשובה')}<input type="email" dir="ltr" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} maxLength={200} autoComplete="email" /></label>
           </div>
-          <fieldset className="field">
-            <legend>{t('במה מדובר?')}</legend>
-            <div className="chips-row">
-              {CATS.map(([k, label]) => (
-                <button key={k} type="button" className={`fchip ${f.category === k ? 'on' : ''}`} aria-pressed={f.category === k} onClick={() => setF({ ...f, category: k })}>{t(label)}</button>
-              ))}
-            </div>
-          </fieldset>
+          <label className="field">{t('במה מדובר?')}
+            <select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
+              {CATS.map(([k, label]) => <option key={k} value={k}>{t(label)}</option>)}
+            </select>
+          </label>
           <label className="field">{t('נושא')}<input value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} maxLength={150} placeholder={t('למשל: לא מצליחה להעלות תמונות')} /></label>
           <label className="field">{t('מה קרה?')}
             <textarea rows={6} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} maxLength={4000}
