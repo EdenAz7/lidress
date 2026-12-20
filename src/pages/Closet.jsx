@@ -6,6 +6,7 @@ import { supabase, errorText } from '../lib/supabase.js';
 import { LISTING_FIELDS } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { LISTING_STATUS, ils, imgUrl, sizeLabel } from '../lib/format.js';
+import { t } from '../lib/i18n.js';
 
 export default function Closet() {
   const { user } = useAuth();
@@ -41,12 +42,12 @@ export default function Closet() {
 
   return (
     <>
-      <TopBar title="הארון שלי" to="/me" end={<Link to="/publish" className="btn btn-sm btn-primary"><Icon name="plus" size={16} width={2.2} />הוספה</Link>} />
+      <TopBar title={t("הארון שלי")} to="/me" end={<Link to="/publish" className="btn btn-sm btn-primary"><Icon name="plus" size={16} width={2.2} />{t("הוספה")}</Link>} />
       <main className="page wide pad stack12">
         <ErrorBox>{err}</ErrorBox>
         {!rows && !err && <Loader />}
         {rows && rows.length === 0 && (
-          <Empty icon="hanger" title="הארון שלך ריק" text="פרסמי שמלה ותתחילי להרוויח ממנה." action={<Link to="/publish" className="btn btn-primary">לפרסם שמלה</Link>} />
+          <Empty icon="hanger" title={t("הארון שלך ריק")} text={t("פרסמי שמלה ותתחילי להרוויח ממנה.")} action={<Link to="/publish" className="btn btn-primary">{t("לפרסם שמלה")}</Link>} />
         )}
         {rows?.map((l) => {
           const img = l.listing_images?.slice().sort((a, b) => a.position - b.position)[0]?.url;
@@ -57,23 +58,23 @@ export default function Closet() {
                 {img ? <img src={imgUrl(img)} alt="" /> : <span className="ocard-noimg"><Icon name="camera" /></span>}
               </Link>
               <div className="stack4 grow minw0">
-                {l.hidden_at ? <Chip tone="err">הוסתרה ע״י הצוות</Chip> : <Chip tone={st?.tone}>{st?.label}</Chip>}
+                {l.hidden_at ? <Chip tone="err">{t("הוסתרה ע״י הצוות")}</Chip> : <Chip tone={st?.tone}>{st?.label}</Chip>}
                 <strong>{l.title}</strong>
-                {l.hidden_at && <span className="small" style={{ color: 'var(--red)' }}>הסיבה: {l.hidden_reason}. לשאלות אפשר לפנות לשירות.</span>}
-                <span className="muted small">{ils(l.price_event)} לאירוע · {sizeLabel(l)}</span>
+                {l.hidden_at && <span className="small" style={{ color: 'var(--red)' }}>{t("הסיבה:")} {l.hidden_reason}{t(". לשאלות אפשר לפנות לשירות.")}</span>}
+                <span className="muted small">{ils(l.price_event)} {t("לאירוע ·")} {sizeLabel(l)}</span>
                 <div className="row gap14 small wrap">
-                  <Link to={`/publish/${l.id}`} className="link-strong">עריכה</Link>
-                  {!l.hidden_at && l.status === 'active' && <button type="button" className="btn-link" onClick={() => setStatus(l, 'paused')}>השהיה</button>}
-                  {!l.hidden_at && l.status === 'paused' && <button type="button" className="btn-link" onClick={() => setStatus(l, 'active')}>החזרה לפרסום</button>}
-                  <button type="button" className="btn-link muted" onClick={() => setDel(l)}>מחיקה</button>
+                  <Link to={`/publish/${l.id}`} className="link-strong">{t("עריכה")}</Link>
+                  {!l.hidden_at && l.status === 'active' && <button type="button" className="btn-link" onClick={() => setStatus(l, 'paused')}>{t("השהיה")}</button>}
+                  {!l.hidden_at && l.status === 'paused' && <button type="button" className="btn-link" onClick={() => setStatus(l, 'active')}>{t("החזרה לפרסום")}</button>}
+                  <button type="button" className="btn-link muted" onClick={() => setDel(l)}>{t("מחיקה")}</button>
                 </div>
               </div>
             </article>
           );
         })}
-        {rows?.length > 0 && <p className="muted small center">השהיה לא מבטלת הזמנות קיימות.</p>}
+        {rows?.length > 0 && <p className="muted small center">{t("השהיה לא מבטלת הזמנות קיימות.")}</p>}
       </main>
-      <Confirm open={!!del} title="למחוק את השמלה?" text="אם יש לשמלה היסטוריית הזמנות, היא תוסתר במקום להימחק." confirmLabel="מחיקה"
+      <Confirm open={!!del} title={t("למחוק את השמלה?")} text={t("אם יש לשמלה היסטוריית הזמנות, היא תוסתר במקום להימחק.")} confirmLabel={t("מחיקה")}
         busy={busy} onConfirm={remove} onCancel={() => setDel(null)} />
     </>
   );

@@ -97,3 +97,21 @@ export async function fetchRating(userId) {
 }
 
 export const REVIEW_FIELDS = 'id, rental_id, listing_id, author_role, stars, body, created_at, author:profiles!reviews_author_id_fkey(first_name, city)';
+
+// A photo in the rental's chat: private file <rental id>/<user id>/<file>, then a message that points to it.
+export async function sendChatPhoto(userId, rentalId, file) {
+  const blob = await compressImage(file);
+  const path = `${rentalId}/${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const up = await supabase.storage.from('chat-images').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+  if (up.error) throw up.error;
+  const { data, error } = await supabase.from('messages').insert({ rental_id: rentalId, sender_id: userId, image_path: path })
+    .select('id, sender_id, body, kind, image_path, created_at').single();
+  if (error) throw error;
+  return data;
+}
+
+export async function signChatPhotos(paths) {
+  if (!paths.length) return {};
+  const { data } = await supabase.storage.from('chat-images').createSignedUrls(paths, 3600);
+  return Object.fromEntries((data || []).filter((x) => x.signedUrl).map((x) => [x.path, x.signedUrl]));
+}

@@ -1,0 +1,45 @@
+// The site's language: Hebrew (the source texts), English or French.
+// Texts are written in Hebrew in the code and wrapped in t(). The dictionaries map each Hebrew text to
+// its translation; a text with no translation stays in Hebrew. Changing the language reloads the page,
+// so every text (also those prepared when a file loads) comes out in the new language.
+import en from '../i18n/en.json';
+import fr from '../i18n/fr.json';
+
+const KEY = 'lidress_lang';
+export const LANGS = [
+  { code: 'he', label: 'עברית', short: 'עב' },
+  { code: 'en', label: 'English', short: 'EN' },
+  { code: 'fr', label: 'Français', short: 'FR' },
+];
+
+function initial() {
+  try {
+    const v = localStorage.getItem(KEY);
+    if (v === 'he' || v === 'en' || v === 'fr') return v;
+  } catch { /* storage blocked */ }
+  return 'he';
+}
+
+export const lang = initial();
+export const dir = lang === 'he' ? 'rtl' : 'ltr';
+export const locale = lang === 'he' ? 'he-IL' : lang === 'fr' ? 'fr-FR' : 'en-GB';
+const DICT = { en, fr };
+
+if (typeof document !== 'undefined') {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = dir;
+}
+
+// t('שלום {name}', { name }) or, for texts with parts in order, t('{0} אישרה', [name]).
+export function t(s, vars) {
+  if (s == null) return s;
+  let out = (lang !== 'he' && DICT[lang]?.[s]) || s;
+  if (vars) out = out.replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m));
+  return out;
+}
+
+export function setLang(code) {
+  if (code === lang) return;
+  try { localStorage.setItem(KEY, code); } catch { /* storage blocked */ }
+  window.location.reload();
+}

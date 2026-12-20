@@ -7,6 +7,7 @@ import { supabase, errorText } from '../lib/supabase.js';
 import { fetchListings, fetchRating, REVIEW_FIELDS } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { timeAgo } from '../lib/format.js';
+import { t, locale } from '../lib/i18n.js';
 
 // Public page of a member: first name, city, ratings, active dresses and what others wrote.
 export default function PublicProfile() {
@@ -37,40 +38,40 @@ export default function PublicProfile() {
     })().catch((e) => setErr(errorText(e)));
   }, [id]);
 
-  if (err) return <><TopBar title="פרופיל" /><main className="page pad"><ErrorBox>{err}</ErrorBox></main></>;
+  if (err) return <><TopBar title={t("פרופיל")} /><main className="page pad"><ErrorBox>{err}</ErrorBox></main></>;
   if (p === undefined) return <Loader />;
-  if (!p) return <><TopBar title="פרופיל" /><Empty icon="user" title="המשתמשת לא נמצאה" /></>;
+  if (!p) return <><TopBar title={t("פרופיל")} /><Empty icon="user" title={t("המשתמשת לא נמצאה")} /></>;
 
   const shown = reviews.filter((r) => (tab === 'owner' ? r.author_role === 'renter' : r.author_role === 'owner'));
   return (
     <>
-      <TopBar title={p.first_name || 'פרופיל'} />
+      <TopBar title={p.first_name || t("פרופיל")} />
       <main className="page wide pad stack18">
         <section className="row gap14">
           <span className="avatar lg" aria-hidden="true">{(p.first_name || '?').slice(0, 1)}</span>
           <div className="stack2 grow">
             <h1 className="h1">{p.first_name}</h1>
-            <span className="muted small">{p.city}{p.created_at ? ` · ב-LiDress מ${new Date(p.created_at).toLocaleDateString('he-IL', { month: 'long', year: 'numeric' })}` : ''}</span>
+            <span className="muted small">{p.city}{p.created_at ? t(" · ב-LiDress מ{0}", [new Date(p.created_at).toLocaleDateString(locale, { month: 'long', year: 'numeric' })]) : ''}</span>
             {rating?.count_all > 0
-              ? <span className="row gap6 small"><Stars value={rating.avg_all} size={16} /> <b>{rating.avg_all}</b> · {rating.count_all} דירוגים</span>
-              : <span className="muted small">עוד אין דירוגים</span>}
+              ? <span className="row gap6 small"><Stars value={rating.avg_all} size={16} /> <b>{rating.avg_all}</b> · {rating.count_all} {t("דירוגים")}</span>
+              : <span className="muted small">{t("עוד אין דירוגים")}</span>}
           </div>
         </section>
 
         <section className="stack12">
-          <h2 className="h2">שמלות להשכרה {items ? `(${items.length})` : ''}</h2>
+          <h2 className="h2">{t("שמלות להשכרה")} {items ? `(${items.length})` : ''}</h2>
           {!items && <Loader />}
-          {items?.length === 0 && <p className="muted">אין כרגע שמלות פעילות.</p>}
+          {items?.length === 0 && <p className="muted">{t("אין כרגע שמלות פעילות.")}</p>}
           <div className="grid2 gap-cards">{items?.map((l) => <ListingCard key={l.id} l={l} />)}</div>
         </section>
 
         <section className="stack10">
-          <h2 className="h2">דירוגים</h2>
+          <h2 className="h2">{t("דירוגים")}</h2>
           <div role="tablist" className="seg">
-            <button type="button" role="tab" aria-selected={tab === 'owner'} onClick={() => setTab('owner')}>כמשכירה ({rating?.count_owner || 0})</button>
-            <button type="button" role="tab" aria-selected={tab === 'renter'} onClick={() => setTab('renter')}>כשוכרת ({rating?.count_renter || 0})</button>
+            <button type="button" role="tab" aria-selected={tab === 'owner'} onClick={() => setTab('owner')}>{t("כמשכירה (")}{rating?.count_owner || 0})</button>
+            <button type="button" role="tab" aria-selected={tab === 'renter'} onClick={() => setTab('renter')}>{t("כשוכרת (")}{rating?.count_renter || 0})</button>
           </div>
-          {shown.length === 0 && <p className="muted small">אין עדיין דירוגים כאן. דירוג אפשרי רק אחרי השכרה שהושלמה דרך LiDress.</p>}
+          {shown.length === 0 && <p className="muted small">{t("אין עדיין דירוגים כאן. דירוג אפשרי רק אחרי השכרה שהושלמה דרך LiDress.")}</p>}
           {shown.map((rv) => (
             <article key={rv.id} className="review">
               <div className="row between"><Stars value={rv.stars} size={14} /><span className="muted small">{timeAgo(rv.created_at)}</span></div>
@@ -79,10 +80,10 @@ export default function PublicProfile() {
             </article>
           ))}
         </section>
-        {user && user.id !== p.id && <button type="button" className="btn-link muted small" style={{ alignSelf: 'flex-start' }} onClick={() => setReport(true)}>דיווח על המשתמשת</button>}
-        {!user && <Link to="/login" className="small">כניסה כדי לדווח</Link>}
+        {user && user.id !== p.id && <button type="button" className="btn-link muted small" style={{ alignSelf: 'flex-start' }} onClick={() => setReport(true)}>{t("דיווח על המשתמשת")}</button>}
+        {!user && <Link to="/login" className="small">{t("כניסה כדי לדווח")}</Link>}
       </main>
-      <ReportSheet open={report} onClose={() => setReport(false)} targetType="user" targetId={p.id} title="דיווח על משתמשת" />
+      <ReportSheet open={report} onClose={() => setReport(false)} targetType="user" targetId={p.id} title={t("דיווח על משתמשת")} />
     </>
   );
 }

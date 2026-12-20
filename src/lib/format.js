@@ -1,11 +1,13 @@
+
+import { t, lang, locale } from './i18n.js';
 // Money is stored in agorot on rentals and in whole shekels on listings.
 export function ils(shekels) {
   const n = Number(shekels) || 0;
-  return n.toLocaleString('he-IL', { maximumFractionDigits: 2 }) + ' ₪';
+  return n.toLocaleString(locale, { maximumFractionDigits: 2 }) + ' ₪';
 }
 export function agorot(a) {
   const n = (Number(a) || 0) / 100;
-  return n.toLocaleString('he-IL', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' ₪';
+  return n.toLocaleString(locale, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' ₪';
 }
 
 // Dates are plain YYYY-MM-DD strings, read as Israeli calendar days.
@@ -29,19 +31,21 @@ export function daysBetween(a, b) {
   return Math.round((parseDay(b) - parseDay(a)) / 86400000);
 }
 export function fmtDay(s, opts = { day: 'numeric', month: 'long' }) {
-  return parseDay(s).toLocaleDateString('he-IL', opts);
+  return parseDay(s).toLocaleDateString(locale, opts);
 }
 export function fmtRange(a, b) {
   const da = parseDay(a), db = parseDay(b);
   if (da.getMonth() === db.getMonth() && da.getFullYear() === db.getFullYear()) {
-    return `\u2066${da.getDate()}–${db.getDate()}\u2069 ב${db.toLocaleDateString('he-IL', { month: 'long' })} ${db.getFullYear()}`;
+    const month = db.toLocaleDateString(locale, { month: 'long' });
+    if (lang === 'he') return `\u2066${da.getDate()}–${db.getDate()}\u2069 ב${month} ${db.getFullYear()}`;
+    return lang === 'fr' ? `${da.getDate()}–${db.getDate()} ${month} ${db.getFullYear()}` : `${da.getDate()}–${db.getDate()} ${month} ${db.getFullYear()}`;
   }
   return `${fmtDay(a)} – ${fmtDay(b, { day: 'numeric', month: 'long', year: 'numeric' })}`;
 }
 export function fmtTime(ts) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
     .formatToParts(new Date(ts)).map((x) => [x.type, x.value]));
-  return `${p.day}.${p.month} בשעה ${p.hour}:${p.minute}`;
+  return lang === 'he' ? `${p.day}.${p.month} בשעה ${p.hour}:${p.minute}` : lang === 'fr' ? `${p.day}/${p.month} à ${p.hour}h${p.minute}` : `${p.day}/${p.month} at ${p.hour}:${p.minute}`;
 }
 
 // Same price rule as the database. Days are counted in business days (Friday and Saturday are free).
@@ -77,16 +81,16 @@ export const MAX_SIZES = 5;
 export const sizesOf = (l) => (l?.sizes?.length ? l.sizes : l?.size ? [l.size] : []);
 export function sizeLabel(l) {
   const s = sizesOf(l);
-  if (!s.length) return 'מידה ?';
-  return s.length === 1 ? `מידה ${s[0]}` : `מידות ${s.join(', ')}`;
+  if (!s.length) return t("מידה ?");
+  return s.length === 1 ? t("מידה {0}", [t(s[0])]) : t("מידות {0}", [s.map((x) => t(x)).join(', ')]);
 }
 export const LENGTHS = ['מיני', 'מידי', 'מקסי'];
 export const COLORS = ['שחור', 'לבן', 'שמנת', 'בז׳', 'זהב', 'כסף', 'אדום', 'בורדו', 'ורוד', 'פודרה', 'סגול', 'כחול', 'נייבי',
   'תכלת', 'ירוק', 'זית', 'צהוב', 'כתום', 'חום', 'אפור', 'צבעוני'];
-export const SORTS = { new: 'הכי חדשות', price_asc: 'מחיר: מהנמוך', price_desc: 'מחיר: מהגבוה' };
+export const SORTS = { new: t("הכי חדשות"), price_asc: t("מחיר: מהנמוך"), price_desc: t("מחיר: מהגבוה") };
 export const MODEL_HEIGHT = { min: 130, max: 200 };
 export const BANNER_SIZE = { w: 1600, h: 600 };
-export const fmtHeight = (cm) => (cm ? `${(cm / 100).toFixed(2)} מ׳` : '');
+export const fmtHeight = (cm) => (cm ? `${(cm / 100).toFixed(2)} ${lang === 'he' ? 'מ׳' : 'm'}` : '');
 export const SLEEVES = ['ללא', 'קצר', 'שלושה רבעים', 'ארוך'];
 export const CONDITIONS = ['חדשה עם תווית', 'כמו חדשה', 'במצב טוב מאוד', 'במצב טוב'];
 export const CITIES = ['אופקים', 'אור יהודה', 'אור עקיבא', 'אילת', 'אלעד', 'אריאל', 'אשדוד', 'אשקלון', 'באר יעקב', 'באר שבע',
@@ -98,22 +102,22 @@ export const CITIES = ['אופקים', 'אור יהודה', 'אור עקיבא',
   'ראשון לציון', 'רחובות', 'רמלה', 'רמת גן', 'רמת השרון', 'רעננה', 'שדרות', 'שוהם', 'תל אביב-יפו'];
 
 export const STATUS = {
-  pending: { label: 'ממתינה לאישור', tone: 'warn' },
-  approved: { label: 'אושרה · ממתינה לתשלום', tone: 'brand' },
-  declined: { label: 'נדחתה', tone: 'muted' },
-  expired: { label: 'פקעה', tone: 'muted' },
-  cancelled: { label: 'בוטלה', tone: 'muted' },
-  paid: { label: 'שולמה · בתיאום מסירה', tone: 'ok' },
-  handed_over: { label: 'נמסרה', tone: 'ok' },
-  returned: { label: 'הוחזרה · בבדיקת המשכירה', tone: 'brand' },
-  completed: { label: 'הושלמה', tone: 'ok' },
-  disputed: { label: 'בבירור', tone: 'err' },
+  pending: { label: t("ממתינה לאישור"), tone: 'warn' },
+  approved: { label: t("אושרה · ממתינה לתשלום"), tone: 'brand' },
+  declined: { label: t("נדחתה"), tone: 'muted' },
+  expired: { label: t("פקעה"), tone: 'muted' },
+  cancelled: { label: t("בוטלה"), tone: 'muted' },
+  paid: { label: t("שולמה · בתיאום מסירה"), tone: 'ok' },
+  handed_over: { label: t("נמסרה"), tone: 'ok' },
+  returned: { label: t("הוחזרה · בבדיקת המשכירה"), tone: 'brand' },
+  completed: { label: t("הושלמה"), tone: 'ok' },
+  disputed: { label: t("בבירור"), tone: 'err' },
 };
 export const LISTING_STATUS = {
-  draft: { label: 'טיוטה', tone: 'muted' },
-  active: { label: 'פעילה', tone: 'ok' },
-  paused: { label: 'מושהית', tone: 'warn' },
-  removed: { label: 'הוסרה', tone: 'muted' },
+  draft: { label: t("טיוטה"), tone: 'muted' },
+  active: { label: t("פעילה"), tone: 'ok' },
+  paused: { label: t("מושהית"), tone: 'warn' },
+  removed: { label: t("הוסרה"), tone: 'muted' },
 };
 
 export function validPhone(p) {
@@ -127,11 +131,11 @@ export function stars(n) {
 }
 export function timeAgo(ts) {
   const m = Math.round((Date.now() - new Date(ts)) / 60000);
-  if (m < 1) return 'עכשיו';
-  if (m < 60) return `לפני ${m} דק׳`;
+  if (m < 1) return t('עכשיו');
+  if (m < 60) return t('לפני {n} דק׳', { n: m });
   const h = Math.round(m / 60);
-  if (h < 24) return h === 1 ? 'לפני שעה' : `לפני ${h} שעות`;
+  if (h < 24) return h === 1 ? t('לפני שעה') : t('לפני {n} שעות', { n: h });
   const d = Math.round(h / 24);
-  if (d < 7) return d === 1 ? 'אתמול' : `לפני ${d} ימים`;
-  return new Date(ts).toLocaleDateString('he-IL', { day: 'numeric', month: 'long' });
+  if (d < 7) return d === 1 ? t('אתמול') : t('לפני {n} ימים', { n: d });
+  return new Date(ts).toLocaleDateString(locale, { day: 'numeric', month: 'long' });
 }

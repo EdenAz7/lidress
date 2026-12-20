@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { supabase } from './supabase.js';
 import { useAuth } from './auth.jsx';
+import { lang } from './i18n.js';
 
 // Notifications inside the site: a list, an unread count for the bell, and live updates.
 const NotifCtx = createContext({ items: [], unread: 0, ready: false });
@@ -12,7 +13,7 @@ export function NotificationsProvider({ children }) {
 
   const load = useCallback(async () => {
     if (!user) { setItems([]); setReady(true); return; }
-    const { data } = await supabase.from('notifications').select('id, kind, title, body, link, rental_id, created_at, read_at')
+    const { data } = await supabase.from('notifications').select('id, kind, title, body, link, rental_id, created_at, read_at, meta')
       .eq('user_id', user.id).order('created_at', { ascending: false }).limit(60);
     setItems(data || []);
     setReady(true);
@@ -42,7 +43,8 @@ export function NotificationsProvider({ children }) {
   }, [items, markRead]);
 
   const unread = items.filter((n) => !n.read_at).length;
-  return <NotifCtx.Provider value={{ items, unread, ready, markRead, markRental, reload: load }}>{children}</NotifCtx.Provider>;
+  const unreadChats = items.filter((n) => !n.read_at && (n.kind === 'chat' || n.kind === 'staff')).length;
+  return <NotifCtx.Provider value={{ items, unread, unreadChats, ready, markRead, markRental, reload: load }}>{children}</NotifCtx.Provider>;
 }
 
 export function useNotifications() {
@@ -52,4 +54,51 @@ export function useNotifications() {
 export const NOTIF_ICON = {
   request: 'calendar', approved: 'check', declined: 'close', expired: 'clock', paid: 'card', cancelled: 'close',
   handed_over: 'dress', returned: 'hanger', completed: 'check', disputed: 'shield', chat: 'chat', staff: 'info', review: 'star',
+  listing_deleted: 'trash',
 };
+
+// Notices are saved in Hebrew. In English and French they are rebuilt from their details (meta).
+const TEXT = {
+  en: {
+    request: (m) => [`New request: ${m.dress ?? 'your dress'}`, `${m.other ?? 'Someone'} wants to rent it. You have 24 hours to reply.`],
+    approved: (m) => ['Request approved!', `${m.other ?? 'The owner'} approved ${m.dress ?? 'the rental'}. You can pay now.`],
+    declined: (m) => ['Request not approved', `${m.dress ?? 'The dress'} is not available on these dates.`],
+    expired: (m) => ['Request expired', `The request for ${m.dress ?? 'the dress'} expired.`],
+    paid: (m) => (m.role === 'owner'
+      ? ['Booking paid', `${m.other ?? 'The renter'} paid for ${m.dress ?? 'the dress'}. Arrange the handover in the chat.`]
+      : ['Booking confirmed', 'Your handover code is waiting on the booking page. Give it to the owner when you get the dress.']),
+    cancelled: (m) => ['Booking cancelled', m.by === 'admin' ? `The LiDress team cancelled the booking of ${m.dress ?? 'the dress'}. The explanation is in the chat.` : `The booking of ${m.dress ?? 'the dress'} was cancelled.`],
+    handed_over: (m) => ['Handover recorded', m.role === 'owner' ? `${m.dress ?? 'The dress'} is with ${m.other ?? 'the renter'}. Take photos when it comes back.` : 'Enjoy the event! At the end, mark here that you returned the dress.'],
+    returned: (m) => [`${m.other ?? 'The renter'} returned the dress`, `You have 48 hours to check ${m.dress ?? 'the dress'} and confirm it is fine, or report a problem.`],
+    completed: (m) => ['Rental completed', m.role === 'owner' ? `You can rate ${m.other ?? 'the renter'}.` : `How was it? You can rate ${m.other ?? 'the owner'} and the dress.`],
+    disputed: (m) => ['A review was opened', `The LiDress team is looking into the booking of ${m.dress ?? 'the dress'} and will get back to you.`],
+    chat: (m, n) => [`New message from ${m.other ?? 'LiDress'}`, n.body === '📷 תמונה' ? '📷 Photo' : n.body],
+    staff: (m, n) => ['Message from the LiDress team', n.body],
+    review: (m, n) => ['You got a new rating', n.body],
+    listing_deleted: (m) => [`Your dress "${m.dress ?? ''}" was removed from the site`, m.reason ?? ''],
+  },
+  fr: {
+    request: (m) => [`Nouvelle demande : ${m.dress ?? 'votre robe'}`, `${m.other ?? "Quelqu'un"} souhaite la louer. Vous avez 24 heures pour répondre.`],
+    approved: (m) => ['Demande acceptée !', `${m.other ?? 'La propriétaire'} a accepté la location de ${m.dress ?? 'la robe'}. Vous pouvez payer.`],
+    declined: (m) => ['Demande non acceptée', `${m.dress ?? 'La robe'} n'est pas disponible à ces dates.`],
+    expired: (m) => ['Demande expirée', `La demande pour ${m.dress ?? 'la robe'} a expiré.`],
+    paid: (m) => (m.role === 'owner'
+      ? ['Réservation payée', `${m.other ?? 'La locataire'} a payé ${m.dress ?? 'la robe'}. Organisez la remise dans le chat.`]
+      : ['Réservation confirmée', 'Votre code de remise vous attend sur la page de la réservation. Donnez-le à la propriétaire en recevant la robe.']),
+    cancelled: (m) => ['Réservation annulée', m.by === 'admin' ? `L'équipe LiDress a annulé la réservation de ${m.dress ?? 'la robe'}. L'explication est dans le chat.` : `La réservation de ${m.dress ?? 'la robe'} a été annulée.`],
+    handed_over: (m) => ['Remise enregistrée', m.role === 'owner' ? `${m.dress ?? 'La robe'} est chez ${m.other ?? 'la locataire'}. Prenez des photos à son retour.` : "Profitez bien de l'événement ! À la fin, indiquez ici que vous avez rendu la robe."],
+    returned: (m) => [`${m.other ?? 'La locataire'} a rendu la robe`, `Vous avez 48 heures pour vérifier ${m.dress ?? 'la robe'} et confirmer qu'elle est en bon état, ou signaler un problème.`],
+    completed: (m) => ['Location terminée', m.role === 'owner' ? `Vous pouvez noter ${m.other ?? 'la locataire'}.` : `Comment ça s'est passé ? Vous pouvez noter ${m.other ?? 'la propriétaire'} et la robe.`],
+    disputed: (m) => ['Une vérification est ouverte', `L'équipe LiDress examine la réservation de ${m.dress ?? 'la robe'} et reviendra vers vous.`],
+    chat: (m, n) => [`Nouveau message de ${m.other ?? 'LiDress'}`, n.body === '📷 תמונה' ? '📷 Photo' : n.body],
+    staff: (m, n) => ["Message de l'équipe LiDress", n.body],
+    review: (m, n) => ['Vous avez reçu une nouvelle note', n.body],
+    listing_deleted: (m) => [`Votre robe « ${m.dress ?? ''} » a été retirée du site`, m.reason ?? ''],
+  },
+};
+
+export function notifText(n) {
+  const build = TEXT[lang]?.[n.kind];
+  if (!build) return [n.title, n.body];
+  return build(n.meta || {}, n);
+}

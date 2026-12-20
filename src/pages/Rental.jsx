@@ -1,50 +1,53 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { TopBar, Loader, ErrorBox, Chip, Confirm } from '../components/ui.jsx';
 import ReportSheet from '../components/ReportSheet.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
-import { RENTAL_FIELDS } from '../lib/api.js';
+import { RENTAL_FIELDS, sendChatPhoto, signChatPhotos } from '../lib/api.js';
 import { Handover, RentalPhotos, ReviewBox } from '../components/RentalExtras.jsx';
 import { useNotifications } from '../lib/notifications.jsx';
 import { useAuth } from '../lib/auth.jsx';
 import { STATUS, agorot, fmtRange, fmtTime, imgUrl } from '../lib/format.js';
+import { t } from '../lib/i18n.js';
 
 const PAID = ['paid', 'handed_over', 'returned', 'completed', 'disputed'];
+const OPEN = ['pending', 'approved', 'paid', 'handed_over', 'returned', 'disputed'];
+const MSG_FIELDS = 'id, sender_id, body, kind, image_path, created_at';
 
 const ACTIONS = {
-  approve: { label: 'אישור הבקשה', title: 'לאשר את הבקשה?', text: 'אחרי האישור לשוכרת יש 12 שעות לשלם. בינתיים התאריכים שמורים לה.', confirm: 'אישור' },
-  decline: { label: 'דחייה', title: 'לדחות את הבקשה?', text: 'השוכרת תקבל עדכון שהבקשה נדחתה, ולא תחויב.', confirm: 'דחייה', outline: true },
-  pay: { label: 'תשלום (בדיקה)', title: 'תשלום בדיקה', text: 'ספק סליקה עוד לא מחובר, ולכן לא מתבצע חיוב אמיתי. הלחיצה מסמנת את ההזמנה כשולמה כדי לבדוק את התהליך.', confirm: 'סימון כשולם' },
-  cancel: { label: 'ביטול ההזמנה', title: 'לבטל את ההזמנה?', text: 'הצד השני יקבל עדכון. החזרים לפי מדיניות הביטול [נוסח מדיניות הביטול ממתין לאישור משפטי].', confirm: 'ביטול ההזמנה', outline: true },
-  received: { label: 'קיבלתי את השמלה', title: 'לאשר שקיבלת את השמלה?', text: 'אפשר במקום לתת למשכירה את קוד המסירה. אחרי האישור אי אפשר לבטל את ההזמנה.', confirm: 'קיבלתי', outline: true },
-  returned: { label: 'החזרתי את השמלה', title: 'לסמן שהחזרת את השמלה?', text: 'למשכירה יהיו 48 שעות לבדוק את השמלה ולאשר שהיא תקינה, או לדווח על בעיה. כדאי לצלם את השמלה לפני ההחזרה.', confirm: 'החזרתי' },
-  return_ok: { label: 'השמלה חזרה תקינה', title: 'לאשר שהשמלה חזרה תקינה?', text: 'ההזמנה תסומן כהושלמה והפיקדון ישתחרר. אחרי האישור אי אפשר לפתוח בירור.', confirm: 'אישור החזרה' },
-  dispute: { label: 'דיווח על בעיה', title: 'לפתוח בירור?', text: 'צוות LiDress יבדוק את ההזמנה. כדאי לצרף תמונות והסבר בצ׳אט.', confirm: 'פתיחת בירור', outline: true },
+  approve: { label: t("אישור הבקשה"), title: t("לאשר את הבקשה?"), text: t("אחרי האישור לשוכרת יש 12 שעות לשלם. בינתיים התאריכים שמורים לה."), confirm: t("אישור") },
+  decline: { label: t("דחייה"), title: t("לדחות את הבקשה?"), text: t("השוכרת תקבל עדכון שהבקשה נדחתה, ולא תחויב."), confirm: t("דחייה"), outline: true },
+  pay: { label: t("תשלום (בדיקה)"), title: t("תשלום בדיקה"), text: t("ספק סליקה עוד לא מחובר, ולכן לא מתבצע חיוב אמיתי. הלחיצה מסמנת את ההזמנה כשולמה כדי לבדוק את התהליך."), confirm: t("סימון כשולם") },
+  cancel: { label: t("ביטול ההזמנה"), title: t("לבטל את ההזמנה?"), text: t("הצד השני יקבל עדכון. החזרים לפי מדיניות הביטול [נוסח מדיניות הביטול ממתין לאישור משפטי]."), confirm: t("ביטול ההזמנה"), outline: true },
+  received: { label: t("קיבלתי את השמלה"), title: t("לאשר שקיבלת את השמלה?"), text: t("אפשר במקום לתת למשכירה את קוד המסירה. אחרי האישור אי אפשר לבטל את ההזמנה."), confirm: t("קיבלתי"), outline: true },
+  returned: { label: t("החזרתי את השמלה"), title: t("לסמן שהחזרת את השמלה?"), text: t("למשכירה יהיו 48 שעות לבדוק את השמלה ולאשר שהיא תקינה, או לדווח על בעיה. כדאי לצלם את השמלה לפני ההחזרה."), confirm: t("החזרתי") },
+  return_ok: { label: t("השמלה חזרה תקינה"), title: t("לאשר שהשמלה חזרה תקינה?"), text: t("ההזמנה תסומן כהושלמה והפיקדון ישתחרר. אחרי האישור אי אפשר לפתוח בירור."), confirm: t("אישור החזרה") },
+  dispute: { label: t("דיווח על בעיה"), title: t("לפתוח בירור?"), text: t("צוות LiDress יבדוק את ההזמנה. כדאי לצרף תמונות והסבר בצ׳אט."), confirm: t("פתיחת בירור"), outline: true },
 };
 
 function explain(r, isOwner) {
   const other = isOwner ? r.renter?.first_name : r.owner?.first_name;
   switch (r.status) {
-    case 'pending': return isOwner ? `${other} מבקשת לשכור את השמלה. יש לך עד ${fmtTime(r.respond_by)} לענות.` : `הבקשה נשלחה. זו עוד לא הזמנה סופית, ולא חויבת. ${other} תענה עד ${fmtTime(r.respond_by)}.`;
-    case 'approved': return isOwner ? `אישרת. ל${other} יש עד ${fmtTime(r.pay_by)} לשלם.` : `${other} אישרה! אפשר לשלם עד ${fmtTime(r.pay_by)}, ואז ההזמנה סופית.`;
+    case 'pending': return isOwner ? t("{0} מבקשת לשכור את השמלה. יש לך עד {1} לענות.", [other, fmtTime(r.respond_by)]) : t("הבקשה נשלחה. זו עוד לא הזמנה סופית, ולא חויבת. {0} תענה עד {1}.", [other, fmtTime(r.respond_by)]);
+    case 'approved': return isOwner ? t("אישרת. ל{0} יש עד {1} לשלם.", [other, fmtTime(r.pay_by)]) : t("{0} אישרה! אפשר לשלם עד {1}, ואז ההזמנה סופית.", [other, fmtTime(r.pay_by)]);
     case 'paid': return isOwner
-      ? 'ההזמנה סופית. תאמו מסירה בצ׳אט. במסירה מבקשים מהשוכרת את קוד המסירה שלה, ומצלמים את השמלה.'
-      : 'ההזמנה סופית. תאמו מסירה בצ׳אט. כשמקבלים את השמלה נותנים למשכירה את קוד המסירה.';
+      ? t("ההזמנה סופית. תאמו מסירה בצ׳אט. במסירה מבקשים מהשוכרת את קוד המסירה שלה, ומצלמים את השמלה.")
+      : t("ההזמנה סופית. תאמו מסירה בצ׳אט. כשמקבלים את השמלה נותנים למשכירה את קוד המסירה.");
     case 'handed_over': return isOwner
-      ? 'השמלה אצל השוכרת. כשהיא חוזרת, בודקים אותה ומאשרים שהיא תקינה.'
-      : 'השמלה אצלך. תהני באירוע! כשמחזירים, מצלמים את השמלה ומסמנים כאן שהחזרת.';
+      ? t("השמלה אצל השוכרת. כשהיא חוזרת, בודקים אותה ומאשרים שהיא תקינה.")
+      : t("השמלה אצלך. תהני באירוע! כשמחזירים, מצלמים את השמלה ומסמנים כאן שהחזרת.");
     case 'returned': {
       const until = r.returned_at ? fmtTime(new Date(new Date(r.returned_at).getTime() + 48 * 3600000)) : '';
       return isOwner
-        ? `${other} סימנה שהחזירה את השמלה. יש לך עד ${until} לבדוק ולאשר שהיא תקינה, או לדווח על בעיה. אחרי זה ההשכרה נסגרת כתקינה.`
-        : `סימנת שהחזרת את השמלה. ל${other} יש עד ${until} לבדוק אותה. אם לא תדווח על בעיה, ההשכרה תיסגר כתקינה.`;
+        ? t("{0} סימנה שהחזירה את השמלה. יש לך עד {1} לבדוק ולאשר שהיא תקינה, או לדווח על בעיה. אחרי זה ההשכרה נסגרת כתקינה.", [other, until])
+        : t("סימנת שהחזרת את השמלה. ל{0} יש עד {1} לבדוק אותה. אם לא תדווח על בעיה, ההשכרה תיסגר כתקינה.", [other, until]);
     }
-    case 'completed': return 'ההשכרה הסתיימה. תודה!';
-    case 'declined': return r.cancelled_by === 'system' ? 'התאריכים נתפסו בהזמנה אחרת. אפשר לבחור תאריכים אחרים או שמלה אחרת.' : 'הבקשה נדחתה. אפשר לחפש שמלה אחרת.';
-    case 'expired': return 'הבקשה פקעה כי לא נענתה או לא שולמה בזמן.';
-    case 'cancelled': return r.cancelled_by === 'admin' ? 'ההזמנה בוטלה על ידי צוות LiDress. ההסבר מופיע בצ׳אט.' : r.cancelled_by === 'owner' ? 'המשכירה ביטלה את ההזמנה.' : 'השוכרת ביטלה את ההזמנה.';
-    case 'disputed': return 'נפתח בירור. צוות LiDress יחזור לשני הצדדים.';
+    case 'completed': return t("ההשכרה הסתיימה. תודה!");
+    case 'declined': return r.cancelled_by === 'system' ? t("התאריכים נתפסו בהזמנה אחרת. אפשר לבחור תאריכים אחרים או שמלה אחרת.") : t("הבקשה נדחתה. אפשר לחפש שמלה אחרת.");
+    case 'expired': return t("הבקשה פקעה כי לא נענתה או לא שולמה בזמן.");
+    case 'cancelled': return r.cancelled_by === 'admin' ? t("ההזמנה בוטלה על ידי צוות LiDress. ההסבר מופיע בצ׳אט.") : r.cancelled_by === 'owner' ? t("המשכירה ביטלה את ההזמנה.") : t("השוכרת ביטלה את ההזמנה.");
+    case 'disputed': return t("נפתח בירור. צוות LiDress יחזור לשני הצדדים.");
     default: return '';
   }
 }
@@ -61,7 +64,13 @@ export default function Rental() {
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
   const [report, setReport] = useState(false);
+  const [photoUrls, setPhotoUrls] = useState({});
+  const [sendingPhoto, setSendingPhoto] = useState(false);
+  const [big, setBig] = useState(null);
   const endRef = useRef(null);
+  const fileRef = useRef(null);
+  const chatRef = useRef(null);
+  const location = useLocation();
   const { markRental } = useNotifications();
   useEffect(() => { markRental?.(id); }, [id, markRental]);
 
@@ -77,9 +86,24 @@ export default function Rental() {
   }, [id]);
 
   const loadMsgs = useCallback(async () => {
-    const { data } = await supabase.from('messages').select('id, sender_id, body, kind, created_at').eq('rental_id', id).order('created_at');
+    const { data } = await supabase.from('messages').select(MSG_FIELDS).eq('rental_id', id).order('created_at');
     setMsgs(data || []);
   }, [id]);
+
+  // private chat photos: short-lived links, made for the photos not linked yet
+  useEffect(() => {
+    const missing = msgs.filter((m) => m.image_path && !photoUrls[m.image_path]).map((m) => m.image_path);
+    if (missing.length) signChatPhotos(missing).then((u) => setPhotoUrls((x) => ({ ...x, ...u })));
+  }, [msgs, photoUrls]);
+
+  // reading the chat marks it as read (for the list of chats)
+  useEffect(() => {
+    if (msgs.length && document.visibilityState === 'visible') supabase.rpc('mark_chat_read', { p_rental: id }).then(() => {}, () => {});
+  }, [id, msgs.length]);
+
+  useEffect(() => {
+    if (location.hash === '#chat' && msgs.length >= 0) setTimeout(() => chatRef.current?.scrollIntoView({ block: 'start' }), 300);
+  }, [location.hash, r?.id]);
 
   useEffect(() => {
     load(); loadMsgs();
@@ -92,7 +116,7 @@ export default function Rental() {
 
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [msgs.length]);
 
-  if (err && !r) return <><TopBar title="הזמנה" to="/orders" /><main className="page pad"><ErrorBox>{err}</ErrorBox></main></>;
+  if (err && !r) return <><TopBar title={t("הזמנה")} to="/orders" /><main className="page pad"><ErrorBox>{err}</ErrorBox></main></>;
   if (!r) return <Loader />;
 
   const isOwner = r.owner_id === user.id;
@@ -121,23 +145,37 @@ export default function Rental() {
     const body = text.trim();
     if (!body) return;
     setText('');
-    const { data, error } = await supabase.from('messages').insert({ rental_id: r.id, sender_id: user.id, body }).select('id, sender_id, body, kind, created_at').single();
+    const { data, error } = await supabase.from('messages').insert({ rental_id: r.id, sender_id: user.id, body }).select(MSG_FIELDS).single();
     if (error) { setErr(errorText(error)); setText(body); return; }
     setMsgs((m) => (m.some((x) => x.id === data.id) ? m : [...m, data]));
   }
 
+  async function sendPhoto(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/^image\//.test(file.type)) return setErr(t("אפשר לשלוח רק תמונות."));
+    if (file.size > 15 * 1024 * 1024) return setErr(t("התמונה גדולה מדי. אפשר עד 15MB."));
+    setSendingPhoto(true); setErr('');
+    try {
+      const data = await sendChatPhoto(user.id, r.id, file);
+      setMsgs((m) => (m.some((x) => x.id === data.id) ? m : [...m, data]));
+    } catch (ex) { setErr(errorText(ex)); }
+    setSendingPhoto(false);
+  }
+
   return (
     <>
-      <TopBar title={`הזמנה ${r.code}`} to={isOwner ? '/orders?tab=lend' : '/orders'} />
+      <TopBar title={t("הזמנה {0}", [r.code])} to={isOwner ? '/orders?tab=lend' : '/orders'} />
       <main className="page pad stack14">
-        {params.get('sent') && r.status === 'pending' && <p className="okbox" role="status">הבקשה נשלחה ל{r.owner?.first_name}. נעדכן כאן כשתענה.</p>}
+        {params.get('sent') && r.status === 'pending' && <p className="okbox" role="status">{t("הבקשה נשלחה ל")}{r.owner?.first_name}{t(". נעדכן כאן כשתענה.")}</p>}
         <section className="row gap12">
           {img && <img src={imgUrl(img)} alt="" className="thumb" />}
           <div className="stack4 minw0">
             <Chip tone={st?.tone}>{st?.label}</Chip>
             <strong>{r.snapshot?.title}</strong>
-            <span className="muted small">{fmtRange(r.start_date, r.end_date)} · {r.days} ימים</span>
-            <span className="muted small">{isOwner ? 'שוכרת' : 'משכירה'}: {other?.first_name}{other?.city ? `, ${other.city}` : ''}</span>
+            <span className="muted small">{fmtRange(r.start_date, r.end_date)} · {r.days} {t("ימים")}</span>
+            <span className="muted small">{isOwner ? t("שוכרת") : t("משכירה")}: {other?.first_name}{other?.city ? `, ${other.city}` : ''}</span>
           </div>
         </section>
 
@@ -148,21 +186,21 @@ export default function Rental() {
             <Icon name="phone" style={{ color: '#782345' }} />
             <div className="stack2">
               <strong>{contact.first_name}</strong>
-              {contact.phone ? <a href={`tel:${contact.phone}`} dir="ltr" className="link-strong">{contact.phone}</a> : <span className="muted small">לא נמסר טלפון</span>}
+              {contact.phone ? <a href={`tel:${contact.phone}`} dir="ltr" className="link-strong">{contact.phone}</a> : <span className="muted small">{t("לא נמסר טלפון")}</span>}
             </div>
           </section>
         )}
 
         <section className="sumbox">
-          <div className="sumrow"><span>דמי השכרה</span><span>{agorot(r.rent_amount)}</span></div>
-          {isOwner && <div className="sumrow muted"><span>עמלת LiDress (18%)</span><span>‎−{agorot(r.commission)}</span></div>}
-          {isOwner && <div className="sumrow total"><span>נטו משוער לך</span><span>{agorot(r.owner_net)}</span></div>}
-          {!isOwner && <div className="sumrow total"><span>{PAID.includes(r.status) ? 'שולם' : 'לתשלום אחרי אישור'}</span><span>{agorot(r.rent_amount)}</span></div>}
-          <div className="sumrow muted"><span>פיקדון (תפיסת מסגרת)</span><span>{agorot(r.deposit)}</span></div>
-          <div className="sumrow muted small"><span>{r.snapshot?.cleaning === 'included' ? 'ניקוי כלול' : 'השוכרת מחזירה אחרי ניקוי'}</span><span>איסוף ב{r.snapshot?.city}</span></div>
+          <div className="sumrow"><span>{t("דמי השכרה")}</span><span>{agorot(r.rent_amount)}</span></div>
+          {isOwner && <div className="sumrow muted"><span>{t("עמלת LiDress (18%)")}</span><span>‎−{agorot(r.commission)}</span></div>}
+          {isOwner && <div className="sumrow total"><span>{t("נטו משוער לך")}</span><span>{agorot(r.owner_net)}</span></div>}
+          {!isOwner && <div className="sumrow total"><span>{PAID.includes(r.status) ? t("שולם") : t("לתשלום אחרי אישור")}</span><span>{agorot(r.rent_amount)}</span></div>}
+          <div className="sumrow muted"><span>{t("פיקדון (תפיסת מסגרת)")}</span><span>{agorot(r.deposit)}</span></div>
+          <div className="sumrow muted small"><span>{r.snapshot?.cleaning === 'included' ? t("ניקוי כלול") : t("השוכרת מחזירה אחרי ניקוי")}</span><span>{t("איסוף ב")}{r.snapshot?.city}</span></div>
         </section>
 
-        {r.message && <blockquote className="quote">״{r.message}״</blockquote>}
+        {r.message && <blockquote className="quote">{t("״")}{r.message}{t("״")}</blockquote>}
 
         {r.status === 'paid' && <Handover r={r} isOwner={isOwner} onDone={load} onReceived={() => setAsk('received')} />}
         {PAID.includes(r.status) && <RentalPhotos r={r} isOwner={isOwner} />}
@@ -177,34 +215,53 @@ export default function Rental() {
         )}
         <ErrorBox>{err}</ErrorBox>
 
-        <section className="chat" aria-label="צ׳אט">
-          <h2 className="h2">צ׳אט עם {other?.first_name}</h2>
-          {!PAID.includes(r.status) && <p className="muted small">מספרי טלפון וקישורים מוסתרים עד התשלום.</p>}
+        <section className="chat" aria-label={t("צ׳אט")} id="chat" ref={chatRef}>
+          <h2 className="h2">{t("צ׳אט עם")} {other?.first_name}</h2>
+          {!PAID.includes(r.status) && <p className="muted small">{t("מספרי טלפון וקישורים מוסתרים עד התשלום. גם בתמונות לא שולחים פרטי קשר.")}</p>}
           <div className="msgs">
-            {msgs.length === 0 && <p className="muted small center">עוד אין הודעות.</p>}
+            {msgs.length === 0 && <p className="muted small center">{t("עוד אין הודעות.")}</p>}
             {msgs.map((m) => (
               <div key={m.id} className={`bubble ${m.kind === 'staff' ? 'staff' : m.sender_id === user.id ? 'me' : 'them'}`}>
-                {m.kind === 'staff' && <b>צוות LiDress</b>}
-                <span>{m.body}</span>
+                {m.kind === 'staff' && <b>{t("צוות LiDress")}</b>}
+                {m.image_path && (
+                  <button type="button" className="bubble-photo" onClick={() => photoUrls[m.image_path] && setBig(photoUrls[m.image_path])} aria-label={t("הגדלת התמונה")}>
+                    {photoUrls[m.image_path] ? <img src={photoUrls[m.image_path]} alt={t("תמונה בצ׳אט")} loading="lazy" /> : <span className="muted small">{t("טוען תמונה…")}</span>}
+                  </button>
+                )}
+                {m.body && <span>{m.body}</span>}
                 <time>{fmtTime(m.created_at)}</time>
               </div>
             ))}
             <div ref={endRef} />
           </div>
           <form className="chat-form" onSubmit={send}>
-            <label className="sr-only" htmlFor="chat-input">הודעה</label>
-            <input id="chat-input" value={text} onChange={(e) => setText(e.target.value)} placeholder="כתבי הודעה…" maxLength={2000} />
-            <button className="round-btn primary" aria-label="שליחה" disabled={!text.trim()}><Icon name="send" size={20} /></button>
+            {OPEN.includes(r.status) && (
+              <>
+                <input ref={fileRef} type="file" accept="image/*" hidden onChange={sendPhoto} />
+                <button type="button" className="round-btn" aria-label={t("שליחת תמונה")} disabled={sendingPhoto} onClick={() => fileRef.current?.click()}>
+                  {sendingPhoto ? <span className="spinner sm" aria-hidden="true" /> : <Icon name="camera" size={20} />}
+                </button>
+              </>
+            )}
+            <label className="sr-only" htmlFor="chat-input">{t("הודעה")}</label>
+            <input id="chat-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t("כתבי הודעה…")} maxLength={2000} />
+            <button className="round-btn primary" aria-label={t("שליחה")} disabled={!text.trim()}><Icon name="send" size={20} /></button>
           </form>
         </section>
         <div className="row between wrap gap10">
-          <Link to={`/d/${r.listing_id}`} className="link-strong small">לעמוד השמלה</Link>
-          <button type="button" className="btn-link muted small" onClick={() => setReport(true)}>דיווח לצוות על ההזמנה</button>
+          {r.listing_id ? <Link to={`/d/${r.listing_id}`} className="link-strong small">{t("לעמוד השמלה")}</Link> : <span className="muted small">{t("השמלה הוסרה מהאתר")}</span>}
+          <button type="button" className="btn-link muted small" onClick={() => setReport(true)}>{t("דיווח לצוות על ההזמנה")}</button>
         </div>
       </main>
       <Confirm open={!!ask} title={ask && ACTIONS[ask].title} text={ask && ACTIONS[ask].text} confirmLabel={ask && ACTIONS[ask].confirm}
         busy={busy} onConfirm={run} onCancel={() => setAsk(null)} />
-      <ReportSheet open={report} onClose={() => setReport(false)} targetType="rental" targetId={r.id} title="דיווח על ההזמנה" />
+      {big && (
+        <div className="overlay photo-view" onClick={() => setBig(null)} role="dialog" aria-label={t("תמונה")}>
+          <img src={big} alt={t("תמונה בצ׳אט")} />
+          <button type="button" className="icon-btn photo-close" aria-label={t("סגירה")} onClick={() => setBig(null)}><Icon name="close" /></button>
+        </div>
+      )}
+      <ReportSheet open={report} onClose={() => setReport(false)} targetType="rental" targetId={r.id} title={t("דיווח על ההזמנה")} />
     </>
   );
 }

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { TopBar, ErrorBox } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
+import { t } from '../lib/i18n.js';
 
 // Choosing a new password, after the link from the "forgot password" email.
 export default function Reset() {
@@ -17,8 +18,8 @@ export default function Reset() {
   async function submit(e) {
     e.preventDefault();
     setErr('');
-    if (pw.length < 6) return setErr('הסיסמה צריכה להיות באורך 6 תווים לפחות.');
-    if (pw !== pw2) return setErr('הסיסמאות לא זהות.');
+    if (pw.length < 6) return setErr(t("הסיסמה צריכה להיות באורך 6 תווים לפחות."));
+    if (pw !== pw2) return setErr(t("הסיסמאות לא זהות."));
     setBusy(true);
     const { error } = await supabase.auth.updateUser({ password: pw });
     setBusy(false);
@@ -29,20 +30,20 @@ export default function Reset() {
 
   return (
     <>
-      <TopBar title="סיסמה חדשה" to="/" />
+      <TopBar title={t("סיסמה חדשה")} to="/" />
       <main className="page pad stack16">
         {ready && !user && (
-          <p className="errbox">הקישור פג או כבר נוצל. אפשר לבקש קישור חדש ב<Link to="/login">מסך הכניסה</Link>, בלחיצה על ״שכחתי סיסמה״.</p>
+          <p className="errbox">{t("הקישור פג או כבר נוצל. אפשר לבקש קישור חדש ב")}<Link to="/login">{t("מסך הכניסה")}</Link>{t(", בלחיצה על ״שכחתי סיסמה״.")}</p>
         )}
         {user && !done && (
           <form onSubmit={submit} className="stack14">
-            <label className="field">סיסמה חדשה<input type="password" dir="ltr" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /><span className="hint">6 תווים לפחות</span></label>
-            <label className="field">שוב, לאימות<input type="password" dir="ltr" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>
+            <label className="field">{t("סיסמה חדשה")}<input type="password" dir="ltr" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /><span className="hint">{t("6 תווים לפחות")}</span></label>
+            <label className="field">{t("שוב, לאימות")}<input type="password" dir="ltr" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>
             <ErrorBox>{err}</ErrorBox>
-            <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'שומרת…' : 'שמירת הסיסמה'}</button>
+            <button className="btn btn-primary btn-block" disabled={busy}>{busy ? t("שומרת…") : t("שמירת הסיסמה")}</button>
           </form>
         )}
-        {done && <p className="okbox" role="status">הסיסמה עודכנה.</p>}
+        {done && <p className="okbox" role="status">{t("הסיסמה עודכנה.")}</p>}
       </main>
     </>
   );

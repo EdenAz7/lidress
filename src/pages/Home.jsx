@@ -8,7 +8,10 @@ import { fetchListings } from '../lib/api.js';
 import { errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { CATEGORIES } from '../lib/format.js';
-import { Bell } from './Notifications.jsx';
+import { Bell, ChatsLink } from './Notifications.jsx';
+import LangSwitch from '../components/LangSwitch.jsx';
+import SiteFooter from '../components/SiteFooter.jsx';
+import { t } from '../lib/i18n.js';
 
 export default function Home() {
   const { user, profile } = useAuth();
@@ -26,20 +29,21 @@ export default function Home() {
       <header className="homebar">
         <img src={import.meta.env.BASE_URL + 'brand/logo_word.png'} alt="LiDress Showroom" className="homebar-logo" />
         <div className="row">
+          <LangSwitch />
           {user ? (
             <>
               <Bell />
-              <Link to="/orders" className="icon-btn" aria-label="הזמנות והודעות"><Icon name="chat" size={24} /></Link>
+              <ChatsLink />
             </>
           ) : (
-            <Link to="/login" className="btn btn-sm btn-outline">כניסה</Link>
+            <Link to="/login" className="btn btn-sm btn-outline">{t("כניסה")}</Link>
           )}
         </div>
       </header>
       <main className="page wide pad stack22">
-        {profile?.first_name && <p className="hello">שלום {profile.first_name}</p>}
+        {profile?.first_name && <p className="hello">{t("שלום")} {profile.first_name}</p>}
         <Link to="/catalog" className="searchlink">
-          <Icon name="search" size={20} /> חיפוש שמלה, צבע או מותג
+          <Icon name="search" size={20} /> {t("חיפוש שמלה, צבע או מותג")}
         </Link>
 
         {banner?.url ? (
@@ -48,25 +52,32 @@ export default function Home() {
             {(banner.title || banner.button) && (
               <div className="hero-text">
                 {banner.title && <h2>{banner.title}</h2>}
-                {banner.button && <Link to={banner.link || '/catalog'} className="btn btn-primary btn-sm">{banner.button}</Link>}
+                <div className="row gap8 wrap">
+                  {banner.button && <Link to={banner.link || '/catalog'} className="btn btn-primary btn-sm">{banner.button}</Link>}
+                  <Link to="/how" className="btn btn-light btn-sm">{t("איך זה עובד?")}</Link>
+                </div>
               </div>
             )}
+            {!(banner.title || banner.button) && <Link to="/how" className="btn btn-light btn-sm hero-how">{t("איך זה עובד?")}</Link>}
           </section>
         ) : (
           <section className="banner">
             <div className="banner-text">
-              <h2>השמלה לאירוע הבא שלך כבר בארון של מישהי</h2>
-              <Link to="/catalog" className="btn btn-primary btn-sm">לקטלוג</Link>
+              <h2>{t("השמלה לאירוע הבא שלך כבר בארון של מישהי")}</h2>
+              <div className="row gap8 wrap">
+                <Link to="/catalog" className="btn btn-primary btn-sm">{t("לקטלוג")}</Link>
+                <Link to="/how" className="btn btn-light btn-sm">{t("איך זה עובד?")}</Link>
+              </div>
             </div>
             <img src={import.meta.env.BASE_URL + 'brand/banner.jpg'} alt="" />
           </section>
         )}
 
-        <section aria-label="קטגוריות" className="cats">
+        <section aria-label={t("קטגוריות")} className="cats">
           {CATEGORIES.slice(0, 5).map((c) => (
             <Link key={c} to={`/catalog?cat=${encodeURIComponent(c)}`} className="cat">
               <span className="cat-circle"><Icon name="dress" size={28} width={1.6} /></span>
-              {c}
+              {t(c)}
             </Link>
           ))}
         </section>
@@ -76,26 +87,27 @@ export default function Home() {
         <section className="grid2 gap10 quicks">
           <Link to="/publish" className="quick">
             <span className="quick-ic quick-ic-strong"><Icon name="plus" size={18} width={2} /></span>
-            לפרסם שמלה
+            {t("לפרסם שמלה")}
           </Link>
           <Link to="/orders" className="quick">
             <span className="quick-ic"><Icon name="calendar" size={18} /></span>
-            ההזמנות שלי
+            {t("ההזמנות שלי")}
           </Link>
         </section>
 
         <section className="stack12">
           <div className="row between">
-            <h2 className="h2">שמלות חדשות</h2>
-            <Link to="/catalog" className="link-strong">הצג הכל</Link>
+            <h2 className="h2">{t("שמלות חדשות")}</h2>
+            <Link to="/catalog" className="link-strong">{t("הצג הכל")}</Link>
           </div>
           <ErrorBox>{err}</ErrorBox>
           {!items && !err && <Loader />}
-          {items && items.length === 0 && <p className="muted">עוד אין שמלות. אפשר להיות הראשונה לפרסם.</p>}
+          {items && items.length === 0 && <p className="muted">{t("עוד אין שמלות. אפשר להיות הראשונה לפרסם.")}</p>}
           <div className="grid2 gap-cards">
             {items?.map((l) => <ListingCard key={l.id} l={l} />)}
           </div>
         </section>
+        <SiteFooter />
       </main>
       <BottomNav />
     </>

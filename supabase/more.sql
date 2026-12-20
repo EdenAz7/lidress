@@ -328,6 +328,21 @@ alter table public.rentals drop constraint if exists rentals_listing_id_fkey;
 alter table public.rentals add constraint rentals_listing_id_fkey
   foreign key (listing_id) references public.listings(id) on delete set null;
 
+-- A dress with an open or active rental can't be deleted (by its owner or anyone else).
+create or replace function public.listing_delete_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from public.rentals where listing_id = old.id
+              and status in ('pending', 'approved', 'paid', 'handed_over', 'returned', 'disputed')) then
+    raise exception 'אי אפשר למחוק שמלה שיש לה הזמנות פתוחות. אפשר להשהות אותה.';
+  end if;
+  return old;
+end $$;
+revoke execute on function public.listing_delete_guard() from public, anon, authenticated;
+drop trigger if exists listings_delete_guard on public.listings;
+create trigger listings_delete_guard before delete on public.listings
+  for each row execute function public.listing_delete_guard();
+
 -- Managers may remove the dress's photo files after the deletion.
 drop policy if exists "listing photos: managers read" on storage.objects;
 create policy "listing photos: managers read" on storage.objects for select to authenticated

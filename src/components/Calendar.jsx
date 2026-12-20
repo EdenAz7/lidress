@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import Icon from './Icon.jsx';
 import { dayStr, parseDay } from '../lib/format.js';
+import { t, locale } from '../lib/i18n.js';
 
-const HEB = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
-const FULL = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+const HEB = [t("א"), t("ב"), t("ג"), t("ד"), t("ה"), t("ו"), t("ש")];
+const FULL = [t("ראשון"), t("שני"), t("שלישי"), t("רביעי"), t("חמישי"), t("שישי"), t("שבת")];
 
 // Month view, Sunday first, right to left. busy: [{start_date, end_date, kind: booked|prep|blocked}]
 export default function Calendar({ busy = [], start, end, minDate, onPick }) {
@@ -41,13 +42,13 @@ export default function Calendar({ busy = [], start, end, minDate, onPick }) {
   }
 
   return (
-    <section className="cal" aria-label="לוח זמינות">
+    <section className="cal" aria-label={t("לוח זמינות")}>
       <div className="cal-head">
-        <button type="button" className="icon-btn" aria-label="החודש הקודם" disabled={!canPrev} onClick={() => setCursor(new Date(y, mo - 1, 1))}>
+        <button type="button" className="icon-btn" aria-label={t("החודש הקודם")} disabled={!canPrev} onClick={() => setCursor(new Date(y, mo - 1, 1))}>
           <Icon name="back" size={20} />
         </button>
-        <h3>{cursor.toLocaleDateString('he-IL', { month: 'long', year: 'numeric' })}</h3>
-        <button type="button" className="icon-btn" aria-label="החודש הבא" onClick={() => setCursor(new Date(y, mo + 1, 1))}>
+        <h3>{cursor.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}</h3>
+        <button type="button" className="icon-btn" aria-label={t("החודש הבא")} onClick={() => setCursor(new Date(y, mo + 1, 1))}>
           <Icon name="forward" size={20} />
         </button>
       </div>
@@ -60,15 +61,15 @@ export default function Calendar({ busy = [], start, end, minDate, onPick }) {
           const isEdge = d === start || d === end;
           const inRange = start && end && d > start && d < end;
           let cls = 'cal-day';
-          let state = 'זמין';
-          if (tooSoon) { cls += ' is-past'; state = 'לא ניתן להזמין'; }
-          else if (b === 'booked') { cls += ' is-booked'; state = 'תפוס'; }
-          else if (b) { cls += ' is-prep'; state = 'לא זמין (הכנה או חסימה)'; }
-          if (inRange) { cls += ' is-range'; state = 'בתוך הטווח שנבחר'; }
-          if (isEdge) { cls += ' is-edge'; state = d === start ? 'תאריך התחלה' : 'תאריך החזרה'; }
+          let state = t("זמין");
+          if (tooSoon) { cls += ' is-past'; state = t("לא ניתן להזמין"); }
+          else if (b === 'booked') { cls += ' is-booked'; state = t("תפוס"); }
+          else if (b) { cls += ' is-prep'; state = t("לא זמין (הכנה או חסימה)"); }
+          if (inRange) { cls += ' is-range'; state = t("בתוך הטווח שנבחר"); }
+          if (isEdge) { cls += ' is-edge'; state = d === start ? t("תאריך התחלה") : t("תאריך החזרה"); }
           return (
             <button key={d} type="button" className={cls} disabled={tooSoon || !!b} onClick={() => pick(d)}
-              aria-label={`${parseDay(d).getDate()} ${cursor.toLocaleDateString('he-IL', { month: 'long' })}, ${state}`}
+              aria-label={`${parseDay(d).getDate()} ${cursor.toLocaleDateString(locale, { month: 'long' })}, ${state}`}
               aria-pressed={isEdge || inRange ? true : undefined}>
               {parseDay(d).getDate()}
             </button>
@@ -76,10 +77,10 @@ export default function Calendar({ busy = [], start, end, minDate, onPick }) {
         })}
       </div>
       <ul className="cal-legend">
-        <li><span className="lg lg-edge" />התחלה וסיום</li>
-        <li><span className="lg lg-range" />ימי ההשכרה</li>
-        <li><span className="lg lg-booked" /><s>תפוס</s></li>
-        <li><span className="lg lg-prep" />הכנה או חסימה</li>
+        <li><span className="lg lg-edge" />{t("התחלה וסיום")}</li>
+        <li><span className="lg lg-range" />{t("ימי ההשכרה")}</li>
+        <li><span className="lg lg-booked" /><s>{t("תפוס")}</s></li>
+        <li><span className="lg lg-prep" />{t("הכנה או חסימה")}</li>
       </ul>
     </section>
   );

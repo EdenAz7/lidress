@@ -7,6 +7,7 @@ import { errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { useFavActions } from '../lib/favorites.jsx';
 import { ils, imgUrl, sizeLabel } from '../lib/format.js';
+import { t } from '../lib/i18n.js';
 
 const KEY = 'lidress.skipped';
 const readSkipped = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
@@ -17,7 +18,7 @@ export default function Swipe() {
   const nav = useNavigate();
   const [deck, setDeck] = useState(null);
   const [i, setI] = useState(0);
-  const [msg, setMsg] = useState('החליקי שמאלה, לכיוון הלב, כדי לשמור, וימינה כדי לדלג. אפשר גם בכפתורים.');
+  const [msg, setMsg] = useState(t("החליקי שמאלה, לכיוון הלב, כדי לשמור, וימינה כדי לדלג. אפשר גם בכפתורים."));
   const [err, setErr] = useState('');
   const [dx, setDx] = useState(0);
   const [open, setOpen] = useState(false);
@@ -39,12 +40,12 @@ export default function Swipe() {
     if (!card) return;
     if (!user) { nav('/login?next=/swipe'); return; }
     if (!favIds.has(card.id)) await toggle(card.id);
-    setMsg('נשמר במועדפים'); setI(i + 1); setDx(0);
+    setMsg(t("נשמר במועדפים")); setI(i + 1); setDx(0);
   }
   function skip() {
     if (!card) return;
     localStorage.setItem(KEY, JSON.stringify([...readSkipped(), card.id].slice(-500)));
-    setMsg('דילגת. מה ששמרת נשאר במועדפים.'); setI(i + 1); setDx(0);
+    setMsg(t("דילגת. מה ששמרת נשאר במועדפים.")); setI(i + 1); setDx(0);
   }
   function restart() { localStorage.removeItem(KEY); window.location.reload(); }
 
@@ -62,7 +63,7 @@ export default function Swipe() {
   return (
     <>
       <header className="topbar plain">
-        <h1 className="topbar-title">גילוי שמלות</h1>
+        <h1 className="topbar-title">{t("גילוי שמלות")}</h1>
         <div className="topbar-end"><FilterButton active={active} onClick={() => setOpen(true)} /></div>
       </header>
       <main className="page pad swipe-page">
@@ -76,30 +77,30 @@ export default function Swipe() {
               <div className="deck-back1" aria-hidden="true" />
               <div className="deck-card" style={{ transform: `translateX(${dx}px) rotate(${dx / 22}deg)` }}
                 onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; setDx(0); }}
-                role="group" aria-label={`${card.title}, ${ils(card.price_event)} לאירוע, ${sizeLabel(card)}`}>
+                role="group" aria-label={t("{0}, {1} לאירוע, {2}", [card.title, ils(card.price_event), sizeLabel(card)])}>
                 {img ? <img src={imgUrl(img)} alt="" draggable="false" /> : <div className="noimg"><Icon name="dress" size={48} /></div>}
-                {dx < -40 && <span className="stamp stamp-save">שמירה</span>}
-                {dx > 40 && <span className="stamp stamp-skip">דילוג</span>}
+                {dx < -40 && <span className="stamp stamp-save">{t("שמירה")}</span>}
+                {dx > 40 && <span className="stamp stamp-skip">{t("דילוג")}</span>}
                 <div className="deck-info">
                   <strong>{card.title}</strong>
-                  <span><b>{ils(card.price_event)}</b> לאירוע · {sizeLabel(card)} · {card.city}</span>
-                  {card.cleaning === 'included' && <span className="clean-badge">המחיר כולל ניקוי</span>}
+                  <span><b>{ils(card.price_event)}</b> {t("לאירוע ·")} {sizeLabel(card)} · {card.city}</span>
+                  {card.cleaning === 'included' && <span className="clean-badge">{t("המחיר כולל ניקוי")}</span>}
                 </div>
               </div>
             </div>
             <div className="swipe-actions">
-              <button type="button" className="sw-btn sw-skip" aria-label="דילוג" onClick={skip}><Icon name="close" size={28} /></button>
-              <button type="button" className="sw-btn sw-save" aria-label="שמירה במועדפים" onClick={save}><Icon name="heart" size={32} fill="currentColor" width={1.5} /></button>
+              <button type="button" className="sw-btn sw-skip" aria-label={t("דילוג")} onClick={skip}><Icon name="close" size={28} /></button>
+              <button type="button" className="sw-btn sw-save" aria-label={t("שמירה במועדפים")} onClick={save}><Icon name="heart" size={32} fill="currentColor" width={1.5} /></button>
             </div>
             <p className="muted small center" role="status">{msg}</p>
           </>
         )}
         {deck && !card && (
-          <Empty icon="cards" title={active ? 'אין עוד שמלות בסינון הזה' : 'עברת על כל השמלות'} text="אפשר לראות את מה ששמרת, להרחיב את הסינון או לחפש בקטלוג."
+          <Empty icon="cards" title={active ? t("אין עוד שמלות בסינון הזה") : t("עברת על כל השמלות")} text={t("אפשר לראות את מה ששמרת, להרחיב את הסינון או לחפש בקטלוג.")}
             action={<div className="stack10 center-col">
-              <Link to="/favorites" className="btn btn-primary">למועדפים</Link>
-              {active > 0 && <button type="button" className="btn btn-outline" onClick={reset}>ביטול הסינון</button>}
-              <button type="button" className="btn-link" onClick={restart}>להתחיל מחדש</button>
+              <Link to="/favorites" className="btn btn-primary">{t("למועדפים")}</Link>
+              {active > 0 && <button type="button" className="btn btn-outline" onClick={reset}>{t("ביטול הסינון")}</button>}
+              <button type="button" className="btn-link" onClick={restart}>{t("להתחיל מחדש")}</button>
             </div>} />
         )}
       </main>

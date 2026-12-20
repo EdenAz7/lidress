@@ -4,6 +4,7 @@ import { TopBar, ErrorBox } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { CITIES, validPhone } from '../lib/format.js';
 import { GOOGLE_LOGIN } from '../config.js';
+import { t } from '../lib/i18n.js';
 
 // Where Supabase sends people back after Google or an email link (the site address, without the #/route).
 const RETURN_URL = window.location.origin + window.location.pathname;
@@ -34,18 +35,18 @@ export default function Login() {
     e.preventDefault();
     setErr(''); setInfo('');
     if (mode === 'signup') {
-      if (!f.first_name.trim()) return setErr('חסר שם פרטי.');
-      if (!f.city.trim()) return setErr('חסרה עיר.');
-      if (!validPhone(f.phone)) return setErr('מספר הנייד צריך להיות ישראלי, למשל 050-1234567.');
-      if (!f.terms) return setErr('צריך לאשר את תנאי השימוש ומדיניות הפרטיות.');
+      if (!f.first_name.trim()) return setErr(t("חסר שם פרטי."));
+      if (!f.city.trim()) return setErr(t("חסרה עיר."));
+      if (!validPhone(f.phone)) return setErr(t("מספר הנייד צריך להיות ישראלי, למשל 050-1234567."));
+      if (!f.terms) return setErr(t("צריך לאשר את תנאי השימוש ומדיניות הפרטיות."));
     }
     if (mode === 'forgot') {
-      if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) return setErr('צריך מייל תקין.');
+      if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) return setErr(t("צריך מייל תקין."));
       setBusy(true);
       const { error } = await supabase.auth.resetPasswordForEmail(f.email.trim(), { redirectTo: RETURN_URL });
       setBusy(false);
       if (error) return setErr(errorText(error));
-      return setInfo('אם יש חשבון עם המייל הזה, נשלח אלייך קישור לבחירת סיסמה חדשה. כדאי לבדוק גם בספאם.');
+      return setInfo(t("אם יש חשבון עם המייל הזה, נשלח אלייך קישור לבחירת סיסמה חדשה. כדאי לבדוק גם בספאם."));
     }
     setBusy(true);
     const res = mode === 'login'
@@ -59,13 +60,13 @@ export default function Login() {
         });
     setBusy(false);
     if (res.error) return setErr(errorText(res.error));
-    if (!res.data.session) return setInfo('נשלח אלייך מייל לאישור החשבון. אחרי האישור אפשר להתחבר.');
+    if (!res.data.session) return setInfo(t("נשלח אלייך מייל לאישור החשבון. אחרי האישור אפשר להתחבר."));
     nav(next, { replace: true });
   }
 
   return (
     <>
-      <TopBar title={mode === 'login' ? 'כניסה' : mode === 'forgot' ? 'שחזור סיסמה' : 'הרשמה'} to="/" />
+      <TopBar title={mode === 'login' ? t("כניסה") : mode === 'forgot' ? t("שחזור סיסמה") : t("הרשמה")} to="/" />
       <main className="page pad stack18">
         <img src={import.meta.env.BASE_URL + 'brand/logo_full.png'} alt="LiDress Showroom" className="login-logo" />
         {GOOGLE_LOGIN && mode !== 'forgot' && (
@@ -75,58 +76,58 @@ export default function Login() {
               try { sessionStorage.setItem('lidress_next', next); } catch { /* private mode */ }
               const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: RETURN_URL } });
               if (error) setErr(errorText(error));
-            }}><GoogleLogo /> המשך עם Google</button>
-            <div className="or-line"><span>או עם מייל</span></div>
+            }}><GoogleLogo /> {t("המשך עם Google")}</button>
+            <div className="or-line"><span>{t("או עם מייל")}</span></div>
           </>
         )}
         {mode !== 'forgot' && <div role="tablist" className="seg">
-          <button type="button" role="tab" aria-selected={mode === 'login'} onClick={() => setMode('login')}>כניסה</button>
-          <button type="button" role="tab" aria-selected={mode === 'signup'} onClick={() => setMode('signup')}>הרשמה</button>
+          <button type="button" role="tab" aria-selected={mode === 'login'} onClick={() => setMode('login')}>{t("כניסה")}</button>
+          <button type="button" role="tab" aria-selected={mode === 'signup'} onClick={() => setMode('signup')}>{t("הרשמה")}</button>
         </div>}
-        {mode === 'forgot' && <p className="muted" style={{ margin: 0 }}>נשלח אלייך קישור במייל, ודרכו בוחרים סיסמה חדשה.</p>}
+        {mode === 'forgot' && <p className="muted" style={{ margin: 0 }}>{t("נשלח אלייך קישור במייל, ודרכו בוחרים סיסמה חדשה.")}</p>}
         <form onSubmit={submit} className="stack14" noValidate>
           {mode === 'signup' && (
             <>
-              <label className="field">שם פרטי
+              <label className="field">{t("שם פרטי")}
                 <input value={f.first_name} onChange={set('first_name')} autoComplete="given-name" required />
               </label>
               <div className="grid2 gap10">
-                <label className="field">עיר
+                <label className="field">{t("עיר")}
                   <input value={f.city} onChange={set('city')} list="cities" autoComplete="address-level2" required />
                 </label>
-                <label className="field">נייד
+                <label className="field">{t("נייד")}
                   <input value={f.phone} onChange={set('phone')} type="tel" inputMode="tel" dir="ltr" placeholder="050-1234567" autoComplete="tel" required />
                 </label>
               </div>
               <datalist id="cities">{CITIES.map((c) => <option key={c} value={c} />)}</datalist>
             </>
           )}
-          <label className="field">מייל
+          <label className="field">{t("מייל")}
             <input value={f.email} onChange={set('email')} type="email" dir="ltr" autoComplete="email" required />
           </label>
-          {mode !== 'forgot' && <label className="field">סיסמה
+          {mode !== 'forgot' && <label className="field">{t("סיסמה")}
             <input value={f.password} onChange={set('password')} type="password" dir="ltr" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={6} required />
-            {mode === 'signup' && <span className="hint">6 תווים לפחות</span>}
+            {mode === 'signup' && <span className="hint">{t("6 תווים לפחות")}</span>}
           </label>}
           {mode === 'signup' && (
             <>
               <label className="check">
                 <input type="checkbox" checked={f.terms} onChange={set('terms')} />
-                <span>קראתי ואני מאשרת את <Link to="/terms">תנאי השימוש, מדיניות הפרטיות וכללי הקהילה</Link> (חובה)</span>
+                <span>{t("קראתי ואני מאשרת את")} <Link to="/terms">{t("תנאי השימוש, מדיניות הפרטיות וכללי הקהילה")}</Link> {t("(חובה)")}</span>
               </label>
               <label className="check">
                 <input type="checkbox" checked={f.marketing} onChange={set('marketing')} />
-                <span>אשמח לקבל עדכונים ומבצעים במייל ובמסרון (לא חובה, אפשר לבטל בכל רגע)</span>
+                <span>{t("אשמח לקבל עדכונים ומבצעים במייל ובמסרון (לא חובה, אפשר לבטל בכל רגע)")}</span>
               </label>
             </>
           )}
           <ErrorBox>{err}</ErrorBox>
           {info && <p className="okbox" role="status">{info}</p>}
-          <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'רגע…' : mode === 'login' ? 'כניסה' : mode === 'forgot' ? 'שליחת קישור' : 'יצירת חשבון'}</button>
-          {mode === 'login' && <button type="button" className="btn-link small" onClick={() => { setMode('forgot'); setErr(''); setInfo(''); }}>שכחתי סיסמה</button>}
-          {mode === 'forgot' && <button type="button" className="btn-link small" onClick={() => { setMode('login'); setErr(''); setInfo(''); }}>חזרה לכניסה</button>}
+          <button className="btn btn-primary btn-block" disabled={busy}>{busy ? t("רגע…") : mode === 'login' ? t("כניסה") : mode === 'forgot' ? t("שליחת קישור") : t("יצירת חשבון")}</button>
+          {mode === 'login' && <button type="button" className="btn-link small" onClick={() => { setMode('forgot'); setErr(''); setInfo(''); }}>{t("שכחתי סיסמה")}</button>}
+          {mode === 'forgot' && <button type="button" className="btn-link small" onClick={() => { setMode('login'); setErr(''); setInfo(''); }}>{t("חזרה לכניסה")}</button>}
         </form>
-        <p className="muted small center">הטלפון שלך לא מוצג בפרופיל הציבורי. הוא נחשף רק לצד השני בהזמנה, אחרי תשלום.</p>
+        <p className="muted small center">{t("הטלפון שלך לא מוצג בפרופיל הציבורי. הוא נחשף רק לצד השני בהזמנה, אחרי תשלום.")}</p>
       </main>
     </>
   );

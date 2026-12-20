@@ -15,6 +15,7 @@ export const SECTIONS = [
   { to: '/admin/rentals', label: 'הזמנות', icon: 'calendar', roles: ['manager', 'service', 'finance'] },
   { to: '/admin/disputes', label: 'בירורים', icon: 'shield', roles: ['manager', 'service'] },
   { to: '/admin/reports', label: 'דיווחים', icon: 'info', roles: ['manager', 'service'] },
+  { to: '/admin/tickets', label: 'פניות שירות', icon: 'chat', roles: ['manager', 'service'] },
   { to: '/admin/finance', label: 'כספים ודוחות', icon: 'card', roles: ['manager', 'finance'] },
   { to: '/admin/content', label: 'באנר בעמוד הבית', icon: 'camera', roles: ['manager', 'content'] },
   { to: '/admin/emails', label: 'מיילים ללקוחות', icon: 'send', roles: ['manager', 'content'] },
@@ -37,6 +38,7 @@ export const REPORT_STATUS = {
   closed: { label: 'סגור', tone: 'muted' },
 };
 export const TARGET_LABEL = { listing: 'שמלה', user: 'משתמשת', rental: 'הזמנה' };
+export const TICKET_CATEGORY = { technical: 'תקלה טכנית', account: 'חשבון וכניסה', rental: 'הזמנה', payment: 'תשלום', other: 'אחר' };
 
 export const ACTION_LABEL = {
   'user.suspend': 'השעיית משתמשת',
@@ -54,6 +56,13 @@ export const ACTION_LABEL = {
   'staff.role': 'שינוי תפקיד צוות',
   'export.rentals': 'ייצוא הזמנות',
   'site.settings': 'שינוי מצב האתר',
+  'listing.delete': 'מחיקת שמלה לצמיתות',
+  'ticket.open': 'פתיחה מחדש של פנייה',
+  'ticket.in_progress': 'לקיחת פנייה לטיפול',
+  'ticket.closed': 'סגירת פנייה',
+  'email.template': 'עריכת תבנית מייל',
+  'email.template.en': 'עריכת תבנית מייל באנגלית',
+  'email.template.fr': 'עריכת תבנית מייל בצרפתית',
 };
 
 export const ACTOR_KIND = { renter: 'השוכרת', owner: 'המשכירה', staff: 'צוות', system: 'המערכת' };

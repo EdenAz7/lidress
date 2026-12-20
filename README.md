@@ -25,6 +25,13 @@
 - שחזור סיסמה במייל, כניסה עם Google (כבויה עד ההגדרה, ראו למטה) ומסך השלמת פרטים.
 - באנר עמוד הבית ניתן לעריכה בממשק הניהול (1600×600).
 - תצוגה מלאה למחשב, והתקנה כאפליקציה (PWA) עם עמוד ״הורדת האפליקציה״.
+- רשימת צ׳אטים עם הודעות שלא נקראו, ושליחת תמונות בצ׳אט (קבצים פרטיים לשני הצדדים ולצוות).
+- התראות דחיפה לטלפון ולמחשב (Web Push, דרך הפונקציה `send-push`). באייפון אחרי הוספה למסך הבית.
+- טופס פנייה לתמיכה עם מספר מעקב: נשלח ל-support@li-dress.com, אישור לפונה, ומסך ״פניות שירות״ בממשק הניהול.
+- עמוד ״איך זה עובד״ לשוכרות ולמשכירות, כפתור בבאנר, וכפתור אינסטגרם.
+- תפריט נגישות בכל עמוד: גודל טקסט, ניגודיות גבוהה, הדגשת קישורים, גופן קריא, עצירת אנימציות וגווני אפור.
+- עברית, אנגלית וצרפתית (גלובוס בראש העמוד). הטקסטים כתובים בעברית בקוד, והתרגומים ב-`src/i18n/en.json` ו-`src/i18n/fr.json`. המיילים וההתראות לטלפון נשלחים בשפה שהמשתמשת בחרה. ממשק הניהול בעברית בלבד.
+- מחיקת שמלה לצמיתות על ידי מנהלת, עם סיבה שנשלחת לבעלת השמלה בהודעה ובמייל. חסום כל עוד יש הזמנה מאושרת או ששולמה.
 
 ## מה עוד לא אמיתי
 - תשלום: כפתור ״תשלום (בדיקה)״ מסמן את ההזמנה כשולמה. צריך לחבר ספק סליקה.
@@ -38,19 +45,24 @@
 `update public.profile_private set staff_role = 'manager' where id = (select id from auth.users where email = 'המייל@שלך');`
 
 ## הקמה
-1. פרויקט חדש ב-Supabase. ב-SQL Editor להריץ לפי הסדר: `supabase/schema.sql`, `supabase/admin.sql` (ממשק ניהול) `supabase/sizes.sql` (כמה מידות לשמלה ושלושה סוגי אירוע), `supabase/site.sql` (מצב שיפוצים עם קוד כניסה), ואז `supabase/features.sql` (התראות, קוד מסירה, תמונות, דירוגים, ימי עסקים, שושבינה, באנר).
+1. פרויקט חדש ב-Supabase. ב-SQL Editor להריץ לפי הסדר: `supabase/schema.sql`, `supabase/admin.sql` (ממשק ניהול) `supabase/sizes.sql` (כמה מידות לשמלה ושלושה סוגי אירוע), `supabase/site.sql` (מצב שיפוצים עם קוד כניסה), `supabase/features.sql` (התראות, קוד מסירה, תמונות, דירוגים, ימי עסקים, שושבינה, באנר), `supabase/email.sql` (מיילים), ואז `supabase/more.sql` (שפה, צ׳אטים ותמונות בצ׳אט, התראות דחיפה, פניות שירות, מחיקת שמלה).
 2. Authentication → Sign In / Providers → Email: לכבות "Confirm email" לתקופת הבדיקות.
 3. למלא ב-`src/config.js` את כתובת הפרויקט ואת ה-publishable key.
 4. `npm install` ואז `npm run dev` לפיתוח, או `npm run build` לבנייה לתיקייה `dist`.
 
+## פונקציות בשרת (Edge Functions)
+- `send-email`: מיילים מ-support@li-dress.com דרך Resend (סוד: `RESEND_API_KEY`). Verify JWT כבוי.
+- `send-push`: התראות לטלפון. יוצרת לבד את זוג המפתחות (VAPID) בפעם הראשונה ושומרת אותו בטבלה `push_keys`. Verify JWT כבוי.
+
 ## כניסה עם Google
+מוגדרת ופעילה (פרויקט LiDress ב-Google Cloud, בחשבון edenaz31@gmail.com).
 1. ב-Google Cloud Console ליצור OAuth Client מסוג Web, ולהוסיף ל-Authorized redirect URIs את `https://tbqlrlnftwwufwmdmybt.supabase.co/auth/v1/callback`.
 2. ב-Supabase: Authentication → Sign In / Providers → Google, להדביק Client ID ו-Secret.
 3. ב-Authentication → URL Configuration להוסיף ל-Redirect URLs את `https://li-dress.com/` ואת `https://li-dress.com/preview/`.
 4. ב-`src/config.js` לשנות `GOOGLE_LOGIN = true`.
 
 ## בדיקה עצמית של השרת
-ב-SQL Editor להריץ את `supabase/selftest.sql`. הוא מריץ את כל תהליך ההשכרה עם שלוש משתמשות מדומות ומבטל הכול בסוף. ההודעה `SELFTEST OK` (שמופיעה כשגיאה) אומרת שכל הבדיקות עברו. `supabase/selftest_admin.sql` בודק באותה דרך את ממשק הניהול, ו-`supabase/selftest_features.sql` את מה שנוסף ב-`features.sql`.
+ב-SQL Editor להריץ את `supabase/selftest.sql`. הוא מריץ את כל תהליך ההשכרה עם שלוש משתמשות מדומות ומבטל הכול בסוף. ההודעה `SELFTEST OK` (שמופיעה כשגיאה) אומרת שכל הבדיקות עברו. `supabase/selftest_admin.sql` בודק באותה דרך את ממשק הניהול, `supabase/selftest_features.sql` את מה שנוסף ב-`features.sql`, ו-`supabase/selftest_more.sql` את מה שנוסף ב-`more.sql`.
 
 ## פרסום
 האתר מתפרסם ב-GitHub Pages מהענף `gh-pages`, שמכיל את תוכן `dist`. גרסת תצוגה נמצאת בתיקייה `preview/` באותו ענף (li-dress.com/preview/).

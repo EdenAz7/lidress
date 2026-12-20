@@ -15,6 +15,7 @@ import Finance from './Finance.jsx';
 import Staff from './Staff.jsx';
 import Content from './Content.jsx';
 import Emails from './Emails.jsx';
+import Tickets from './Tickets.jsx';
 
 function Denied({ signedIn }) {
   return (
@@ -59,7 +60,7 @@ export default function AdminShell() {
   const S = (path, roles, el) => <Route path={path} element={<Guard roles={roles}>{el}</Guard>} />;
 
   return (
-    <div className="adm" dir="rtl">
+    <div className="adm" dir="rtl" lang="he">
       <aside className="adm-side">
         <div className="adm-brand">
           <img src={import.meta.env.BASE_URL + 'brand/logo_word.png'} alt="LiDress" />
@@ -89,6 +90,7 @@ export default function AdminShell() {
           {S('rentals', ['manager', 'service', 'finance'], <Rentals />)}
           {S('disputes', ['manager', 'service'], <Rentals disputes />)}
           {S('reports', ['manager', 'service'], <Reports />)}
+          {S('tickets', ['manager', 'service'], <Tickets />)}
           {S('finance', ['manager', 'finance'], <Finance />)}
           {S('staff', ['manager'], <Staff />)}
           {S('content', ['manager', 'content'], <Content />)}

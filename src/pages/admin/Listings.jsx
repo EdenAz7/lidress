@@ -4,7 +4,7 @@ import { Chip } from '../../components/ui.jsx';
 import { supabase, errorText } from '../../lib/supabase.js';
 import { LISTING_STATUS, ils, imgUrl, sizeLabel } from '../../lib/format.js';
 import { PAGE, REPORT_REASONS, REPORT_STATUS, fmtDate, fmtDateTime } from '../../lib/admin.js';
-import { Head, SearchBox, Seg, Pager, ListState, Drawer, ReasonDialog, rowProps } from './kit.jsx';
+import { Head, SearchBox, Seg, Pager, ListState, Drawer, ReasonDialog, rowProps, useRole } from './kit.jsx';
 
 const FIELDS = 'id, title, description, category, size, sizes, color, length, condition, status, hidden_at, hidden_reason, is_sample, price_event, price_extra_day, deposit, cleaning, city, area_note, buffer_days, created_at, owner_id, listing_images(url, position), owner:profiles!listings_owner_id_fkey(first_name, city)';
 
@@ -19,6 +19,9 @@ export function ListingDrawer({ id, onClose, onChanged }) {
   const [reports, setReports] = useState([]);
   const [err, setErr] = useState('');
   const [ask, setAsk] = useState(false);
+  const [askDelete, setAskDelete] = useState(false);
+  const [deleted, setDeleted] = useState(null);
+  const role = useRole();
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('listings').select(FIELDS).eq('id', id).maybeSingle();
@@ -36,6 +39,26 @@ export function ListingDrawer({ id, onClose, onChanged }) {
     return '';
   }
 
+  // Permanent: the dress and its photos are gone. Past rentals keep their own copy of the terms.
+  async function remove(reason) {
+    const { data, error } = await supabase.rpc('admin_delete_listing', { p_listing: id, p_reason: reason });
+    if (error) return errorText(error);
+    const photos = (data?.photos || []).filter((p) => p && !/^https?:/.test(p));
+    if (photos.length) await supabase.storage.from('listing-images').remove(photos);
+    setDeleted({ title: l.title, cancelled: data?.cancelled || 0 });
+    onChanged?.();
+    return '';
+  }
+
+  if (deleted) {
+    return (
+      <Drawer title="השמלה נמחקה" onClose={onClose}>
+        <p className="okbox" role="status">״{deleted.title}״ נמחקה לצמיתות. בעלת השמלה קיבלה הודעה ומייל עם הסיבה.
+          {deleted.cancelled > 0 && ` ${deleted.cancelled} בקשות פתוחות בוטלו, והשוכרות קיבלו הודעה.`}</p>
+      </Drawer>
+    );
+  }
+
   const imgs = (l?.listing_images || []).slice().sort((a, b) => a.position - b.position);
   return (
     <Drawer title={l?.title || 'שמלה'} onClose={onClose}
@@ -43,6 +66,7 @@ export function ListingDrawer({ id, onClose, onChanged }) {
         <>
           <button type="button" className={`btn btn-sm ${l.hidden_at ? 'btn-primary' : 'btn-danger'}`} onClick={() => setAsk(true)}>{l.hidden_at ? 'החזרה לקטלוג' : 'הסתרת השמלה'}</button>
           <Link to={`/d/${l.id}`} className="btn btn-sm btn-ghost" target="_blank" rel="noreferrer">לעמוד השמלה באתר</Link>
+          {role === 'manager' && <button type="button" className="btn btn-sm btn-danger" onClick={() => setAskDelete(true)}>מחיקה לצמיתות</button>}
         </>
       )}>
       {err && <p className="errbox">{err}</p>}
@@ -74,6 +98,10 @@ export function ListingDrawer({ id, onClose, onChanged }) {
         title={l?.hidden_at ? 'להחזיר את השמלה לקטלוג?' : 'להסתיר את השמלה?'}
         text={l?.hidden_at ? 'השמלה תחזור להופיע בקטלוג אם היא פעילה.' : 'השמלה תיעלם מהקטלוג ולא ניתן יהיה להזמין אותה. הזמנות קיימות לא מתבטלות. המשכירה תראה את הסיבה בארון שלה.'}
         confirmLabel={l?.hidden_at ? 'החזרה' : 'הסתרה'} />
+      <ReasonDialog open={askDelete} onClose={() => setAskDelete(false)} onSubmit={remove} danger
+        title="למחוק את השמלה לצמיתות?"
+        text="השמלה והתמונות שלה יימחקו ואי אפשר לשחזר אותן. אם יש לה הזמנה מאושרת או ששולמה, המחיקה לא תתבצע עד שההזמנה נסגרת. בקשות פתוחות יבוטלו. הסיבה תישלח לבעלת השמלה בהודעה ובמייל."
+        label="סיבה (נשלחת לבעלת השמלה ונשמרת ביומן)" confirmLabel="מחיקה לצמיתות" />
     </Drawer>
   );
 }

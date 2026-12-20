@@ -6,8 +6,9 @@ import { supabase, errorText } from '../lib/supabase.js';
 import { LISTING_FIELDS, uploadListingImage } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { CATEGORIES, SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, BASE_DAYS, fmtHeight } from '../lib/format.js';
+import { t } from '../lib/i18n.js';
 
-const STEPS = ['תמונות', 'פרטים', 'מחיר ותנאים', 'זמינות ופרסום'];
+const STEPS = [t("תמונות"), t("פרטים"), t("מחיר ותנאים"), t("זמינות ופרסום")];
 const BLANK = {
   title: '', description: '', category: '', sizes: [], color: '', length: '', sleeve: '', modest: false, brand: '', condition: 'כמו חדשה',
   price_event: '', price_extra_day: '', deposit: '', cleaning: 'included', city: '', area_note: '', buffer_days: 1, model_height: '',
@@ -33,8 +34,8 @@ export default function Editor() {
     if (!id) { setF({ ...BLANK, city: profile?.city && CITIES.includes(profile.city) ? profile.city : '' }); return; }
     (async () => {
       const { data, error } = await supabase.from('listings').select(LISTING_FIELDS).eq('id', id).maybeSingle();
-      if (error || !data) return setErr(error ? errorText(error) : 'השמלה לא נמצאה');
-      if (data.owner_id !== user.id) return setErr('אפשר לערוך רק שמלות שלך.');
+      if (error || !data) return setErr(error ? errorText(error) : t("השמלה לא נמצאה"));
+      if (data.owner_id !== user.id) return setErr(t("אפשר לערוך רק שמלות שלך."));
       const { listing_images, owner, size, sizes, ...rest } = data;
       setF({ ...BLANK, ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v ?? ''])), sizes: sizes?.length ? sizes : size ? [size] : [] });
       setStatus(data.status);
@@ -69,20 +70,20 @@ export default function Editor() {
 
   function validate(s, publishing) {
     const e = {};
-    if (s === 0 && publishing && images.length === 0) e.images = 'צריך לפחות תמונה אחת כדי לפרסם.';
+    if (s === 0 && publishing && images.length === 0) e.images = t("צריך לפחות תמונה אחת כדי לפרסם.");
     if (s === 1) {
-      if (f.title.trim().length < 2) e.title = 'חסר שם לשמלה.';
-      if (!f.category) e.category = 'בחרי סוג אירוע.';
-      if (!f.sizes.length) e.sizes = 'בחרי לפחות מידה אחת.';
+      if (f.title.trim().length < 2) e.title = t("חסר שם לשמלה.");
+      if (!f.category) e.category = t("בחרי סוג אירוע.");
+      if (!f.sizes.length) e.sizes = t("בחרי לפחות מידה אחת.");
       const mh = Number(f.model_height);
-      if (f.model_height !== '' && (mh < MODEL_HEIGHT.min || mh > MODEL_HEIGHT.max)) e.model_height = `גובה בס״מ, בין ${MODEL_HEIGHT.min} ל-${MODEL_HEIGHT.max}.`;
+      if (f.model_height !== '' && (mh < MODEL_HEIGHT.min || mh > MODEL_HEIGHT.max)) e.model_height = t("גובה בס״מ, בין {0} ל-{1}.", [MODEL_HEIGHT.min, MODEL_HEIGHT.max]);
     }
     if (s === 2) {
       const p = Number(f.price_event);
-      if (!p || p < 50 || p > 5000) e.price_event = 'מחיר בין 50 ל-5,000 ₪.';
-      if (Number(f.price_extra_day) > 1000) e.price_extra_day = 'עד 1,000 ₪ ליום.';
-      if (Number(f.deposit) > 10000) e.deposit = 'עד 10,000 ₪.';
-      if (!f.city) e.city = 'בחרי עיר לאיסוף.';
+      if (!p || p < 50 || p > 5000) e.price_event = t("מחיר בין 50 ל-5,000 ₪.");
+      if (Number(f.price_extra_day) > 1000) e.price_extra_day = t("עד 1,000 ₪ ליום.");
+      if (Number(f.deposit) > 10000) e.deposit = t("עד 10,000 ₪.");
+      if (!f.city) e.city = t("בחרי עיר לאיסוף.");
     }
     return e;
   }
@@ -93,7 +94,7 @@ export default function Editor() {
   }
 
   function addBlock() {
-    if (!nb.start || !nb.end || nb.end < nb.start) return setErrs({ block: 'בחרי תאריך התחלה וסיום תקינים.' });
+    if (!nb.start || !nb.end || nb.end < nb.start) return setErrs({ block: t("בחרי תאריך התחלה וסיום תקינים.") });
     setBlocks([...blocks, { start_date: nb.start, end_date: nb.end }]);
     setNb({ start: '', end: '' }); setErrs({});
   }
@@ -110,8 +111,8 @@ export default function Editor() {
       const e = validate(s, target === 'active');
       if (Object.keys(e).length) { setErrs(e); setStep(s); return; }
     }
-    if (!f.title.trim()) { setErrs({ title: 'חסר שם לשמלה.' }); setStep(1); return; }
-    setErr(''); setSaving(publish ? 'מפרסמת…' : 'שומרת…');
+    if (!f.title.trim()) { setErrs({ title: t("חסר שם לשמלה.") }); setStep(1); return; }
+    setErr(''); setSaving(publish ? t("מפרסמת…") : t("שומרת…"));
     try {
       const row = {
         title: f.title.trim(), description: f.description.trim(), category: f.category || 'ערב', sizes: f.sizes.length ? f.sizes : ['מידה אחת'],
@@ -166,163 +167,163 @@ export default function Editor() {
   return (
     <>
       <header className="topbar">
-        <h1 className="topbar-title">{id ? 'עריכת שמלה' : 'פרסום שמלה'}</h1>
+        <h1 className="topbar-title">{id ? t("עריכת שמלה") : t("פרסום שמלה")}</h1>
         <div className="topbar-end">
-          <button type="button" className="icon-btn" aria-label="יציאה בלי לשמור" onClick={() => nav(-1)}><Icon name="close" /></button>
+          <button type="button" className="icon-btn" aria-label={t("יציאה בלי לשמור")} onClick={() => nav(-1)}><Icon name="close" /></button>
         </div>
       </header>
       <div className="progress pad">
         <div className="progress-bars" aria-hidden="true">{STEPS.map((s, i) => <span key={s} className={i <= step ? 'on' : ''} />)}</div>
         <div className="row between small">
-          <span className="muted">שלב {step + 1} מתוך {STEPS.length}: {STEPS[step]}</span>
-          {step > 0 && <button type="button" className="btn-link small" onClick={() => setStep(step - 1)}>לשלב הקודם</button>}
+          <span className="muted">{t("שלב")} {step + 1} {t("מתוך")} {STEPS.length}: {STEPS[step]}</span>
+          {step > 0 && <button type="button" className="btn-link small" onClick={() => setStep(step - 1)}>{t("לשלב הקודם")}</button>}
         </div>
       </div>
 
       <main className="page pad stack16 has-footer">
         {step === 0 && (
           <>
-            <p className="muted">עד 8 תמונות. התמונה הראשונה היא תמונת השער. כדאי לצלם באור יום: חזית, גב ופרטים.</p>
+            <p className="muted">{t("עד 8 תמונות. התמונה הראשונה היא תמונת השער. כדאי לצלם באור יום: חזית, גב ופרטים.")}</p>
             <div className="photos">
               {images.map((im, i) => (
                 <div key={im.id || im.preview} className="photo">
-                  <img src={im.preview} alt={`תמונה ${i + 1}`} />
-                  {i === 0 ? <span className="photo-cover">שער</span>
-                    : <button type="button" className="photo-cover btn-as" onClick={() => makeCover(i)}>לשער</button>}
-                  <button type="button" className="photo-del" aria-label={`מחיקת תמונה ${i + 1}`} onClick={() => removeImg(i)}><Icon name="trash" size={16} /></button>
+                  <img src={im.preview} alt={t("תמונה {0}", [i + 1])} />
+                  {i === 0 ? <span className="photo-cover">{t("שער")}</span>
+                    : <button type="button" className="photo-cover btn-as" onClick={() => makeCover(i)}>{t("לשער")}</button>}
+                  <button type="button" className="photo-del" aria-label={t("מחיקת תמונה {0}", [i + 1])} onClick={() => removeImg(i)}><Icon name="trash" size={16} /></button>
                 </div>
               ))}
               {images.length < 8 && (
                 <label className="photo add">
                   <Icon name="camera" size={28} />
-                  <span>הוספת תמונות</span>
+                  <span>{t("הוספת תמונות")}</span>
                   <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
                 </label>
               )}
             </div>
             <ErrorBox>{errs.images}</ErrorBox>
-            <p className="muted small">אני מאשרת שהשמלה שלי ושהתמונות צולמו על ידי או שיש לי זכות להשתמש בהן.</p>
+            <p className="muted small">{t("אני מאשרת שהשמלה שלי ושהתמונות צולמו על ידי או שיש לי זכות להשתמש בהן.")}</p>
           </>
         )}
 
         {step === 1 && (
           <>
-            <label className="field">שם השמלה
-              <input value={f.title} onChange={set('title')} maxLength={80} placeholder="למשל: שמלת ערב סאטן ורודה" />
+            <label className="field">{t("שם השמלה")}
+              <input value={f.title} onChange={set('title')} maxLength={80} placeholder={t("למשל: שמלת ערב סאטן ורודה")} />
               {errs.title && <span className="err-text">{errs.title}</span>}
             </label>
-            <label className="field">תיאור
-              <textarea rows={4} value={f.description} onChange={set('description')} maxLength={1500} placeholder="בד, גזרה, איך היא יושבת, כמה פעמים נלבשה" />
+            <label className="field">{t("תיאור")}
+              <textarea rows={4} value={f.description} onChange={set('description')} maxLength={1500} placeholder={t("בד, גזרה, איך היא יושבת, כמה פעמים נלבשה")} />
             </label>
             <div className="grid2 gap10">
-              <label className="field">סוג אירוע
-                <select value={f.category} onChange={set('category')}><option value="">בחירה</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
+              <label className="field">{t("סוג אירוע")}
+                <select value={f.category} onChange={set('category')}><option value="">{t("בחירה")}</option>{CATEGORIES.map((c) => <option key={c} value={c}>{t(c)}</option>)}</select>
                 {errs.category && <span className="err-text">{errs.category}</span>}
               </label>
-              <label className="field">צבע<input value={f.color} onChange={set('color')} maxLength={30} list="colors" placeholder="בחירה או הקלדה" /></label>
+              <label className="field">{t("צבע")}<input value={f.color} onChange={set('color')} maxLength={30} list="colors" placeholder={t("בחירה או הקלדה")} /></label>
               <datalist id="colors">{COLORS.map((c) => <option key={c} value={c} />)}</datalist>
-              <label className="field">מותג (לא חובה)<input value={f.brand} onChange={set('brand')} maxLength={40} /></label>
-              <label className="field">אורך
-                <select value={f.length} onChange={set('length')}><option value="">לא צוין</option>{LENGTHS.map((c) => <option key={c}>{c}</option>)}</select>
+              <label className="field">{t("מותג (לא חובה)")}<input value={f.brand} onChange={set('brand')} maxLength={40} /></label>
+              <label className="field">{t("אורך")}
+                <select value={f.length} onChange={set('length')}><option value="">{t("לא צוין")}</option>{LENGTHS.map((c) => <option key={c} value={c}>{t(c)}</option>)}</select>
               </label>
-              <label className="field">שרוול
-                <select value={f.sleeve} onChange={set('sleeve')}><option value="">לא צוין</option>{SLEEVES.map((c) => <option key={c}>{c}</option>)}</select>
+              <label className="field">{t("שרוול")}
+                <select value={f.sleeve} onChange={set('sleeve')}><option value="">{t("לא צוין")}</option>{SLEEVES.map((c) => <option key={c} value={c}>{t(c)}</option>)}</select>
               </label>
-              <label className="field">מצב
-                <select value={f.condition} onChange={set('condition')}>{CONDITIONS.map((c) => <option key={c}>{c}</option>)}</select>
+              <label className="field">{t("מצב")}
+                <select value={f.condition} onChange={set('condition')}>{CONDITIONS.map((c) => <option key={c} value={c}>{t(c)}</option>)}</select>
               </label>
             </div>
             <fieldset className="field" style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
-              <legend style={{ padding: 0, marginBottom: 6 }}>מידות</legend>
-              <span className="muted small">אפשר לבחור כמה מידות אם השמלה מתאימה לכמה (עד {MAX_SIZES}).</span>
+              <legend style={{ padding: 0, marginBottom: 6 }}>{t("מידות")}</legend>
+              <span className="muted small">{t("אפשר לבחור כמה מידות אם השמלה מתאימה לכמה (עד")} {MAX_SIZES}).</span>
               <div className="row wrap gap8" style={{ marginTop: 8 }}>
                 {SIZES.map((s) => {
                   const on = f.sizes.includes(s);
                   return (
                     <button key={s} type="button" aria-pressed={on} className={`pill sq ${on ? 'on' : ''}`}
                       disabled={!on && f.sizes.length >= MAX_SIZES}
-                      onClick={() => setF({ ...f, sizes: on ? f.sizes.filter((x) => x !== s) : SIZES.filter((x) => x === s || f.sizes.includes(x)) })}>{s}</button>
+                      onClick={() => setF({ ...f, sizes: on ? f.sizes.filter((x) => x !== s) : SIZES.filter((x) => x === s || f.sizes.includes(x)) })}>{t(s)}</button>
                   );
                 })}
               </div>
               {errs.sizes && <span className="err-text">{errs.sizes}</span>}
             </fieldset>
-            <label className="field">הגובה של מי שמצולמת בשמלה (לא חובה)
-              <span className="money"><input inputMode="numeric" value={f.model_height} placeholder="למשל 165" onChange={(e) => setF({ ...f, model_height: e.target.value.replace(/\D/g, '').slice(0, 3) })} /><span>ס״מ</span></span>
-              <span className="hint">עוזר לשוכרות להבין איך השמלה תיפול עליהן, למשל אם היא תגיע עד הרצפה{f.model_height ? `. יוצג: "בתמונות: אישה בגובה ${fmtHeight(Number(f.model_height))}"` : ''}.</span>
+            <label className="field">{t("הגובה של מי שמצולמת בשמלה (לא חובה)")}
+              <span className="money"><input inputMode="numeric" value={f.model_height} placeholder={t("למשל 165")} onChange={(e) => setF({ ...f, model_height: e.target.value.replace(/\D/g, '').slice(0, 3) })} /><span>{t("ס״מ")}</span></span>
+              <span className="hint">{t("עוזר לשוכרות להבין איך השמלה תיפול עליהן, למשל אם היא תגיע עד הרצפה")}{f.model_height ? t(". יוצג: \"בתמונות: אישה בגובה {0}\"", [fmtHeight(Number(f.model_height))]) : ''}.</span>
               {errs.model_height && <span className="err-text">{errs.model_height}</span>}
             </label>
-            <label className="check"><input type="checkbox" checked={!!f.modest} onChange={set('modest')} /><span>מתאימה לסגנון צנוע</span></label>
+            <label className="check"><input type="checkbox" checked={!!f.modest} onChange={set('modest')} /><span>{t("מתאימה לסגנון צנוע")}</span></label>
           </>
         )}
 
         {step === 2 && (
           <>
             <div className="grid2 gap10">
-              <label className="field">מחיר לאירוע (עד {f.cleaning === 'renter' ? BASE_DAYS + CLEANING_FREE_DAYS : BASE_DAYS} ימי עסקים)
+              <label className="field">{t("מחיר לאירוע (עד")} {f.cleaning === 'renter' ? BASE_DAYS + CLEANING_FREE_DAYS : BASE_DAYS} {t("ימי עסקים)")}
                 <span className="money"><input inputMode="numeric" value={f.price_event} onChange={num('price_event')} /><span>₪</span></span>
                 {errs.price_event && <span className="err-text">{errs.price_event}</span>}
               </label>
-              <label className="field">כל יום עסקים נוסף
+              <label className="field">{t("כל יום עסקים נוסף")}
                 <span className="money"><input inputMode="numeric" value={f.price_extra_day} onChange={num('price_extra_day')} /><span>₪</span></span>
                 {errs.price_extra_day && <span className="err-text">{errs.price_extra_day}</span>}
               </label>
             </div>
             <section className="sumbox" aria-live="polite">
-              <div className="sumrow"><span>מחיר לשוכרת</span><span>{ils(price)}</span></div>
-              <div className="sumrow muted"><span>עמלת LiDress (18%)</span><span>‎−{ils(fee)}</span></div>
-              <div className="sumrow total"><span>נטו משוער לך</span><span>{ils(price - fee)}</span></div>
+              <div className="sumrow"><span>{t("מחיר לשוכרת")}</span><span>{ils(price)}</span></div>
+              <div className="sumrow muted"><span>{t("עמלת LiDress (18%)")}</span><span>‎−{ils(fee)}</span></div>
+              <div className="sumrow total"><span>{t("נטו משוער לך")}</span><span>{ils(price - fee)}</span></div>
             </section>
-            <label className="field">פיקדון
+            <label className="field">{t("פיקדון")}
               <span className="money"><input inputMode="numeric" value={f.deposit} onChange={num('deposit')} /><span>₪</span></span>
-              <span className="hint">נתפס כמסגרת באשראי של השוכרת לפני המסירה, ולא חיוב.</span>
+              <span className="hint">{t("נתפס כמסגרת באשראי של השוכרת לפני המסירה, ולא חיוב.")}</span>
               {errs.deposit && <span className="err-text">{errs.deposit}</span>}
             </label>
             <fieldset className="fs">
-              <legend>ניקוי</legend>
-              {[['included', 'ניקוי כלול, אני דואגת לו'], ['renter', `השוכרת מחזירה אחרי ניקוי יבש (מקבלת ${CLEANING_FREE_DAYS} ימי עסקים נוספים בלי תשלום)`]].map(([v, t]) => (
+              <legend>{t("ניקוי")}</legend>
+              {[['included', t("ניקוי כלול, אני דואגת לו")], ['renter', t("השוכרת מחזירה אחרי ניקוי יבש (מקבלת {0} ימי עסקים נוספים בלי תשלום)", [CLEANING_FREE_DAYS])]].map(([v, t]) => (
                 <label key={v} className={`radio ${f.cleaning === v ? 'on' : ''}`}>
                   <input type="radio" name="clean" checked={f.cleaning === v} onChange={() => setF({ ...f, cleaning: v })} />{t}
                 </label>
               ))}
             </fieldset>
             <div className="grid2 gap10">
-              <label className="field">עיר לאיסוף
-                <select value={f.city} onChange={set('city')}><option value="">בחירה</option>{CITIES.map((c) => <option key={c}>{c}</option>)}</select>
+              <label className="field">{t("עיר לאיסוף")}
+                <select value={f.city} onChange={set('city')}><option value="">{t("בחירה")}</option>{CITIES.map((c) => <option key={c}>{c}</option>)}</select>
                 {errs.city && <span className="err-text">{errs.city}</span>}
               </label>
-              <label className="field">אזור כללי (לא חובה)<input value={f.area_note} onChange={set('area_note')} maxLength={40} placeholder="למשל: צפון העיר" /></label>
+              <label className="field">{t("אזור כללי (לא חובה)")}<input value={f.area_note} onChange={set('area_note')} maxLength={40} placeholder={t("למשל: צפון העיר")} /></label>
             </div>
-            <p className="muted small">הכתובת המדויקת לא מוצגת. תשלחי אותה בצ׳אט אחרי שהשוכרת שילמה.</p>
+            <p className="muted small">{t("הכתובת המדויקת לא מוצגת. תשלחי אותה בצ׳אט אחרי שהשוכרת שילמה.")}</p>
           </>
         )}
 
         {step === 3 && (
           <>
-            <label className="field">ימי הכנה וניקוי לפני ואחרי כל השכרה
-              <select value={f.buffer_days} onChange={set('buffer_days')}>{[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 0 ? 'בלי' : n === 1 ? 'יום אחד' : `${n} ימים`}</option>)}</select>
-              <span className="hint">בימים האלה המערכת לא תאפשר הזמנה צמודה.</span>
+            <label className="field">{t("ימי הכנה וניקוי לפני ואחרי כל השכרה")}
+              <select value={f.buffer_days} onChange={set('buffer_days')}>{[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 0 ? t("בלי") : n === 1 ? t("יום אחד") : t("{0} ימים", [n])}</option>)}</select>
+              <span className="hint">{t("בימים האלה המערכת לא תאפשר הזמנה צמודה.")}</span>
             </label>
             <fieldset className="fs">
-              <legend>תאריכים שהשמלה לא זמינה</legend>
-              {blocks.length === 0 && <p className="muted small">אין חסימות.</p>}
+              <legend>{t("תאריכים שהשמלה לא זמינה")}</legend>
+              {blocks.length === 0 && <p className="muted small">{t("אין חסימות.")}</p>}
               {blocks.map((b, i) => (
                 <div key={b.id || b.start_date + i} className="row between blockrow">
                   <span>{b.start_date === b.end_date ? b.start_date.split('-').reverse().join('.') : `${b.start_date.split('-').reverse().join('.')} – ${b.end_date.split('-').reverse().join('.')}`}</span>
-                  <button type="button" className="btn-link" onClick={() => removeBlock(i)}>הסרה</button>
+                  <button type="button" className="btn-link" onClick={() => removeBlock(i)}>{t("הסרה")}</button>
                 </div>
               ))}
               <div className="grid2 gap10">
-                <label className="field">מתאריך<input type="date" min={todayIL()} value={nb.start} onChange={(e) => setNb({ ...nb, start: e.target.value, end: nb.end || e.target.value })} /></label>
-                <label className="field">עד תאריך<input type="date" min={nb.start || todayIL()} value={nb.end} onChange={(e) => setNb({ ...nb, end: e.target.value })} /></label>
+                <label className="field">{t("מתאריך")}<input type="date" min={todayIL()} value={nb.start} onChange={(e) => setNb({ ...nb, start: e.target.value, end: nb.end || e.target.value })} /></label>
+                <label className="field">{t("עד תאריך")}<input type="date" min={nb.start || todayIL()} value={nb.end} onChange={(e) => setNb({ ...nb, end: e.target.value })} /></label>
               </div>
               <ErrorBox>{errs.block}</ErrorBox>
-              <button type="button" className="btn btn-outline btn-sm" onClick={addBlock}>חסימת התאריכים</button>
+              <button type="button" className="btn btn-outline btn-sm" onClick={addBlock}>{t("חסימת התאריכים")}</button>
             </fieldset>
             <section className="infobox small stack4">
-              <strong className="fs16">לפני הפרסום</strong>
-              <span>{f.title || 'בלי שם'} · {sizeLabel(f)} · {ils(Number(f.price_event) || 0)} לאירוע · פיקדון {ils(Number(f.deposit) || 0)}</span>
-              <span>{images.length} תמונות · איסוף ב{f.city || '?'}</span>
+              <strong className="fs16">{t("לפני הפרסום")}</strong>
+              <span>{f.title || t("בלי שם")} · {sizeLabel(f)} · {ils(Number(f.price_event) || 0)} {t("לאירוע · פיקדון")} {ils(Number(f.deposit) || 0)}</span>
+              <span>{images.length} {t("תמונות · איסוף ב")}{f.city || '?'}</span>
             </section>
           </>
         )}
@@ -330,10 +331,10 @@ export default function Editor() {
       </main>
 
       <footer className="actionbar">
-        <button type="button" className="btn btn-outline" disabled={!!saving} onClick={() => save(false)}>{status === 'draft' ? 'שמירת טיוטה' : 'שמירה'}</button>
+        <button type="button" className="btn btn-outline" disabled={!!saving} onClick={() => save(false)}>{status === 'draft' ? t("שמירת טיוטה") : t("שמירה")}</button>
         {step < STEPS.length - 1
-          ? <button type="button" className="btn btn-primary grow" onClick={next}>המשך: {STEPS[step + 1]}</button>
-          : <button type="button" className="btn btn-primary grow" disabled={!!saving} onClick={() => save(true)}>{saving || (status === 'active' ? 'שמירה ופרסום' : 'פרסום')}</button>}
+          ? <button type="button" className="btn btn-primary grow" onClick={next}>{t("המשך:")} {STEPS[step + 1]}</button>
+          : <button type="button" className="btn btn-primary grow" disabled={!!saving} onClick={() => save(true)}>{saving || (status === 'active' ? t("שמירה ופרסום") : t("פרסום"))}</button>}
       </footer>
     </>
   );

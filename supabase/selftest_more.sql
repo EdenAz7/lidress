@@ -163,6 +163,14 @@ begin
     raise exception 'FAIL: deleted without a reason';
   exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
 
+  step := 'owner cannot delete a dress with an open request';
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  begin
+    delete from public.listings where id = lid;
+    raise exception 'FAIL: owner deleted a dress with an open request';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  perform set_config('request.jwt.claims', json_build_object('sub', m, 'role', 'authenticated')::text, true);
+
   step := 'delete a dress with an open request';
   j := public.admin_delete_listing(lid, 'התמונות לא שלך');
   if (j->>'cancelled')::int <> 1 or j->'photos'->>0 <> a || '/one.jpg' then raise exception 'FAIL: delete result %', j; end if;

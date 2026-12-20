@@ -9,6 +9,7 @@ import Stars from '../components/Stars.jsx';
 import { errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { ils, imgUrl, LISTING_STATUS, sizeLabel, includedDays, fmtHeight, CLEANING_FREE_DAYS, BASE_DAYS, timeAgo } from '../lib/format.js';
+import { t, locale } from '../lib/i18n.js';
 
 export default function Listing() {
   const { id } = useParams();
@@ -32,7 +33,7 @@ export default function Listing() {
 
   if (err) return <main className="page pad"><ErrorBox>{err}</ErrorBox></main>;
   if (l === undefined) return <Loader />;
-  if (!l) return <Empty title="השמלה לא נמצאה" text="ייתכן שהפרסום הוסר או הושהה." action={<Link to="/catalog" className="btn btn-primary">לקטלוג</Link>} />;
+  if (!l) return <Empty title={t("השמלה לא נמצאה")} text={t("ייתכן שהפרסום הוסר או הושהה.")} action={<Link to="/catalog" className="btn btn-primary">{t("לקטלוג")}</Link>} />;
 
   const imgs = (l.listing_images || []).slice().sort((a, b) => a.position - b.position);
   const mine = user?.id === l.owner_id;
@@ -47,71 +48,71 @@ export default function Listing() {
       <main className="page wide has-footer listing-page">
         <div className="gallery">
           <div className="gallery-track">
-            {imgs.length ? imgs.map((im, i) => <img key={im.id} src={imgUrl(im.url)} alt={`${l.title}, תמונה ${i + 1} מתוך ${imgs.length}`} />)
+            {imgs.length ? imgs.map((im, i) => <img key={im.id} src={imgUrl(im.url)} alt={t("{0}, תמונה {1} מתוך {2}", [l.title, i + 1, imgs.length])} />)
               : <div className="noimg tall"><Icon name="dress" size={56} /></div>}
           </div>
           <div className="gallery-top">
-            <button type="button" className="heart-btn static" aria-label="חזרה" onClick={() => (window.history.length > 1 ? nav(-1) : nav('/catalog'))}><Icon name="back" /></button>
+            <button type="button" className="heart-btn static" aria-label={t("חזרה")} onClick={() => (window.history.length > 1 ? nav(-1) : nav('/catalog'))}><Icon name="back" /></button>
             <div className="row gap8">
-              <button type="button" className="heart-btn static" aria-label="שיתוף" onClick={share}><Icon name="share" size={20} /></button>
+              <button type="button" className="heart-btn static" aria-label={t("שיתוף")} onClick={share}><Icon name="share" size={20} /></button>
               <Heart listingId={l.id} />
             </div>
           </div>
-          {imgs.length > 1 && <span className="gallery-count">{imgs.length} תמונות · החליקי לצפייה</span>}
-          {copied && <span className="toast" role="status">הקישור הועתק</span>}
+          {imgs.length > 1 && <span className="gallery-count">{imgs.length} {t("תמונות · החליקי לצפייה")}</span>}
+          {copied && <span className="toast" role="status">{t("הקישור הועתק")}</span>}
         </div>
 
         <div className="pad stack18">
           <div className="stack6">
-            {l.is_sample && <Chip tone="warn">שמלה לדוגמה · אי אפשר להזמין</Chip>}
-            {mine && l.hidden_at && <p className="errbox">השמלה הוסתרה על ידי צוות LiDress ולא מופיעה בקטלוג. הסיבה: {l.hidden_reason}</p>}
+            {l.is_sample && <Chip tone="warn">{t("שמלה לדוגמה · אי אפשר להזמין")}</Chip>}
+            {mine && l.hidden_at && <p className="errbox">{t("השמלה הוסתרה על ידי צוות LiDress ולא מופיעה בקטלוג. הסיבה:")} {l.hidden_reason}</p>}
             {mine && l.status !== 'active' && <Chip tone={LISTING_STATUS[l.status]?.tone}>{LISTING_STATUS[l.status]?.label}</Chip>}
             <h1 className="h1">{l.title}</h1>
-            <p className="price-lg">{ils(l.price_event)} <small>לאירוע, עד {includedDays(l)} ימי עסקים{l.price_extra_day ? ` · יום עסקים נוסף ${ils(l.price_extra_day)}` : ''}</small></p>
+            <p className="price-lg">{ils(l.price_event)} <small>{t("לאירוע, עד")} {includedDays(l)} {t("ימי עסקים")}{l.price_extra_day ? t(" · יום עסקים נוסף {0}", [ils(l.price_extra_day)]) : ''}</small></p>
           </div>
           <div className="wrap8">
             <span className="tag">{sizeLabel(l)}</span>
-            <span className="tag">{l.category}</span>
-            {l.color && <span className="tag">{l.color}</span>}
-            {l.length && <span className="tag">{l.length}</span>}
-            {l.sleeve && <span className="tag">שרוול: {l.sleeve}</span>}
-            {l.modest && <span className="tag">סגנון צנוע</span>}
-            {l.model_height && <span className="tag tag-strong"><Icon name="ruler" size={16} /> בתמונות: אישה בגובה {fmtHeight(l.model_height)}</span>}
+            <span className="tag">{t(l.category)}</span>
+            {l.color && <span className="tag">{t(l.color)}</span>}
+            {l.length && <span className="tag">{t(l.length)}</span>}
+            {l.sleeve && <span className="tag">{t("שרוול:")} {t(l.sleeve)}</span>}
+            {l.modest && <span className="tag">{t("סגנון צנוע")}</span>}
+            {l.model_height && <span className="tag tag-strong"><Icon name="ruler" size={16} /> {t("בתמונות: אישה בגובה")} {fmtHeight(l.model_height)}</span>}
             {l.brand && <span className="tag">{l.brand}</span>}
-            <span className="tag">מצב: {l.condition}</span>
+            <span className="tag">{t("מצב:")} {t(l.condition)}</span>
           </div>
           {l.description && <p className="body">{l.description}</p>}
 
           <section className="infobox">
             <div className="info-row">
               <Icon name="shield" style={{ color: '#782345', flexShrink: 0 }} />
-              <div><strong>פיקדון {ils(l.deposit)}</strong><br /><span className="muted">תפיסת מסגרת באשראי יום-יומיים לפני המסירה. זה לא חיוב, והמסגרת משתחררת אחרי אישור ההחזרה.</span></div>
+              <div><strong>{t("פיקדון")} {ils(l.deposit)}</strong><br /><span className="muted">{t("תפיסת מסגרת באשראי יום-יומיים לפני המסירה. זה לא חיוב, והמסגרת משתחררת אחרי אישור ההחזרה.")}</span></div>
             </div>
             <div className="info-row">
               <Icon name="drop" style={{ color: '#782345', flexShrink: 0 }} />
-              <div><strong>{l.cleaning === 'included' ? 'ניקוי כלול במחיר' : `מחזירים אחרי ניקוי יבש · ${CLEANING_FREE_DAYS} ימי עסקים נוספים חינם`}</strong><br />
-                <span className="muted">{l.cleaning === 'included' ? 'מחזירים בלי ניקוי. המשכירה דואגת לניקוי.' : `השוכרת דואגת לניקוי יבש לפני ההחזרה, ולכן המחיר כולל ${includedDays(l)} ימי עסקים במקום ${BASE_DAYS}.`}</span></div>
+              <div><strong>{l.cleaning === 'included' ? t("ניקוי כלול במחיר") : t("מחזירים אחרי ניקוי יבש · {0} ימי עסקים נוספים חינם", [CLEANING_FREE_DAYS])}</strong><br />
+                <span className="muted">{l.cleaning === 'included' ? t("מחזירים בלי ניקוי. המשכירה דואגת לניקוי.") : t("השוכרת דואגת לניקוי יבש לפני ההחזרה, ולכן המחיר כולל {0} ימי עסקים במקום {1}.", [includedDays(l), BASE_DAYS])}</span></div>
             </div>
             <div className="info-row">
               <Icon name="pin" style={{ color: '#782345', flexShrink: 0 }} />
-              <div><strong>איסוף עצמי, {l.city}{l.area_note ? ` (${l.area_note})` : ''}</strong><br /><span className="muted">הכתובת המדויקת והטלפון נמסרים רק אחרי תשלום.</span></div>
+              <div><strong>{t("איסוף עצמי,")} {l.city}{l.area_note ? ` (${l.area_note})` : ''}</strong><br /><span className="muted">{t("הכתובת המדויקת והטלפון נמסרים רק אחרי תשלום.")}</span></div>
             </div>
           </section>
 
           <Link to={`/u/${l.owner_id}`} className="row gap12 owner-link">
             <span className="avatar" aria-hidden="true">{(l.owner?.first_name || '?').slice(0, 1)}</span>
             <div className="stack2 grow">
-              <strong>{l.owner?.first_name || 'משכירה'}</strong>
+              <strong>{l.owner?.first_name || t("משכירה")}</strong>
               {rating?.count_owner > 0
-                ? <span className="row gap4 small"><Stars value={rating.avg_owner} size={14} /> {rating.avg_owner} · {rating.count_owner} דירוגים</span>
-                : <span className="muted small">עוד אין דירוגים</span>}
-              <span className="muted small">{l.owner?.city}{l.owner?.created_at ? ` · ב-LiDress מ${new Date(l.owner.created_at).toLocaleDateString('he-IL', { month: 'long', year: 'numeric' })}` : ''}</span>
+                ? <span className="row gap4 small"><Stars value={rating.avg_owner} size={14} /> {rating.avg_owner} · {rating.count_owner} {t("דירוגים")}</span>
+                : <span className="muted small">{t("עוד אין דירוגים")}</span>}
+              <span className="muted small">{l.owner?.city}{l.owner?.created_at ? t(" · ב-LiDress מ{0}", [new Date(l.owner.created_at).toLocaleDateString(locale, { month: 'long', year: 'numeric' })]) : ''}</span>
             </div>
             <Icon name="forward" size={18} />
           </Link>
           {reviews.length > 0 && (
-            <section className="stack10" aria-label="דירוגים על השמלה">
-              <h2 className="h2">מה אמרו על השמלה</h2>
+            <section className="stack10" aria-label={t("דירוגים על השמלה")}>
+              <h2 className="h2">{t("מה אמרו על השמלה")}</h2>
               {reviews.map((rv) => (
                 <article key={rv.id} className="review">
                   <div className="row between"><Stars value={rv.stars} size={14} /><span className="muted small">{timeAgo(rv.created_at)}</span></div>
@@ -123,20 +124,20 @@ export default function Listing() {
           )}
           {!mine && !l.is_sample && (
             <button type="button" className="btn-link muted small" style={{ alignSelf: 'flex-start' }}
-              onClick={() => (user ? setReport(true) : nav(`/login?next=/d/${l.id}`))}>דיווח על השמלה</button>
+              onClick={() => (user ? setReport(true) : nav(`/login?next=/d/${l.id}`))}>{t("דיווח על השמלה")}</button>
           )}
         </div>
       </main>
       <footer className="actionbar">
         <div className="stack2">
           <strong className="fs18">{ils(l.price_event)}</strong>
-          <span className="muted small">+ פיקדון {ils(l.deposit)} בנפרד</span>
+          <span className="muted small">{t("+ פיקדון")} {ils(l.deposit)} {t("בנפרד")}</span>
         </div>
-        {mine ? <Link to={`/publish/${l.id}`} className="btn btn-primary grow">עריכת השמלה</Link>
-          : l.is_sample ? <button type="button" className="btn btn-primary grow" disabled>שמלה לדוגמה</button>
-          : <Link to={`/d/${l.id}/book`} className="btn btn-primary grow">בקשת השכרה</Link>}
+        {mine ? <Link to={`/publish/${l.id}`} className="btn btn-primary grow">{t("עריכת השמלה")}</Link>
+          : l.is_sample ? <button type="button" className="btn btn-primary grow" disabled>{t("שמלה לדוגמה")}</button>
+          : <Link to={`/d/${l.id}/book`} className="btn btn-primary grow">{t("בקשת השכרה")}</Link>}
       </footer>
-      <ReportSheet open={report} onClose={() => setReport(false)} targetType="listing" targetId={l.id} title="דיווח על השמלה" />
+      <ReportSheet open={report} onClose={() => setReport(false)} targetType="listing" targetId={l.id} title={t("דיווח על השמלה")} />
     </>
   );
 }

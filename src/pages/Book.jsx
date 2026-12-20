@@ -6,6 +6,7 @@ import { fetchListing, fetchBusy } from '../lib/api.js';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { ils, imgUrl, todayIL, addDays, daysBetween, fmtRange, priceFor, includedDays, maxDays, businessDays, CLEANING_FREE_DAYS, MAX_CALENDAR_DAYS } from '../lib/format.js';
+import { t } from '../lib/i18n.js';
 
 export default function Book() {
   const { id } = useParams();
@@ -23,9 +24,9 @@ export default function Book() {
     Promise.all([fetchListing(id), fetchBusy(id)]).then(([a, b]) => { setL(a); setBusy(b); }).catch((e) => setErr(errorText(e)));
   }, [id]);
 
-  if (err && !l) return <><TopBar title="בקשת השכרה" /><main className="page pad"><ErrorBox>{err}</ErrorBox></main></>;
+  if (err && !l) return <><TopBar title={t("בקשת השכרה")} /><main className="page pad"><ErrorBox>{err}</ErrorBox></main></>;
   if (!l) return <Loader />;
-  if (l.owner_id === user.id) return <><TopBar title="בקשת השכרה" /><main className="page pad"><p>זו השמלה שלך.</p></main></>;
+  if (l.owner_id === user.id) return <><TopBar title={t("בקשת השכרה")} /><main className="page pad"><p>{t("זו השמלה שלך.")}</p></main></>;
 
   const minDate = addDays(todayIL(), 2);
   const { start, end } = range;
@@ -53,32 +54,32 @@ export default function Book() {
 
   return (
     <>
-      <TopBar title="בקשת השכרה" />
+      <TopBar title={t("בקשת השכרה")} />
       <main className="page pad stack14 has-footer">
         <section className="row gap12">
           {img && <img src={imgUrl(img)} alt="" className="thumb" />}
           <div className="stack2">
             <strong>{l.title}</strong>
-            <span className="muted small">{ils(l.price_event)} לאירוע, עד {inc} ימי עסקים{l.price_extra_day ? ` · יום נוסף ${ils(l.price_extra_day)}` : ''}</span>
+            <span className="muted small">{ils(l.price_event)} {t("לאירוע, עד")} {inc} {t("ימי עסקים")}{l.price_extra_day ? t(" · יום נוסף {0}", [ils(l.price_extra_day)]) : ''}</span>
           </div>
         </section>
 
         <Calendar busy={calBusy} start={start} end={end} minDate={minDate} onPick={(s, e) => setRange({ start: s, end: e })} />
 
         <section className="sumbox" aria-live="polite">
-          {!start && <p className="muted">בחרי את יום האיסוף.</p>}
-          {start && !end && <p className="muted">עכשיו בחרי את יום ההחזרה.</p>}
-          {clash && <p className="err-text">הטווח כולל ימים תפוסים. בחרי טווח אחר.</p>}
-          {tooLong && <p className="err-text">אפשר להשכיר עד {maxDays(l)} ימי עסקים, ועד {MAX_CALENDAR_DAYS} ימים בסך הכל.</p>}
+          {!start && <p className="muted">{t("בחרי את יום האיסוף.")}</p>}
+          {start && !end && <p className="muted">{t("עכשיו בחרי את יום ההחזרה.")}</p>}
+          {clash && <p className="err-text">{t("הטווח כולל ימים תפוסים. בחרי טווח אחר.")}</p>}
+          {tooLong && <p className="err-text">{t("אפשר להשכיר עד")} {maxDays(l)} {t("ימי עסקים, ועד")} {MAX_CALENDAR_DAYS} {t("ימים בסך הכל.")}</p>}
           {valid && (
             <>
-              <div className="sumrow"><strong>{fmtRange(start, end)}</strong><span>{bd} ימי עסקים</span></div>
-              <div className="sumrow"><span>דמי השכרה (עד {inc} ימי עסקים)</span><span>{ils(l.price_event)}</span></div>
-              <div className="sumrow muted small"><span>שישי ושבת לא נספרים{l.cleaning === 'renter' ? `, וכלולים ${CLEANING_FREE_DAYS} ימים לניקוי יבש` : ''}</span><span>✓</span></div>
-              {bd > inc && <div className="sumrow"><span>{bd - inc} ימי עסקים נוספים × {ils(l.price_extra_day)}</span><span>{ils((bd - inc) * l.price_extra_day)}</span></div>}
-              <div className="sumrow"><span>דמי שירות</span><span>0 ₪</span></div>
-              <div className="sumrow total"><span>לתשלום אחרי אישור</span><span>{ils(price)}</span></div>
-              <div className="sumrow muted"><span>פיקדון (תפיסת מסגרת, לא חיוב)</span><span>{ils(l.deposit)}</span></div>
+              <div className="sumrow"><strong>{fmtRange(start, end)}</strong><span>{bd} {t("ימי עסקים")}</span></div>
+              <div className="sumrow"><span>{t("דמי השכרה (עד")} {inc} {t("ימי עסקים)")}</span><span>{ils(l.price_event)}</span></div>
+              <div className="sumrow muted small"><span>{t("שישי ושבת לא נספרים")}{l.cleaning === 'renter' ? t(", וכלולים {0} ימים לניקוי יבש", [CLEANING_FREE_DAYS]) : ''}</span><span>✓</span></div>
+              {bd > inc && <div className="sumrow"><span>{bd - inc} {t("ימי עסקים נוספים ×")} {ils(l.price_extra_day)}</span><span>{ils((bd - inc) * l.price_extra_day)}</span></div>}
+              <div className="sumrow"><span>{t("דמי שירות")}</span><span>0 ₪</span></div>
+              <div className="sumrow total"><span>{t("לתשלום אחרי אישור")}</span><span>{ils(price)}</span></div>
+              <div className="sumrow muted"><span>{t("פיקדון (תפיסת מסגרת, לא חיוב)")}</span><span>{ils(l.deposit)}</span></div>
             </>
           )}
         </section>
@@ -86,20 +87,20 @@ export default function Book() {
         {valid && (
           <>
             <section className="infobox stack8 small">
-              <strong className="fs16">מה קורה עכשיו</strong>
+              <strong className="fs16">{t("מה קורה עכשיו")}</strong>
               <ol className="steps">
-                <li>הבקשה נשלחת ל{l.owner?.first_name || 'משכירה'}. עדיין אין חיוב.</li>
-                <li>יש לה עד 24 שעות לענות.</li>
-                <li>אחרי אישור יש לך 12 שעות לשלם, ואז ההזמנה סופית.</li>
+                <li>{t("הבקשה נשלחת ל")}{l.owner?.first_name || t("משכירה")}{t(". עדיין אין חיוב.")}</li>
+                <li>{t("יש לה עד 24 שעות לענות.")}</li>
+                <li>{t("אחרי אישור יש לך 12 שעות לשלם, ואז ההזמנה סופית.")}</li>
               </ol>
             </section>
-            <label className="field">הודעה ל{l.owner?.first_name || 'משכירה'} (לא חובה)
-              <textarea rows={3} value={message} maxLength={500} onChange={(e) => setMessage(e.target.value)} placeholder="למשל: האירוע בערב, אשמח לאסוף ביום חמישי" />
-              <span className="hint">מספרי טלפון וקישורים מוסתרים עד התשלום.</span>
+            <label className="field">{t("הודעה ל")}{l.owner?.first_name || t("משכירה")} {t("(לא חובה)")}
+              <textarea rows={3} value={message} maxLength={500} onChange={(e) => setMessage(e.target.value)} placeholder={t("למשל: האירוע בערב, אשמח לאסוף ביום חמישי")} />
+              <span className="hint">{t("מספרי טלפון וקישורים מוסתרים עד התשלום.")}</span>
             </label>
             <label className="check">
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-              <span>קראתי ואני מסכימה ל<Link to="/terms">תנאי ההשכרה ומדיניות הביטול</Link></span>
+              <span>{t("קראתי ואני מסכימה ל")}<Link to="/terms">{t("תנאי ההשכרה ומדיניות הביטול")}</Link></span>
             </label>
           </>
         )}
@@ -107,11 +108,11 @@ export default function Book() {
       </main>
       <footer className="actionbar">
         <div className="stack2">
-          <span className="muted small">לתשלום אחרי אישור</span>
+          <span className="muted small">{t("לתשלום אחרי אישור")}</span>
           <strong className="fs18">{ils(price)}</strong>
         </div>
         <button type="button" className="btn btn-primary grow" disabled={!valid || !agree || sending} onClick={send}>
-          {sending ? 'שולחת…' : 'שליחת בקשה'}
+          {sending ? t("שולחת…") : t("שליחת בקשה")}
         </button>
       </footer>
     </>

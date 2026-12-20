@@ -25,10 +25,15 @@ import PublicProfile from './pages/PublicProfile.jsx';
 import Welcome from './pages/Welcome.jsx';
 import Reset from './pages/Reset.jsx';
 import GetApp from './pages/GetApp.jsx';
+import Chats from './pages/Chats.jsx';
+import Support from './pages/Support.jsx';
+import HowItWorks from './pages/HowItWorks.jsx';
+import A11yMenu, { applyA11y } from './components/A11yMenu.jsx';
 import { TopNav } from './components/ui.jsx';
 import { registerServiceWorker } from './lib/install.js';
 import { Accessibility, Terms } from './pages/Static.jsx';
 import { lazy, Suspense } from 'react';
+import { t } from './lib/i18n.js';
 const AdminShell = lazy(() => import('./pages/admin/AdminShell.jsx'));
 
 function ScrollTop() {
@@ -41,8 +46,8 @@ function NotConfigured() {
   return (
     <div className="shell"><div className="page pad center-col">
       <img src={import.meta.env.BASE_URL + 'brand/logo_full.png'} alt="LiDress Showroom" style={{ width: 240 }} />
-      <h1 className="h1">האתר עוד לא מחובר למסד הנתונים</h1>
-      <p className="muted">צריך למלא את כתובת הפרויקט והמפתח בקובץ src/config.js.</p>
+      <h1 className="h1">{t("האתר עוד לא מחובר למסד הנתונים")}</h1>
+      <p className="muted">{t("צריך למלא את כתובת הפרויקט והמפתח בקובץ src/config.js.")}</p>
     </div></div>
   );
 }
@@ -76,10 +81,13 @@ function App() {
             <Route path="/welcome" element={<Welcome />} />
             <Route path="/reset" element={<Reset />} />
             <Route path="/app" element={<GetApp />} />
+            <Route path="/chats" element={<RequireAuth><Chats /></RequireAuth>} />
+            <Route path="/support" element={<Support />} />
+            <Route path="/how" element={<HowItWorks />} />
             <Route path="/accessibility" element={<Accessibility />} />
             <Route path="/terms" element={<Terms />} />
             <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes></ProfileGate></div>} />
+          </Routes></ProfileGate><A11yMenu /></div>} />
         </Routes>
       </NotificationsProvider>
       </FavoritesProvider>
@@ -89,6 +97,7 @@ function App() {
 }
 
 registerServiceWorker();
+applyA11y();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

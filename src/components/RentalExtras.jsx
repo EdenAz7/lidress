@@ -6,6 +6,7 @@ import { supabase, errorText } from '../lib/supabase.js';
 import { uploadRentalPhoto, fetchRentalPhotos } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { fmtTime } from '../lib/format.js';
+import { t } from '../lib/i18n.js';
 
 // ------------------------------------------------------------------ handover with a code
 // The renter sees a 4-digit code. At pickup she gives it to the owner, who types it here.
@@ -29,30 +30,30 @@ export function Handover({ r, isOwner, onDone, onReceived }) {
     const { data, error } = await supabase.rpc('confirm_handover', { p_id: r.id, p_code: code });
     setBusy(false);
     if (error) return setErr(errorText(error));
-    if (!data?.ok) return setErr(data.left > 0 ? `הקוד לא נכון. נשארו ${data.left} ניסיונות.` : 'הקוד לא נכון, ונגמרו הניסיונות. השוכרת יכולה לאשר בעצמה שקיבלה את השמלה.');
+    if (!data?.ok) return setErr(data.left > 0 ? t("הקוד לא נכון. נשארו {0} ניסיונות.", [data.left]) : t("הקוד לא נכון, ונגמרו הניסיונות. השוכרת יכולה לאשר בעצמה שקיבלה את השמלה."));
     setOpen(false); onDone?.();
   }
 
   if (!isOwner) {
     return (
-      <section className="codebox" aria-label="קוד מסירה">
-        <span className="muted small">קוד המסירה שלך</span>
+      <section className="codebox" aria-label={t("קוד מסירה")}>
+        <span className="muted small">{t("קוד המסירה שלך")}</span>
         <strong className="code" dir="ltr">{mine === null ? '····' : mine || '----'}</strong>
-        <span className="small">כשאת מקבלת את השמלה ובודקת שהיא תקינה, תני את הקוד למשכירה. לא לתת אותו לפני כן.</span>
-        <button type="button" className="btn-link small" onClick={onReceived}>המשכירה לא מצליחה להקליד? אפשר לאשר כאן שקיבלת</button>
+        <span className="small">{t("כשאת מקבלת את השמלה ובודקת שהיא תקינה, תני את הקוד למשכירה. לא לתת אותו לפני כן.")}</span>
+        <button type="button" className="btn-link small" onClick={onReceived}>{t("המשכירה לא מצליחה להקליד? אפשר לאשר כאן שקיבלת")}</button>
       </section>
     );
   }
   return (
     <>
       <button type="button" className="btn btn-primary btn-block" onClick={() => { setCode(''); setErr(''); setOpen(true); }}>
-        <Icon name="key" size={20} /> מסירת השמלה עם קוד
+        <Icon name="key" size={20} /> {t("מסירת השמלה עם קוד")}
       </button>
-      <Sheet open={open} title="אישור מסירה" onClose={() => setOpen(false)}
-        footer={<button type="submit" form="handover-form" className="btn btn-primary grow" disabled={code.length !== 4 || busy}>{busy ? 'בודקת…' : 'אישור המסירה'}</button>}>
+      <Sheet open={open} title={t("אישור מסירה")} onClose={() => setOpen(false)}
+        footer={<button type="submit" form="handover-form" className="btn btn-primary grow" disabled={code.length !== 4 || busy}>{busy ? t("בודקת…") : t("אישור המסירה")}</button>}>
         <form id="handover-form" onSubmit={submit} className="stack12">
-          <p className="muted" style={{ margin: 0 }}>בקשי מ{r.renter?.first_name || 'השוכרת'} את קוד המסירה בן 4 הספרות שמופיע אצלה בהזמנה. כדאי גם לצלם את השמלה לפני שהיא יוצאת.</p>
-          <label className="field">קוד מסירה
+          <p className="muted" style={{ margin: 0 }}>{t("בקשי מ")}{r.renter?.first_name || t("השוכרת")} {t("את קוד המסירה בן 4 הספרות שמופיע אצלה בהזמנה. כדאי גם לצלם את השמלה לפני שהיא יוצאת.")}</p>
+          <label className="field">{t("קוד מסירה")}
             <input className="gate-input" inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={4} value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))} autoFocus />
           </label>
@@ -65,7 +66,7 @@ export function Handover({ r, isOwner, onDone, onReceived }) {
 
 // ------------------------------------------------------------------ photos at handover and return
 // Private photos with the server's time on them. Only the two sides and the service team see them.
-const STAGES = { handover: 'תיעוד במסירה', return: 'תיעוד בהחזרה' };
+const STAGES = { handover: t("תיעוד במסירה"), return: t("תיעוד בהחזרה") };
 
 export function RentalPhotos({ r, isOwner }) {
   const { user } = useAuth();
@@ -90,18 +91,18 @@ export function RentalPhotos({ r, isOwner }) {
     load();
   }
 
-  const who = (id) => (id === user.id ? 'את' : id === r.owner_id ? r.owner?.first_name : r.renter?.first_name);
+  const who = (id) => (id === user.id ? t("את") : id === r.owner_id ? r.owner?.first_name : r.renter?.first_name);
   const tip = stage === 'handover'
-    ? (isOwner ? 'צלמי את השמלה לפני שהיא יוצאת: חזית, גב, ופרטים כמו רוכסן ותחרה.' : 'כשאת מקבלת את השמלה, צלמי אותה. אם יש פגם, צלמי אותו מקרוב וכתבי בצ׳אט.')
-    : (isOwner ? 'כשהשמלה חוזרת, צלמי אותה. אם יש נזק, צלמי אותו ודווחי על בעיה תוך 48 שעות.' : 'לפני שאת מחזירה, צלמי את השמלה. זו ההגנה שלך אם תהיה טענה על נזק.');
+    ? (isOwner ? t("צלמי את השמלה לפני שהיא יוצאת: חזית, גב, ופרטים כמו רוכסן ותחרה.") : t("כשאת מקבלת את השמלה, צלמי אותה. אם יש פגם, צלמי אותו מקרוב וכתבי בצ׳אט."))
+    : (isOwner ? t("כשהשמלה חוזרת, צלמי אותה. אם יש נזק, צלמי אותו ודווחי על בעיה תוך 48 שעות.") : t("לפני שאת מחזירה, צלמי את השמלה. זו ההגנה שלך אם תהיה טענה על נזק."));
 
   return (
-    <section className="stack10" aria-label="תיעוד מצב השמלה">
+    <section className="stack10" aria-label={t("תיעוד מצב השמלה")}>
       <div className="row between">
-        <h2 className="h2">תיעוד מצב השמלה</h2>
-        {photos?.length > 0 && <span className="muted small">{photos.length} תמונות</span>}
+        <h2 className="h2">{t("תיעוד מצב השמלה")}</h2>
+        {photos?.length > 0 && <span className="muted small">{photos.length} {t("תמונות")}</span>}
       </div>
-      {canAdd && <p className="muted small" style={{ margin: 0 }}>{tip} התמונות נשמרות עם התאריך והשעה, ורק את, הצד השני וצוות LiDress רואים אותן.</p>}
+      {canAdd && <p className="muted small" style={{ margin: 0 }}>{tip} {t("התמונות נשמרות עם התאריך והשעה, ורק את, הצד השני וצוות LiDress רואים אותן.")}</p>}
       {Object.entries(STAGES).map(([k, label]) => {
         const list = (photos || []).filter((p) => p.stage === k);
         if (!list.length && k !== stage) return null;
@@ -110,7 +111,7 @@ export function RentalPhotos({ r, isOwner }) {
             <strong className="small">{label}</strong>
             <div className="photos">
               {list.map((p) => (
-                <button key={p.id} type="button" className="photo btn-as" onClick={() => setBig(p)} aria-label={`תמונה של ${who(p.author_id)}, ${fmtTime(p.created_at)}`}>
+                <button key={p.id} type="button" className="photo btn-as" onClick={() => setBig(p)} aria-label={t("תמונה של {0}, {1}", [who(p.author_id), fmtTime(p.created_at)])}>
                   {p.url ? <img src={p.url} alt="" /> : <span className="noimg"><Icon name="camera" /></span>}
                   <span className="photo-stamp">{who(p.author_id)} · {fmtTime(p.created_at)}</span>
                 </button>
@@ -118,7 +119,7 @@ export function RentalPhotos({ r, isOwner }) {
               {canAdd && k === stage && (
                 <label className={`photo add ${busy ? 'is-busy' : ''}`}>
                   <Icon name="camera" size={26} />
-                  <span>{busy ? 'מעלה…' : 'צילום / הוספה'}</span>
+                  <span>{busy ? t("מעלה…") : t("צילום / הוספה")}</span>
                   <input type="file" accept="image/*" capture="environment" multiple className="sr-only" disabled={busy}
                     onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
                 </label>
@@ -129,11 +130,11 @@ export function RentalPhotos({ r, isOwner }) {
       })}
       <ErrorBox>{err}</ErrorBox>
       {big && (
-        <div className="overlay" onClick={() => setBig(null)} role="dialog" aria-label="תמונה">
+        <div className="overlay" onClick={() => setBig(null)} role="dialog" aria-label={t("תמונה")}>
           <figure className="bigphoto" onClick={(e) => e.stopPropagation()}>
             <img src={big.url} alt="" />
             <figcaption>{STAGES[big.stage]} · {who(big.author_id)} · {fmtTime(big.created_at)}</figcaption>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => setBig(null)}>סגירה</button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => setBig(null)}>{t("סגירה")}</button>
           </figure>
         </div>
       )}
@@ -168,22 +169,22 @@ export function ReviewBox({ r, isOwner, other }) {
   if (mine) {
     return (
       <section className="okbox stack4" role="status">
-        <span>תודה! הדירוג שלך ל{other?.first_name}:</span>
+        <span>{t("תודה! הדירוג שלך ל")}{other?.first_name}:</span>
         <Stars value={mine.stars} size={16} />
-        {mine.body && <span className="small">״{mine.body}״</span>}
+        {mine.body && <span className="small">{t("״")}{mine.body}{t("״")}</span>}
       </section>
     );
   }
   return (
     <form className="card-pad stack10" onSubmit={send}>
-      <strong className="fs16">{isOwner ? `איך היה להשכיר ל${other?.first_name}?` : `איך היה לשכור מ${other?.first_name}?`}</strong>
-      <span className="muted small">{isOwner ? 'שמרה על השמלה, החזירה בזמן, תקשורת נעימה?' : 'השמלה התאימה לתמונות? המסירה הייתה נוחה?'} הדירוג גלוי לכולן ואי אפשר לערוך אותו אחר כך.</span>
-      <Stars value={starsV} size={32} onPick={setStars} label="בחירת דירוג" />
-      <label className="field">כמה מילים (לא חובה)
+      <strong className="fs16">{isOwner ? t("איך היה להשכיר ל{0}?", [other?.first_name]) : t("איך היה לשכור מ{0}?", [other?.first_name])}</strong>
+      <span className="muted small">{isOwner ? t("שמרה על השמלה, החזירה בזמן, תקשורת נעימה?") : t("השמלה התאימה לתמונות? המסירה הייתה נוחה?")} {t("הדירוג גלוי לכולן ואי אפשר לערוך אותו אחר כך.")}</span>
+      <Stars value={starsV} size={32} onPick={setStars} label={t("בחירת דירוג")} />
+      <label className="field">{t("כמה מילים (לא חובה)")}
         <textarea rows={3} maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)} />
       </label>
       <ErrorBox>{err}</ErrorBox>
-      <button className="btn btn-primary" disabled={!starsV || busy}>{busy ? 'שולחת…' : 'שליחת הדירוג'}</button>
+      <button className="btn btn-primary" disabled={!starsV || busy}>{busy ? t("שולחת…") : t("שליחת הדירוג")}</button>
     </form>
   );
 }
