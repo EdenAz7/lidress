@@ -1,14 +1,26 @@
-// LiDress: sends a notification by email from support@li-dress.com, through Resend.
-// Called by the database (email.sql) with {"id": <notification id>}. It loads the notification with
-// the service key, claims it once (emailed_at), fills in the template that the team edits in the
-// admin (email_templates), and sends it to the user's email.
-// Secrets (Supabase → Edge Functions → Secrets): RESEND_API_KEY. Optional: EMAIL_FROM, SITE_URL.
+// LiDress: sends emails from support@li-dress.com, through Resend.
+// Called by the database with:
+//   {"id": <notification id>}  (email.sql)  a notice of a kind that has an active template. It claims the
+//                               notice once (emailed_at), fills in the template the team edits in the admin
+//                               (email_templates, in the user's language) and sends it to the user's email.
+//   {"ticket": <ticket id>}    (more.sql)   a support request: sent to support@li-dress.com (reply goes to
+//                               the sender) and a confirmation with the tracking number goes to the sender.
+// Secrets (Supabase → Edge Functions → Secrets): RESEND_API_KEY. Optional: EMAIL_FROM, SITE_URL, SUPPORT_EMAIL.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const SITE_URL = Deno.env.get("SITE_URL") ?? "https://li-dress.com/";
 const FROM = Deno.env.get("EMAIL_FROM") ?? "LiDress <support@li-dress.com>";
+const SUPPORT = Deno.env.get("SUPPORT_EMAIL") ?? "support@li-dress.com";
 const REPLY_TO = "support@li-dress.com";
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
+
+type Lang = "he" | "en" | "fr";
+const FOOTER: Record<Lang, string> = {
+  he: "קיבלת את המייל הזה כי יש לך חשבון ב-LiDress. אפשר להשיב למייל הזה, והתשובה תגיע לצוות.",
+  en: "You received this email because you have a LiDress account. You can reply to this email and it will reach our team.",
+  fr: "Vous recevez cet e-mail car vous avez un compte LiDress. Vous pouvez répondre à cet e-mail, votre réponse parviendra à l'équipe.",
+};
+const BUTTON: Record<Lang, string> = { he: "לאתר", en: "Go to the site", fr: "Aller sur le site" };
 
 const esc = (s: string) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -27,42 +39,130 @@ function dates(start?: string, end?: string) {
 }
 const fill = (t: string, v: Record<string, string>) => t.replace(/\{([^{}]+)\}/g, (m, k) => (k.trim() in v ? v[k.trim()] : m));
 
-function html(title: string, body: string, link: string, button: string) {
+function html(title: string, body: string, link: string, button: string, lang: Lang = "he", footer = FOOTER[lang]) {
+  const dir = lang === "he" ? "rtl" : "ltr";
+  const align = lang === "he" ? "right" : "left";
   const paras = esc(body).split(/\n+/).map((p) => `<p style="margin:0 0 12px;font-size:16px;line-height:1.6;color:#4A4450">${p}</p>`).join("");
-  return `<!doctype html><html lang="he" dir="rtl"><body style="margin:0;background:#F6F1F3;font-family:Arial,Helvetica,sans-serif;color:#242127">
+  return `<!doctype html><html lang="${lang}" dir="${dir}"><body style="margin:0;background:#F6F1F3;font-family:Arial,Helvetica,sans-serif;color:#242127">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F1F3;padding:24px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="rtl" style="max-width:520px;background:#ffffff;border-radius:18px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="${dir}" style="max-width:520px;background:#ffffff;border-radius:18px;overflow:hidden">
 <tr><td style="background:#FAF0F1;padding:22px;text-align:center">
 <img src="${SITE_URL}brand/logo_word.png" alt="LiDress Showroom" width="170" style="display:inline-block;border:0">
 </td></tr>
-<tr><td style="padding:26px 26px 8px;text-align:right">
+<tr><td style="padding:26px 26px 8px;text-align:${align}">
 <h1 style="margin:0 0 14px;font-size:21px;line-height:1.35;color:#242127">${esc(title)}</h1>
 ${paras}
-<p style="margin:18px 0 0"><a href="${link}" style="display:inline-block;background:#782345;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:13px 26px;border-radius:14px">${esc(button)}</a></p>
+${link ? `<p style="margin:18px 0 0"><a href="${link}" style="display:inline-block;background:#782345;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:13px 26px;border-radius:14px">${esc(button)}</a></p>` : ""}
 </td></tr>
-<tr><td style="padding:22px 26px 26px;text-align:right;font-size:13px;line-height:1.6;color:#6B6470">
-קיבלת את המייל הזה כי יש לך חשבון ב-LiDress. אפשר להשיב למייל הזה, והתשובה תגיע לצוות.
+<tr><td style="padding:22px 26px 26px;text-align:${align};font-size:13px;line-height:1.6;color:#6B6470">
+${esc(footer)}
 </td></tr></table>
 </td></tr></table></body></html>`;
 }
 
-Deno.serve(async (req) => {
-  if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
-  let id: number;
-  try { id = Number((await req.json()).id); } catch { return json({ error: "bad request" }, 400); }
-  if (!Number.isFinite(id)) return json({ error: "bad request" }, 400);
-
-  // the project's secret key (new key system), or the legacy service role key
+function serviceClient() {
   let secret = "";
   try { secret = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default ?? ""; } catch { /* not set */ }
   secret ||= Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  const db = createClient(Deno.env.get("SUPABASE_URL")!, secret, { auth: { persistSession: false } });
+  return createClient(Deno.env.get("SUPABASE_URL")!, secret, { auth: { persistSession: false } });
+}
+
+async function resend(key: string, msg: Record<string, unknown>) {
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: FROM, ...msg }),
+  });
+  return res.ok ? "" : `resend ${res.status}: ${(await res.text()).slice(0, 300)}`;
+}
+
+const CATEGORY: Record<string, string> = { technical: "תקלה טכנית", account: "חשבון וכניסה", rental: "הזמנה", payment: "תשלום", other: "אחר" };
+const CONFIRM: Record<Lang, { subject: (c: string) => string; title: string; body: (n: string, c: string) => string; footer: string }> = {
+  he: {
+    subject: (c) => `קיבלנו את הפנייה שלך (${c})`,
+    title: "קיבלנו את הפנייה שלך",
+    body: (n, c) => `היי ${n}, הפנייה התקבלה ומספר המעקב שלה הוא ${c}.\nנחזור אלייך במייל בהקדם. אם יש עוד פרטים, אפשר להשיב למייל הזה.`,
+    footer: "המייל נשלח כי פנית לצוות LiDress דרך האתר.",
+  },
+  en: {
+    subject: (c) => `We received your request (${c})`,
+    title: "We received your request",
+    body: (n, c) => `Hi ${n}, we received your request. Its tracking number is ${c}.\nWe will get back to you by email soon. To add details, just reply to this email.`,
+    footer: "This email was sent because you contacted the LiDress team through the site.",
+  },
+  fr: {
+    subject: (c) => `Nous avons bien reçu votre demande (${c})`,
+    title: "Nous avons bien reçu votre demande",
+    body: (n, c) => `Bonjour ${n}, nous avons bien reçu votre demande. Son numéro de suivi est ${c}.\nNous vous répondrons par e-mail rapidement. Pour ajouter des détails, répondez simplement à cet e-mail.`,
+    footer: "Cet e-mail vous est envoyé car vous avez contacté l'équipe LiDress via le site.",
+  },
+};
+
+// deno-lint-ignore no-explicit-any
+async function sendTicket(db: any, id: number, key: string) {
+  const { data: t } = await db.from("support_tickets")
+    .update({ emailed_at: new Date().toISOString() })
+    .eq("id", id).is("emailed_at", null).gte("created_at", new Date(Date.now() - 60 * 60 * 1000).toISOString())
+    .select("*").maybeSingle();
+  if (!t) return json({ skipped: "already sent or too old" });
+  const lang: Lang = ["he", "en", "fr"].includes(t.lang) ? t.lang : "he";
+
+  const lines = [
+    `מספר פנייה: ${t.code}`,
+    `שם: ${t.name}`,
+    `מייל: ${t.email}`,
+    `נושא: ${CATEGORY[t.category] ?? t.category}`,
+    `משתמשת רשומה: ${t.user_id ? "כן" : "לא"}`,
+    t.page ? `עמוד: ${t.page}` : "",
+    t.user_agent ? `דפדפן: ${t.user_agent}` : "",
+    `שפה: ${lang}`,
+    "",
+    t.body,
+  ].filter((l, i) => l !== "" || i === 8);
+  const subject = `[${t.code}] ${t.subject}`;
+  let err = await resend(key, {
+    to: [SUPPORT], reply_to: t.email, subject,
+    html: html(t.subject, lines.join("\n"), SITE_URL + "#/admin/tickets", "לפניות בממשק הניהול", "he", "פנייה מטופס הפנייה באתר. אפשר להשיב ישירות למייל הזה, והתשובה תגיע לפונה."),
+    text: lines.join("\n"),
+  });
+  if (!err) {
+    const c = CONFIRM[lang];
+    const body = c.body(t.name, t.code);
+    err = await resend(key, {
+      to: [t.email], reply_to: REPLY_TO, subject: c.subject(t.code),
+      html: html(c.title, body, "", "", lang, c.footer),
+      text: body,
+    });
+  }
+  if (err) {
+    await db.from("support_tickets").update({ email_error: err.slice(0, 500) }).eq("id", t.id);
+    return json({ error: err }, 500);
+  }
+  return json({ sent: true });
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
+  let input: { id?: unknown; ticket?: unknown };
+  try { input = await req.json(); } catch { return json({ error: "bad request" }, 400); }
+  const db = serviceClient();
+  const key = Deno.env.get("RESEND_API_KEY") ?? "";
+
+  if (input.ticket !== undefined) {
+    const tid = Number(input.ticket);
+    if (!Number.isFinite(tid)) return json({ error: "bad request" }, 400);
+    if (!key) return json({ error: "RESEND_API_KEY is not set" }, 500);
+    return await sendTicket(db, tid, key);
+  }
+
+  const id = Number(input.id);
+  if (!Number.isFinite(id)) return json({ error: "bad request" }, 400);
 
   // only kinds with an active template are ever emailed
   const { data: peek, error: perr } = await db.from("notifications").select("kind").eq("id", id).maybeSingle();
   if (perr) return json({ error: `db: ${perr.message}` }, 500);
   if (!peek) return json({ skipped: "not found" });
-  const { data: tpl } = await db.from("email_templates").select("subject, body, button, enabled").eq("kind", peek.kind).maybeSingle();
+  const { data: tpl } = await db.from("email_templates").select("*").eq("kind", peek.kind).maybeSingle();
   if (!tpl?.enabled) return json({ skipped: "no active template" });
 
   // claim the notification once; old or already-sent ones are ignored
@@ -70,15 +170,13 @@ Deno.serve(async (req) => {
   const { data: n } = await db.from("notifications")
     .update({ emailed_at: new Date().toISOString() })
     .eq("id", id).is("emailed_at", null).gte("created_at", since)
-    .select("id, user_id, kind, title, body, link, rental_id").maybeSingle();
+    .select("id, user_id, kind, title, body, link, rental_id, meta").maybeSingle();
   if (!n) return json({ skipped: "already sent or too old" });
 
   const fail = async (msg: string) => {
     await db.from("notifications").update({ email_error: msg.slice(0, 500) }).eq("id", n.id);
     return json({ error: msg }, 500);
   };
-
-  const key = Deno.env.get("RESEND_API_KEY");
   if (!key) return fail("RESEND_API_KEY is not set");
 
   const { data: u, error: uerr } = await db.auth.admin.getUserById(n.user_id);
@@ -86,28 +184,34 @@ Deno.serve(async (req) => {
   if (uerr || !to) return fail("no email for user");
 
   const { data: me } = await db.from("profiles").select("first_name").eq("id", n.user_id).maybeSingle();
-  let vars: Record<string, string> = { "שם": me?.first_name || "", "שמלה": "", "תאריכים": "", "שם הצד השני": "", "קוד הזמנה": "" };
+  const { data: pp } = await db.from("profile_private").select("lang").eq("id", n.user_id).maybeSingle();
+  const lang: Lang = ["en", "fr"].includes(pp?.lang) ? pp.lang : "he";
+  const meta = (n.meta ?? {}) as Record<string, string>;
+  let vars: Record<string, string> = {
+    "שם": me?.first_name || "", "שמלה": meta.dress || "", "תאריכים": "", "שם הצד השני": meta.other || "",
+    "קוד הזמנה": "", "סיבה": meta.reason || "",
+  };
   if (n.rental_id) {
     const { data: r } = await db.from("rentals").select("code, start_date, end_date, snapshot, renter_id, owner_id").eq("id", n.rental_id).maybeSingle();
     if (r) {
       const otherId = r.owner_id === n.user_id ? r.renter_id : r.owner_id;
       const { data: other } = await db.from("profiles").select("first_name").eq("id", otherId).maybeSingle();
-      vars = { ...vars, "שמלה": r.snapshot?.title || "", "תאריכים": dates(r.start_date, r.end_date), "שם הצד השני": other?.first_name || "", "קוד הזמנה": r.code };
+      vars = { ...vars, "שמלה": r.snapshot?.title || vars["שמלה"], "תאריכים": dates(r.start_date, r.end_date), "שם הצד השני": other?.first_name || "", "קוד הזמנה": r.code };
     }
   }
-  const subject = fill(tpl.subject, vars).replace(/\s+/g, " ").trim() || n.title;
-  const body = fill(tpl.body, vars);
+  // the template in the user's language, or the Hebrew one when it has none
+  const pick = (f: string) => (lang !== "he" && tpl[`${f}_${lang}`]) || tpl[f];
+  const useLang: Lang = lang !== "he" && tpl[`subject_${lang}`] && tpl[`body_${lang}`] ? lang : "he";
+  const subject = fill(useLang === "he" ? tpl.subject : pick("subject"), vars).replace(/\s+/g, " ").trim() || n.title;
+  const body = fill(useLang === "he" ? tpl.body : pick("body"), vars);
+  const button = (useLang === "he" ? tpl.button : pick("button")) || BUTTON[useLang];
   const link = SITE_URL + "#" + (n.link || "/orders");
 
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: FROM, to: [to], reply_to: REPLY_TO, subject,
-      html: html(subject, body, link, tpl.button || "לאתר"),
-      text: `${body}\n\n${link}`,
-    }),
+  const err = await resend(key, {
+    to: [to], reply_to: REPLY_TO, subject,
+    html: html(subject, body, link, button, useLang),
+    text: `${body}\n\n${link}`,
   });
-  if (!res.ok) return fail(`resend ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (err) return fail(err);
   return json({ sent: true });
 });

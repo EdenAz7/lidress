@@ -1,0 +1,156 @@
+// LiDress: sends a notification to the user's phones and computers (Web Push).
+// Called by the database (more.sql) with {"id": <notification id>} when a notice is created.
+// The site calls it with {"action": "key"} to get the public key it needs to subscribe.
+// The server's key pair (VAPID) is created on first use and kept in public.push_keys, readable only
+// with the service key. Deploy with "Verify JWT" off: the database calls it without a user token.
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import * as webpush from "jsr:@negrel/webpush@0.5.0";
+
+const CONTACT = "mailto:support@li-dress.com";
+const SITE_URL = Deno.env.get("SITE_URL") ?? "https://li-dress.com/";
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (b: unknown, status = 200) =>
+  new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+
+// Notices in English and French, built from the notice's details (the site keeps them in Hebrew).
+type Meta = { dress?: string; other?: string; role?: string; reason?: string };
+const T: Record<string, Record<string, (m: Meta) => [string, string]>> = {
+  en: {
+    request: (m) => [`New request: ${m.dress ?? "your dress"}`, `${m.other ?? "Someone"} wants to rent it. You have 24 hours to reply.`],
+    approved: (m) => ["Request approved!", `${m.other ?? "The owner"} approved ${m.dress ?? "the rental"}. You can pay now.`],
+    declined: (m) => ["Request not approved", `${m.dress ?? "The dress"} is not available on these dates.`],
+    expired: (m) => ["Request expired", `The request for ${m.dress ?? "the dress"} expired.`],
+    paid: (m) => m.role === "owner"
+      ? ["Booking paid", `${m.other ?? "The renter"} paid for ${m.dress ?? "the dress"}. Arrange the handover in the chat.`]
+      : ["Booking confirmed", "Your handover code is waiting on the booking page."],
+    cancelled: (m) => ["Booking cancelled", `The booking of ${m.dress ?? "the dress"} was cancelled.`],
+    handed_over: (m) => ["Handover recorded", m.role === "owner" ? `${m.dress ?? "The dress"} is with ${m.other ?? "the renter"}.` : "Enjoy the event!"],
+    returned: (m) => [`${m.other ?? "The renter"} returned the dress`, `You have 48 hours to check ${m.dress ?? "the dress"}.`],
+    completed: () => ["Rental completed", "You can now leave a rating."],
+    disputed: (m) => ["A review was opened", `The LiDress team is looking into ${m.dress ?? "the booking"}.`],
+    chat: (m) => [`New message from ${m.other ?? "LiDress"}`, ""],
+    staff: () => ["Message from the LiDress team", ""],
+    review: () => ["You got a new rating", ""],
+    listing_deleted: (m) => [`Your dress "${m.dress ?? ""}" was removed`, m.reason ?? ""],
+  },
+  fr: {
+    request: (m) => [`Nouvelle demande : ${m.dress ?? "votre robe"}`, `${m.other ?? "Quelqu'un"} souhaite la louer. Vous avez 24 heures pour répondre.`],
+    approved: (m) => ["Demande acceptée !", `${m.other ?? "La propriétaire"} a accepté la location de ${m.dress ?? "la robe"}. Vous pouvez payer.`],
+    declined: (m) => ["Demande non acceptée", `${m.dress ?? "La robe"} n'est pas disponible à ces dates.`],
+    expired: (m) => ["Demande expirée", `La demande pour ${m.dress ?? "la robe"} a expiré.`],
+    paid: (m) => m.role === "owner"
+      ? ["Réservation payée", `${m.other ?? "La locataire"} a payé ${m.dress ?? "la robe"}. Organisez la remise dans le chat.`]
+      : ["Réservation confirmée", "Votre code de remise vous attend sur la page de la réservation."],
+    cancelled: (m) => ["Réservation annulée", `La réservation de ${m.dress ?? "la robe"} a été annulée.`],
+    handed_over: (m) => ["Remise enregistrée", m.role === "owner" ? `${m.dress ?? "La robe"} est chez ${m.other ?? "la locataire"}.` : "Profitez bien de l'événement !"],
+    returned: (m) => [`${m.other ?? "La locataire"} a rendu la robe`, `Vous avez 48 heures pour vérifier ${m.dress ?? "la robe"}.`],
+    completed: () => ["Location terminée", "Vous pouvez maintenant laisser une note."],
+    disputed: (m) => ["Une vérification est ouverte", `L'équipe LiDress examine ${m.dress ?? "la réservation"}.`],
+    chat: (m) => [`Nouveau message de ${m.other ?? "LiDress"}`, ""],
+    staff: () => ["Message de l'équipe LiDress", ""],
+    review: () => ["Vous avez reçu une nouvelle note", ""],
+    listing_deleted: (m) => [`Votre robe « ${m.dress ?? ""} » a été retirée`, m.reason ?? ""],
+  },
+};
+
+function serviceClient() {
+  let secret = "";
+  try { secret = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default ?? ""; } catch { /* not set */ }
+  secret ||= Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  return createClient(Deno.env.get("SUPABASE_URL")!, secret, { auth: { persistSession: false } });
+}
+
+// deno-lint-ignore no-explicit-any
+async function loadKeys(db: any): Promise<{ keys: CryptoKeyPair; publicKey: string }> {
+  const { data, error } = await db.from("push_keys").select("keys, public_key").eq("id", 1).maybeSingle();
+  if (error) throw new Error(`db: ${error.message}`);
+  if (data) {
+    return { keys: await webpush.importVapidKeys(data.keys, { extractable: false }), publicKey: data.public_key };
+  }
+  const fresh = await webpush.generateVapidKeys({ extractable: true });
+  const exported = await webpush.exportVapidKeys(fresh);
+  const publicKey = await webpush.exportApplicationServerKey(fresh);
+  const { error: ierr } = await db.from("push_keys").insert({ id: 1, keys: exported, public_key: publicKey });
+  if (ierr) {
+    // another call created the keys at the same moment: use those
+    const { data: again } = await db.from("push_keys").select("keys, public_key").eq("id", 1).maybeSingle();
+    if (!again) throw new Error(`db: ${ierr.message}`);
+    return { keys: await webpush.importVapidKeys(again.keys, { extractable: false }), publicKey: again.public_key };
+  }
+  return { keys: fresh, publicKey };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
+  let input: { id?: unknown; action?: unknown };
+  try { input = await req.json(); } catch { return json({ error: "bad request" }, 400); }
+  const db = serviceClient();
+
+  try {
+    if (input.action === "key") {
+      const { publicKey } = await loadKeys(db);
+      return json({ publicKey });
+    }
+
+    const id = Number(input.id);
+    if (!Number.isFinite(id)) return json({ error: "bad request" }, 400);
+
+    // claim: each notice (or each refresh of a chat notice) is pushed once, and only while it is fresh
+    const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const { data: cur } = await db.from("notifications").select("id, created_at, pushed_at").eq("id", id).maybeSingle();
+    if (!cur) return json({ skipped: "not found" });
+    if (cur.created_at < since || (cur.pushed_at && cur.pushed_at >= cur.created_at)) return json({ skipped: "already pushed or too old" });
+    let claim = db.from("notifications").update({ pushed_at: new Date().toISOString() }).eq("id", id);
+    claim = cur.pushed_at ? claim.eq("pushed_at", cur.pushed_at) : claim.is("pushed_at", null);
+    const { data: n } = await claim.select("id, user_id, kind, title, body, link, rental_id, meta").maybeSingle();
+    if (!n) return json({ skipped: "claimed by another call" });
+
+    const { data: subs } = await db.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", n.user_id);
+    if (!subs?.length) return json({ skipped: "no devices" });
+
+    const { data: pp } = await db.from("profile_private").select("lang").eq("id", n.user_id).maybeSingle();
+    const lang = pp?.lang ?? "he";
+    let title = n.title as string;
+    let body = (n.body as string) ?? "";
+    const build = T[lang]?.[n.kind as string];
+    if (build) {
+      const [t, b] = build((n.meta ?? {}) as Meta);
+      title = t;
+      // chat and staff messages are shown as written
+      body = ["chat", "staff", "review"].includes(n.kind) ? body : b;
+    }
+    const payload = JSON.stringify({
+      title, body,
+      url: SITE_URL + "#" + (n.link || "/notifications"),
+      tag: n.rental_id ? `rental-${n.rental_id}` : `n-${n.id}`,
+      lang,
+    });
+
+    const { keys } = await loadKeys(db);
+    const server = await webpush.ApplicationServer.new({ contactInformation: CONTACT, vapidKeys: keys });
+    let sent = 0;
+    const gone: number[] = [];
+    for (const s of subs) {
+      try {
+        await server.subscribe({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } })
+          .pushTextMessage(payload, { ttl: 24 * 3600, urgency: webpush.Urgency.High });
+        sent++;
+        await db.from("push_subscriptions").update({ last_used_at: new Date().toISOString() }).eq("id", s.id);
+      } catch (e) {
+        const status = e instanceof webpush.PushMessageError ? e.response.status : 0;
+        if (status === 404 || status === 410) gone.push(s.id);
+        else console.error("push failed", status, String(e));
+      }
+    }
+    if (gone.length) await db.from("push_subscriptions").delete().in("id", gone);
+    return json({ sent, removed: gone.length });
+  } catch (e) {
+    console.error(e);
+    return json({ error: String(e) }, 500);
+  }
+});
