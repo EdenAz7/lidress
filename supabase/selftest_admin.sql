@@ -21,6 +21,7 @@ begin
   step := 'create users';
   uids := array[m, s, f, k, o, b, x];
   for i in 1..7 loop
+  update public.commitment_texts set active = false;   -- checked in selftest_commitments.sql
     insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
                             raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
     values (uids[i], '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',

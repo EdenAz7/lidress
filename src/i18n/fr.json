@@ -781,5 +781,11 @@
 "תשלום": "Paiement",
 "תשלום (בדיקה)": "Paiement (test)",
 "תשלום בדיקה": "Paiement test",
-"״": "«"
+"״": "«",
+"כדי לפרסם צריך לקרוא ולאשר את ההתחייבות.": "Pour publier, il faut lire et accepter l'engagement.",
+"אישרת את ההתחייבות לשמלה הזו ב-{0}.": "Vous avez accepté l'engagement pour cette robe le {0}.",
+"הנוסח הזה כבר אושר על ידי משתמשות. צריך ליצור גרסה חדשה": "Des utilisatrices ont déjà accepté ce texte. Il faut créer une nouvelle version",
+"נוסח ההתחייבות התעדכן. רענני את העמוד ונסי שוב": "Le texte de l'engagement a été mis à jour. Actualisez la page et réessayez",
+"לפני הפרסום צריך לאשר את ההתחייבות לתשלום דרך LiDress, בשלב האחרון של עריכת השמלה": "Avant de publier, acceptez l'engagement de paiement via LiDress, à la dernière étape de la modification de la robe",
+"לפני שליחת הבקשה צריך לאשר את ההתחייבות לתשלום דרך LiDress. רענני את העמוד ונסי שוב": "Avant d'envoyer la demande, acceptez l'engagement de paiement via LiDress. Actualisez la page et réessayez"
 }

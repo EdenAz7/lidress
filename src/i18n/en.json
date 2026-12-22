@@ -781,5 +781,11 @@
 "תשלום": "Payment",
 "תשלום (בדיקה)": "Payment (test)",
 "תשלום בדיקה": "Test payment",
-"״": "\""
+"״": "\"",
+"כדי לפרסם צריך לקרוא ולאשר את ההתחייבות.": "To publish, please read and accept the commitment.",
+"אישרת את ההתחייבות לשמלה הזו ב-{0}.": "You accepted the commitment for this dress on {0}.",
+"הנוסח הזה כבר אושר על ידי משתמשות. צריך ליצור גרסה חדשה": "Users have already accepted this wording. A new version is needed",
+"נוסח ההתחייבות התעדכן. רענני את העמוד ונסי שוב": "The commitment text was updated. Refresh the page and try again",
+"לפני הפרסום צריך לאשר את ההתחייבות לתשלום דרך LiDress, בשלב האחרון של עריכת השמלה": "Before publishing, accept the commitment to payment through LiDress, in the last step of editing the dress",
+"לפני שליחת הבקשה צריך לאשר את ההתחייבות לתשלום דרך LiDress. רענני את העמוד ונסי שוב": "Before sending the request, accept the commitment to payment through LiDress. Refresh the page and try again"
 }
