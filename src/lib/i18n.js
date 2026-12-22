@@ -41,5 +41,9 @@ export function t(s, vars) {
 export function setLang(code) {
   if (code === lang) return;
   try { localStorage.setItem(KEY, code); } catch { /* storage blocked */ }
+  // Go to the top first and don't let the browser bring back the old scroll position after the reload:
+  // on iPhone (installed app) the elements fixed to the screen, like the bottom bar, were left drawn below it.
+  try { window.history.scrollRestoration = 'manual'; } catch { /* not supported */ }
+  window.scrollTo(0, 0);
   window.location.reload();
 }
