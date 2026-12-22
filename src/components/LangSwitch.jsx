@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
+import Flag from './Flag.jsx';
 import { LANGS, lang, setLang, t } from '../lib/i18n.js';
 import { supabase } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -43,7 +44,7 @@ export default function LangSwitch() {
             <li key={l.code} role="none">
               <button type="button" role="menuitemradio" aria-checked={l.code === lang} lang={l.code}
                 className={l.code === lang ? 'on' : ''} onClick={() => choose(l.code)}>
-                {l.label}{l.code === lang && <Icon name="check" size={16} />}
+                <Flag code={l.code} />{l.label}{l.code === lang && <Icon name="check" size={16} />}
               </button>
             </li>
           ))}

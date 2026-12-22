@@ -467,7 +467,9 @@ img { display: block; max-width: 100%; }
 .langsw-btn { width: auto; gap: 2px; padding-inline: 6px; }
 .langsw-code { font-size: 11px; font-weight: 700; color: var(--bordeaux); }
 .langsw-menu { position: absolute; top: calc(100% + 4px); inset-inline-end: 0; z-index: 60; list-style: none; margin: 0; padding: 6px; min-width: 150px; background: #fff; border-radius: 14px; box-shadow: 0 8px 28px rgba(36, 33, 39, .18); }
-.langsw-menu button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 12px; border: none; border-radius: 10px; background: none; cursor: pointer; font-size: 15px; text-align: start; }
+.langsw-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: none; border-radius: 10px; background: none; cursor: pointer; font-size: 15px; text-align: start; }
+.langsw-menu .flag { flex: none; border-radius: 3px; box-shadow: 0 0 0 1px rgba(36, 33, 39, .15); }
+.langsw-menu button > svg:not(.flag) { margin-inline-start: auto; }
 .langsw-menu button:hover, .langsw-menu button.on { background: var(--powder); color: var(--bordeaux); font-weight: 600; }
 
 .a11y-btn { position: fixed; z-index: 55; inset-inline-end: max(8px, calc(50vw - var(--shell) / 2 + 8px)); bottom: 42%; width: 42px; height: 42px; border-radius: 50%; border: 2px solid #fff; background: #1F4E8C; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); cursor: pointer; }

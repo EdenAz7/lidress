@@ -205,6 +205,9 @@ async def main():
         await pg.goto(base + '#/'); await pg.reload(); await pg.wait_for_timeout(1500)
         await shot(pg, 'he_home')
         print('home: how buttons', await pg.locator('a[href="#/how"]').count(), 'globe', await pg.locator('.langsw-btn').count(), 'chats badge', await pg.locator('.homebar a[href="#/chats"] .dot-count').inner_text())
+        await pg.locator('.homebar .langsw-btn').click(); await pg.wait_for_timeout(200); await shot(pg, 'he_lang_menu')
+        print('language flags', await pg.locator('.langsw-menu .flag').count(), '(3 expected)')
+        await pg.keyboard.press('Escape')
         await pg.goto(base + '#/how'); await pg.wait_for_timeout(600); await shot(pg, 'he_how')
         await pg.get_by_role('tab', name='משכירות שמלה').click(); await pg.wait_for_timeout(300); await shot(pg, 'he_how_lend')
         await pg.goto(base + '#/chats'); await pg.wait_for_timeout(900); await shot(pg, 'he_chats')
@@ -230,6 +233,9 @@ async def main():
         await pg.get_by_role('button', name='איפוס הגדרות').click(); await pg.keyboard.press('Escape')
         # admin
         await pg.set_viewport_size({'width': 1366, 'height': 860})
+        await pg.goto(base + '#/catalog'); await pg.wait_for_timeout(900)
+        await pg.locator('.langsw-btn:visible').first.click(); await pg.wait_for_timeout(200); await shot(pg, 'he_lang_menu_desktop')
+        await pg.keyboard.press('Escape')
         await pg.goto(base + '#/admin/tickets'); await pg.wait_for_timeout(1200)
         await pg.locator('tr', has_text='S-1001').click(); await pg.wait_for_timeout(500); await shot(pg, 'adm_ticket')
         await pg.goto(base + '#/admin/listings?id=' + LISTINGS[0]['id']); await pg.wait_for_timeout(1200)
@@ -244,6 +250,8 @@ async def main():
         await pg.locator('.homebar .langsw-btn').click(); await pg.get_by_role('menuitemradio', name='English').click(); await pg.wait_for_timeout(1800)
         print('lang now', await pg.evaluate("document.documentElement.lang + ' ' + document.documentElement.dir"))
         await shot(pg, 'en_home')
+        await pg.locator('.homebar .langsw-btn').click(); await pg.wait_for_timeout(200); await shot(pg, 'en_lang_menu')
+        await pg.keyboard.press('Escape')
         for route_, name in [('#/catalog', 'catalog'), ('#/d/' + LISTINGS[0]['id'], 'listing'), ('#/r/r2', 'rental'), ('#/chats', 'chats'), ('#/notifications', 'notifs'), ('#/how', 'how'), ('#/me', 'me'), ('#/publish', 'publish')]:
             await pg.goto(base + route_); await pg.wait_for_timeout(1100); await shot(pg, 'en_' + name)
         txt = await pg.evaluate("document.body.innerText")
