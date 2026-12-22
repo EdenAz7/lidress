@@ -163,6 +163,8 @@ async def handle(route):
         fn = path.split('/')[-1]
         if fn == 'busy_ranges':
             return await ok([])
+        if fn == 'available_listing_ids':
+            return await ok([x['id'] for x in LISTINGS])
 
         if fn == 'accept_commitment':
             calls.append('ACTION accept_commitment ' + (req.post_data or ''))
@@ -345,9 +347,9 @@ async def main():
         def acted(fn): return [c for c in calls if c.startswith('ACTION ' + fn)]
         await go('#/', 'home_full')
         print('popular first card', (await pg.locator('.grid2').nth(0).locator('a').first.inner_text())[:60].replace(chr(10), ' '))
-        await pg.get_by_label('מתאריך').fill('2027-02-10'); await pg.get_by_label('עד תאריך').fill('2027-02-12'); await pg.locator('.findbox select').select_option('רמת גן')
-        await pg.get_by_role('button', name='מה פנוי?').click(); await pg.wait_for_timeout(900)
-        print('home search ->', urllib.parse.unquote(pg.url.split('#')[1]))
+        print('home date search', await pg.locator('main input[type=date]').count(), '(0 expected)')
+        await pg.goto(base + '#/catalog?start=2027-02-10&end=2027-02-12&city=' + urllib.parse.quote('רמת גן')); await pg.wait_for_timeout(900)
+        print('catalog dates and city', await pg.locator('main a[href^="#/d/"]').count(), 'dresses'); await shot(pg, 'he_catalog_dates')
         await go('#/r/r2', 'he_rental_meeting')
         await pg.get_by_role('button', name='מתאים לי').click(); await pg.wait_for_timeout(500); print('confirm_meeting', acted('confirm_meeting'))
         await pg.get_by_role('button', name='הצעת מועד', exact=False).first.click(); await pg.wait_for_timeout(300)

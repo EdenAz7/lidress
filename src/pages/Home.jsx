@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { AppPromo } from './GetApp.jsx';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { BottomNav, ListingCard, Loader, ErrorBox } from '../components/ui.jsx';
 import { fetchListings, fetchPopular } from '../lib/api.js';
 import { errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
-import { CATEGORIES, CITIES, addDays, todayIL } from '../lib/format.js';
+import { CATEGORIES } from '../lib/format.js';
 import { Bell, ChatsLink } from './Notifications.jsx';
 import LangSwitch from '../components/LangSwitch.jsx';
 import SiteFooter from '../components/SiteFooter.jsx';
@@ -19,16 +19,6 @@ export default function Home() {
   const [err, setErr] = useState('');
 
   const [popular, setPopular] = useState([]);
-  const nav = useNavigate();
-  const [when, setWhen] = useState({ start: '', end: '', city: '' });
-  const minStart = addDays(todayIL(), 2);
-  function find(e) {
-    e.preventDefault();
-    const p = new URLSearchParams();
-    if (when.start) { p.set('start', when.start); p.set('end', when.end >= when.start ? when.end : when.start); }
-    if (when.city) p.set('city', when.city);
-    nav('/catalog?' + p);
-  }
   const [banner, setBanner] = useState(null);
   useEffect(() => {
     fetchListings({ limit: 8 }).then(setItems).catch((e) => setErr(errorText(e)));
@@ -84,18 +74,6 @@ export default function Home() {
             <img src={import.meta.env.BASE_URL + 'brand/banner.jpg'} alt="" />
           </section>
         )}
-
-        <form className="findbox" onSubmit={find}>
-          <strong className="fs16">{t("מתי האירוע?")}</strong>
-          <div className="findbox-row">
-            <label className="field">{t("מתאריך")}<input type="date" min={minStart} value={when.start} onChange={(e) => setWhen({ ...when, start: e.target.value })} /></label>
-            <label className="field">{t("עד תאריך")}<input type="date" min={when.start || minStart} value={when.end} disabled={!when.start} onChange={(e) => setWhen({ ...when, end: e.target.value })} /></label>
-            <label className="field findbox-city">{t("עיר")}
-              <select value={when.city} onChange={(e) => setWhen({ ...when, city: e.target.value })}><option value="">{t("כל הארץ")}</option>{CITIES.map((c) => <option key={c}>{c}</option>)}</select>
-            </label>
-            <button className="btn btn-primary findbox-go">{t("מה פנוי?")}</button>
-          </div>
-        </form>
 
         <section aria-label={t("קטגוריות")} className="cats">
           {CATEGORIES.slice(0, 5).map((c) => (

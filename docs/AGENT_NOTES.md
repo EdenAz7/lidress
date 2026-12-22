@@ -135,6 +135,8 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   sitting (with a lawyer). Don't write final legal text.
 - Handover and return are arranged on the booking page: one side suggests a date, time and place, the other
   confirms. The place is seen only by the two sides and the team.
+- Home page: no date and city search box. The spec (3.2, 06) asks for one, but Eden had it removed (2026-12-22).
+  Dates and city are chosen in the catalog filters.
 - Cancelling needs a reason, which the other side sees. Account deletion is a support request, not automatic.
 - Admin: permanent dress deletion (manager only, reason sent to the owner; blocked while a rental is
   approved/paid). A dress with any open rental can't be deleted by anyone (database trigger).

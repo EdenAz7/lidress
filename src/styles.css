@@ -543,8 +543,6 @@ html.a11y-gray { filter: grayscale(1); }
 .cal-day.is-edge .cal-dots i { background: #fff; }
 .calrow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; text-decoration: none; color: var(--charcoal); }
 .calrow .chip { flex-shrink: 0; }
-.findbox { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 18px; background: var(--powder); }
-.findbox-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
 .photo-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .photo-move { display: flex; justify-content: center; gap: 6px; }
 .photo-move button { width: 40px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--bordeaux); cursor: pointer; }
@@ -552,4 +550,3 @@ html.a11y-gray { filter: grayscale(1); }
 [dir="ltr"] .photo-move svg, [dir="ltr"] .cal-head svg { transform: scaleX(-1); }
 .preview-gallery { border-radius: 16px; overflow: hidden; flex-shrink: 0; }
 .preview-gallery .gallery-track img { height: 380px; }
-@media (min-width: 860px) { .findbox-row { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; } }
