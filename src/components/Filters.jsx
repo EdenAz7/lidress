@@ -60,13 +60,13 @@ export function ActiveFilters({ f, update }) {
   const chips = [];
   const add = (show, label, patch) => show && chips.push([label, patch]);
   add(f.sizes.length, t("מידה {0}", [f.sizes.join(', ')]), { sizes: [] });
-  add(f.colors.length, f.colors.join(', '), { colors: [] });
+  add(f.colors.length, f.colors.map((c) => t(c)).join(', '), { colors: [] });
   add(f.city, f.city, { city: '' });
   add(f.min || f.max, `${f.min || 0}–${f.max || '∞'} ₪`, { min: '', max: '' });
   add(f.start, t("פנויה בתאריכים"), { start: '', end: '' });
-  add(f.length, f.length, { length: '' });
-  add(f.sleeve, t("שרוול {0}", [f.sleeve]), { sleeve: '' });
-  add(f.condition, f.condition, { condition: '' });
+  add(f.length, t(f.length), { length: '' });
+  add(f.sleeve, t("שרוול {0}", [t(f.sleeve)]), { sleeve: '' });
+  add(f.condition, t(f.condition), { condition: '' });
   add(f.modest, t("צנוע"), { modest: '' });
   add(f.cleaning, f.cleaning === 'included' ? t("ניקוי כלול") : t("ניקוי עליי"), { cleaning: '' });
   add(f.height, t("צולמה על גובה {0}±5", [f.height]), { height: '' });

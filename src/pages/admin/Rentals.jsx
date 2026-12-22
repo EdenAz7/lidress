@@ -2,8 +2,8 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Chip } from '../../components/ui.jsx';
 import { supabase, errorText } from '../../lib/supabase.js';
-import { STATUS, agorot, fmtRange, imgUrl } from '../../lib/format.js';
-import { fetchRentalPhotos } from '../../lib/api.js';
+import { STATUS, DISPUTE_KINDS, lateDays, lateLabel, agorot, fmtRange, imgUrl } from '../../lib/format.js';
+import { fetchRentalPhotos, signChatPhotos } from '../../lib/api.js';
 import { PAGE, ACTOR_KIND, can, fmtDate, fmtDateTime } from '../../lib/admin.js';
 import { Head, SearchBox, Pager, ListState, Drawer, ReasonDialog, rowProps, useRole } from './kit.jsx';
 
@@ -26,6 +26,9 @@ function RentalDrawer({ id, onClose, onChanged }) {
   const [events, setEvents] = useState([]);
   const [msgs, setMsgs] = useState(null);
   const [photos, setPhotos] = useState(null);
+  const [chatUrls, setChatUrls] = useState({});
+  const [dispute, setDispute] = useState(null);
+  const [meetings, setMeetings] = useState([]);
   const [err, setErr] = useState('');
   const [ask, setAsk] = useState(null);
 
@@ -38,8 +41,13 @@ function RentalDrawer({ id, onClose, onChanged }) {
     if (act) {
       const p = await supabase.rpc('admin_rental_parties', { p_id: id });
       setParties(p.data || []);
-      const m = await supabase.from('messages').select('id, sender_id, body, kind, created_at').eq('rental_id', id).order('created_at');
+      const m = await supabase.from('messages').select('id, sender_id, body, kind, image_path, created_at').eq('rental_id', id).order('created_at');
       setMsgs(m.data || []);
+      setChatUrls(await signChatPhotos((m.data || []).filter((x) => x.image_path).map((x) => x.image_path)));
+      const d = await supabase.from('rental_disputes').select('opened_by, kind, details, created_at').eq('rental_id', id).maybeSingle();
+      setDispute(d.data);
+      const mt = await supabase.from('rental_meetings').select('stage, at, place, proposed_by, confirmed_at').eq('rental_id', id);
+      setMeetings(mt.data || []);
       fetchRentalPhotos(id).then(setPhotos).catch(() => setPhotos([]));
     }
   }, [id, act]);
@@ -67,6 +75,7 @@ function RentalDrawer({ id, onClose, onChanged }) {
             {r.snapshot?.image && <img src={imgUrl(r.snapshot.image)} alt="" className="thumb" />}
             <div className="stack4">
               <Chip tone={STATUS[r.status]?.tone}>{STATUS[r.status]?.label}</Chip>
+              {lateDays(r) > 0 && <Chip tone="err">{lateLabel(lateDays(r))}</Chip>}
               <strong>{r.snapshot?.title}</strong>
               <span className="muted small">{fmtRange(r.start_date, r.end_date)} · {r.days} ימים</span>
               {r.listing && <Link to={`/admin/listings?id=${r.listing.id}`} className="small">לשמלה בניהול</Link>}
@@ -80,7 +89,19 @@ function RentalDrawer({ id, onClose, onChanged }) {
             <dt>נוצרה</dt><dd>{fmtDateTime(r.created_at)}</dd>
             <dt>שולמה</dt><dd>{fmtDateTime(r.paid_at)}</dd>
             {r.cancelled_by && <><dt>בוטלה ע״י</dt><dd>{{ renter: 'השוכרת', owner: 'המשכירה', system: 'המערכת', admin: 'הצוות' }[r.cancelled_by] || r.cancelled_by}</dd></>}
+            {r.cancel_reason && <><dt>סיבת הביטול</dt><dd>{r.cancel_reason}</dd></>}
+            {meetings.map((x) => (
+              <Fragment key={x.stage}><dt>{x.stage === 'handover' ? 'מועד מסירה' : 'מועד החזרה'}</dt>
+                <dd>{fmtDateTime(x.at)}, {x.place} ({x.confirmed_at ? 'נקבע' : `הצעה של ${nameOf(x.proposed_by)}, מחכה לאישור`})</dd></Fragment>
+            ))}
           </dl>
+          {dispute && (
+            <section className="adm-card stack4">
+              <strong>דיווח על בעיה: {DISPUTE_KINDS[dispute.kind]}</strong>
+              <span className="muted small">{nameOf(dispute.opened_by)} · {fmtDateTime(dispute.created_at)}</span>
+              <p className="pre">{dispute.details}</p>
+            </section>
+          )}
           <h3 className="sec-title">הצדדים</h3>
           {parties.length > 0 ? (
             <dl className="dl">
@@ -123,6 +144,9 @@ function RentalDrawer({ id, onClose, onChanged }) {
                 {msgs.map((m) => (
                   <div key={m.id} className={`m${m.kind === 'staff' ? ' staff' : ''}`}>
                     <b>{m.kind === 'staff' ? 'צוות LiDress' : nameOf(m.sender_id)} · {fmtDateTime(m.created_at)}</b>{m.body}
+                    {m.image_path && (chatUrls[m.image_path]
+                      ? <a href={chatUrls[m.image_path]} target="_blank" rel="noreferrer"><img src={chatUrls[m.image_path]} alt="תמונה מהצ׳אט" className="chat-evidence" /></a>
+                      : <span className="muted small">תמונה (לא נטענה)</span>)}
                   </div>
                 ))}
               </div>
@@ -203,7 +227,7 @@ export default function Rentals({ disputes }) {
                   <td className="nowrap">{fmtRange(r.start_date, r.end_date)}</td>
                   <td className="num">{agorot(r.rent_amount)}</td>
                   <td className="nowrap">{fmtDate(r.created_at)}</td>
-                  <td><Chip tone={STATUS[r.status]?.tone}>{STATUS[r.status]?.label}</Chip></td>
+                  <td><Chip tone={STATUS[r.status]?.tone}>{STATUS[r.status]?.label}</Chip>{lateDays(r) > 0 && <span className="sub err">{lateLabel(lateDays(r))}</span>}</td>
                 </tr>
               ))}
             </tbody>

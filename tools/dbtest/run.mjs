@@ -10,7 +10,7 @@ import { fileURLToPath } from 'url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SB = path.resolve(here, '../../supabase');
 const db = new PGlite({ extensions: { btree_gist } });
-const read = (f) => fs.readFileSync(path.join(SB, f), 'utf8').replace(/create extension if not exists pg_net[^;]*;/, '');
+const read = (f) => fs.readFileSync(path.join(SB, f), 'utf8').replace(/create extension if not exists (pg_net|pg_cron)[^;]*;/g, '');
 
 await db.exec(fs.readFileSync(path.join(here, 'stub.sql'), 'utf8'));
 const order = fs.readFileSync(path.join(SB, 'migrations.txt'), 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));

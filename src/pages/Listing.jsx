@@ -5,10 +5,13 @@ import { Heart, Loader, ErrorBox, Empty, Chip } from '../components/ui.jsx';
 import ReportSheet from '../components/ReportSheet.jsx';
 import { fetchListing, fetchRating, REVIEW_FIELDS } from '../lib/api.js';
 import { supabase } from '../lib/supabase.js';
+import Avatar from '../components/Avatar.jsx';
+import ListingDetails from '../components/ListingDetails.jsx';
+import Review from '../components/Review.jsx';
 import Stars from '../components/Stars.jsx';
 import { errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
-import { ils, imgUrl, LISTING_STATUS, sizeLabel, includedDays, fmtHeight, CLEANING_FREE_DAYS, BASE_DAYS, timeAgo } from '../lib/format.js';
+import { ils, imgUrl, LISTING_STATUS } from '../lib/format.js';
 import { t, locale } from '../lib/i18n.js';
 
 export default function Listing() {
@@ -63,44 +66,14 @@ export default function Listing() {
         </div>
 
         <div className="pad stack18">
-          <div className="stack6">
+          <ListingDetails l={l}>
             {l.is_sample && <Chip tone="warn">{t("שמלה לדוגמה · אי אפשר להזמין")}</Chip>}
             {mine && l.hidden_at && <p className="errbox">{t("השמלה הוסתרה על ידי צוות LiDress ולא מופיעה בקטלוג. הסיבה:")} {l.hidden_reason}</p>}
             {mine && l.status !== 'active' && <Chip tone={LISTING_STATUS[l.status]?.tone}>{LISTING_STATUS[l.status]?.label}</Chip>}
-            <h1 className="h1">{l.title}</h1>
-            <p className="price-lg">{ils(l.price_event)} <small>{t("לאירוע, עד")} {includedDays(l)} {t("ימי עסקים")}{l.price_extra_day ? t(" · יום עסקים נוסף {0}", [ils(l.price_extra_day)]) : ''}</small></p>
-          </div>
-          <div className="wrap8">
-            <span className="tag">{sizeLabel(l)}</span>
-            <span className="tag">{t(l.category)}</span>
-            {l.color && <span className="tag">{t(l.color)}</span>}
-            {l.length && <span className="tag">{t(l.length)}</span>}
-            {l.sleeve && <span className="tag">{t("שרוול:")} {t(l.sleeve)}</span>}
-            {l.modest && <span className="tag">{t("סגנון צנוע")}</span>}
-            {l.model_height && <span className="tag tag-strong"><Icon name="ruler" size={16} /> {t("בתמונות: אישה בגובה")} {fmtHeight(l.model_height)}</span>}
-            {l.brand && <span className="tag">{l.brand}</span>}
-            <span className="tag">{t("מצב:")} {t(l.condition)}</span>
-          </div>
-          {l.description && <p className="body">{l.description}</p>}
-
-          <section className="infobox">
-            <div className="info-row">
-              <Icon name="shield" style={{ color: '#782345', flexShrink: 0 }} />
-              <div><strong>{t("פיקדון")} {ils(l.deposit)}</strong><br /><span className="muted">{t("תפיסת מסגרת באשראי יום-יומיים לפני המסירה. זה לא חיוב, והמסגרת משתחררת אחרי אישור ההחזרה.")}</span></div>
-            </div>
-            <div className="info-row">
-              <Icon name="drop" style={{ color: '#782345', flexShrink: 0 }} />
-              <div><strong>{l.cleaning === 'included' ? t("ניקוי כלול במחיר") : t("מחזירים אחרי ניקוי יבש · {0} ימי עסקים נוספים חינם", [CLEANING_FREE_DAYS])}</strong><br />
-                <span className="muted">{l.cleaning === 'included' ? t("מחזירים בלי ניקוי. המשכירה דואגת לניקוי.") : t("השוכרת דואגת לניקוי יבש לפני ההחזרה, ולכן המחיר כולל {0} ימי עסקים במקום {1}.", [includedDays(l), BASE_DAYS])}</span></div>
-            </div>
-            <div className="info-row">
-              <Icon name="pin" style={{ color: '#782345', flexShrink: 0 }} />
-              <div><strong>{t("איסוף עצמי,")} {l.city}{l.area_note ? ` (${l.area_note})` : ''}</strong><br /><span className="muted">{t("הכתובת המדויקת והטלפון נמסרים רק אחרי תשלום.")}</span></div>
-            </div>
-          </section>
+          </ListingDetails>
 
           <Link to={`/u/${l.owner_id}`} className="row gap12 owner-link">
-            <span className="avatar" aria-hidden="true">{(l.owner?.first_name || '?').slice(0, 1)}</span>
+            <Avatar name={l.owner?.first_name} url={l.owner?.avatar_url} />
             <div className="stack2 grow">
               <strong>{l.owner?.first_name || t("משכירה")}</strong>
               {rating?.count_owner > 0
@@ -113,13 +86,7 @@ export default function Listing() {
           {reviews.length > 0 && (
             <section className="stack10" aria-label={t("דירוגים על השמלה")}>
               <h2 className="h2">{t("מה אמרו על השמלה")}</h2>
-              {reviews.map((rv) => (
-                <article key={rv.id} className="review">
-                  <div className="row between"><Stars value={rv.stars} size={14} /><span className="muted small">{timeAgo(rv.created_at)}</span></div>
-                  {rv.body && <p>{rv.body}</p>}
-                  <span className="muted small">{rv.author?.first_name}{rv.author?.city ? `, ${rv.author.city}` : ''}</span>
-                </article>
-              ))}
+              {reviews.map((rv) => <Review key={rv.id} rv={rv} />)}
             </section>
           )}
           {!mine && !l.is_sample && (

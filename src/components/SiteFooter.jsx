@@ -10,6 +10,7 @@ export default function SiteFooter() {
     <footer className="sitefoot">
       <nav className="sitefoot-links" aria-label={t('קישורים')}>
         <Link to="/how"><Icon name="help" size={18} />{t('איך זה עובד')}</Link>
+        <Link to="/faq"><Icon name="info" size={18} />{t('שאלות נפוצות')}</Link>
         <Link to="/support"><Icon name="mail" size={18} />{t('פנייה לתמיכה')}</Link>
         <Link to="/accessibility"><Icon name="access" size={18} />{t('הצהרת נגישות')}</Link>
         <Link to="/terms"><Icon name="info" size={18} />{t('תנאי שימוש ופרטיות')}</Link>

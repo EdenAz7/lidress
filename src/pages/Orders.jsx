@@ -5,7 +5,7 @@ import { BottomNav, Loader, ErrorBox, Empty, Chip } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { RENTAL_FIELDS } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
-import { STATUS, fmtRange, imgUrl, agorot } from '../lib/format.js';
+import { STATUS, lateDays, lateLabel, fmtRange, imgUrl, agorot } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
 const OPEN = ['pending', 'approved', 'paid', 'handed_over', 'returned', 'disputed'];
@@ -59,12 +59,13 @@ export default function Orders() {
           let next = '';
           if (r.status === 'pending') next = tab === 'lend' ? t("לאשר או לדחות") : t("מחכה לתשובה");
           if (r.status === 'approved') next = tab === 'rent' ? t("לתשלום") : t("מחכה לתשלום");
-          if (r.status === 'paid') next = t("לתאם מסירה בצ׳אט");
+          if (r.status === 'paid') next = t("לקבוע מסירה");
+          const late = lateDays(r);
           return (
             <Link key={r.id} to={`/r/${r.id}`} className="ocard">
               {img ? <img src={imgUrl(img)} alt="" /> : <span className="ocard-noimg"><Icon name="dress" /></span>}
               <div className="stack4 grow minw0">
-                <Chip tone={st?.tone}>{st?.label}</Chip>
+                <span className="row gap4 wrap"><Chip tone={st?.tone}>{st?.label}</Chip>{late > 0 && <Chip tone="err">{lateLabel(late)}</Chip>}</span>
                 <strong>{r.snapshot?.title || r.listing?.title}</strong>
                 <span className="muted small">{fmtRange(r.start_date, r.end_date)} · {other}</span>
                 <span className="muted small">{tab === 'lend' ? t("נטו משוער {0}", [agorot(r.owner_net)]) : agorot(r.rent_amount)}</span>

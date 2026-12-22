@@ -20,3 +20,7 @@ create function net.http_post(url text, body jsonb, headers jsonb default null, 
 grant usage on schema net to anon, authenticated;
 grant usage on schema storage to authenticated;
 grant all on storage.objects to authenticated;
+create schema cron;
+create table cron.job (jobname text primary key, schedule text, command text);
+create function cron.schedule(name text, sched text, cmd text) returns bigint language sql as $$
+  insert into cron.job values (name, sched, cmd) on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command; select 1::bigint $$;

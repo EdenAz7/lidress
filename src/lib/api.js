@@ -1,6 +1,6 @@
 import { supabase } from './supabase.js';
 
-export const LISTING_FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, area_note, buffer_days, model_height, status, is_sample, hidden_at, hidden_reason, created_at, listing_images(id, url, position), owner:profiles!listings_owner_id_fkey(first_name, city, created_at)';
+export const LISTING_FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, area_note, buffer_days, model_height, bust, waist, hips, status, is_sample, hidden_at, hidden_reason, created_at, listing_images(id, url, position), owner:profiles!listings_owner_id_fkey(first_name, city, created_at, avatar_url)';
 
 const like = (v) => `%${String(v).replace(/[%,()*]/g, ' ').trim()}%`;
 
@@ -70,6 +70,31 @@ export async function uploadListingImage(userId, listingId, file) {
   const { error } = await supabase.storage.from('listing-images').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
   if (error) throw error;
   return supabase.storage.from('listing-images').getPublicUrl(path).data.publicUrl;
+}
+
+// The profile photo: a small public picture in the user's own folder. Returns its address.
+const avatarPath = (url) => decodeURIComponent((url || '').split('/listing-images/')[1] || '');
+export async function saveAvatar(userId, file, oldUrl) {
+  let url = null;
+  if (file) {
+    const path = `${userId}/avatar/${Date.now()}.jpg`;
+    const { error } = await supabase.storage.from('listing-images').upload(path, await compressImage(file, 400), { contentType: 'image/jpeg', upsert: false });
+    if (error) throw error;
+    url = supabase.storage.from('listing-images').getPublicUrl(path).data.publicUrl;
+  }
+  const { error } = await supabase.from('profiles').update({ avatar_url: url }).eq('id', userId);
+  if (error) throw error;
+  const old = avatarPath(oldUrl);
+  if (old.startsWith(`${userId}/avatar/`)) await supabase.storage.from('listing-images').remove([old]);
+}
+
+// The dresses that were saved and rented most, best first.
+export async function fetchPopular(limit = 8) {
+  const { data, error } = await supabase.rpc('popular_listing_ids', { p_limit: limit });
+  if (error) throw error;
+  const ids = (data || []).map((x) => (typeof x === 'string' ? x : x.popular_listing_ids));
+  if (!ids.length) return [];
+  return (await fetchListings({ ids, limit })).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
 }
 
 // Handover and return photos: private bucket, path <rental>/<user>/<file>.

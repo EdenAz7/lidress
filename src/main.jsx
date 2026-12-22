@@ -27,6 +27,9 @@ import Reset from './pages/Reset.jsx';
 import GetApp from './pages/GetApp.jsx';
 import Chats from './pages/Chats.jsx';
 import Support from './pages/Support.jsx';
+import Faq from './pages/Faq.jsx';
+import Settings from './pages/Settings.jsx';
+import OwnerCalendar from './pages/OwnerCalendar.jsx';
 import HowItWorks from './pages/HowItWorks.jsx';
 import A11yMenu, { applyA11y } from './components/A11yMenu.jsx';
 import { TopNav } from './components/ui.jsx';
@@ -73,6 +76,7 @@ function App() {
             <Route path="/orders" element={<RequireAuth><Orders /></RequireAuth>} />
             <Route path="/r/:id" element={<RequireAuth><Rental /></RequireAuth>} />
             <Route path="/closet" element={<RequireAuth><Closet /></RequireAuth>} />
+            <Route path="/calendar" element={<RequireAuth><OwnerCalendar /></RequireAuth>} />
             <Route path="/publish" element={<RequireAuth><Editor /></RequireAuth>} />
             <Route path="/publish/:id" element={<RequireAuth><Editor /></RequireAuth>} />
             <Route path="/me" element={<Profile />} />
@@ -83,6 +87,8 @@ function App() {
             <Route path="/app" element={<GetApp />} />
             <Route path="/chats" element={<RequireAuth><Chats /></RequireAuth>} />
             <Route path="/support" element={<Support />} />
+            <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
+            <Route path="/faq" element={<Faq />} />
             <Route path="/how" element={<HowItWorks />} />
             <Route path="/accessibility" element={<Accessibility />} />
             <Route path="/terms" element={<Terms />} />

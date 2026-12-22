@@ -36,7 +36,7 @@ export default function Notifications() {
             );
           })}
         </ul>
-        <p className="muted small center">{t('התראות מגיעות באתר, במייל על בקשות וביטולים, ובטלפון אם הפעלת התראות.')}</p>
+        <p className="muted small center">{t('אפשר לבחור אילו עדכונים מגיעים במייל ולטלפון.')} <Link to="/settings" className="link-strong">{t('הגדרות')}</Link></p>
       </main>
     </>
   );

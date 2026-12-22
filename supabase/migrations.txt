@@ -6,3 +6,4 @@ site.sql
 features.sql
 email.sql
 more.sql
+extras.sql

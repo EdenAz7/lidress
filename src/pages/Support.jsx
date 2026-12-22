@@ -67,6 +67,7 @@ export default function Support() {
       <TopBar title={t('פנייה לתמיכה')} />
       <main className="page pad stack14">
         <p className="body">{t('נתקלת בתקלה או שיש לך שאלה? כתבי לנו כאן, והפנייה תגיע לצוות עם מספר מעקב. אפשר גם לכתוב ישירות ל-')}<a href={`mailto:${SUPPORT_EMAIL}`} dir="ltr" className="link-strong">{SUPPORT_EMAIL}</a>.</p>
+        <Link to="/faq" className="link-strong">{t('אולי התשובה כבר בשאלות הנפוצות')}</Link>
         <form className="stack14" onSubmit={submit} noValidate>
           <div className="grid2 gap10">
             <label className="field">{t('שם')}<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={80} autoComplete="name" /></label>

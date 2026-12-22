@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import ListingDetails from '../components/ListingDetails.jsx';
 import Icon from '../components/Icon.jsx';
 import { Loader, ErrorBox } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
@@ -9,9 +10,10 @@ import { CATEGORIES, SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, i
 import { t } from '../lib/i18n.js';
 
 const STEPS = [t("תמונות"), t("פרטים"), t("מחיר ותנאים"), t("זמינות ופרסום")];
+const MEASURES = [['bust', t("חזה")], ['waist', t("מותן")], ['hips', t("ירכיים")]];
 const BLANK = {
   title: '', description: '', category: '', sizes: [], color: '', length: '', sleeve: '', modest: false, brand: '', condition: 'כמו חדשה',
-  price_event: '', price_extra_day: '', deposit: '', cleaning: 'included', city: '', area_note: '', buffer_days: 1, model_height: '',
+  price_event: '', price_extra_day: '', deposit: '', cleaning: 'included', city: '', area_note: '', buffer_days: 1, model_height: '', bust: '', waist: '', hips: '',
 };
 
 export default function Editor() {
@@ -29,6 +31,7 @@ export default function Editor() {
   const [errs, setErrs] = useState({});
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState('');
+  const [preview, setPreview] = useState(false);
 
   useEffect(() => {
     if (!id) { setF({ ...BLANK, city: profile?.city && CITIES.includes(profile.city) ? profile.city : '' }); return; }
@@ -62,6 +65,11 @@ export default function Editor() {
     if (im.id) setRemovedImgs([...removedImgs, im.id]);
     setImages(images.filter((_, j) => j !== i));
   }
+  function moveImg(i, by) {
+    const copy = images.slice();
+    [copy[i], copy[i + by]] = [copy[i + by], copy[i]];
+    setImages(copy);
+  }
   function makeCover(i) {
     const copy = images.slice();
     const [im] = copy.splice(i, 1);
@@ -75,6 +83,7 @@ export default function Editor() {
       if (f.title.trim().length < 2) e.title = t("חסר שם לשמלה.");
       if (!f.category) e.category = t("בחרי סוג אירוע.");
       if (!f.sizes.length) e.sizes = t("בחרי לפחות מידה אחת.");
+      if (MEASURES.some(([k]) => f[k] !== '' && (Number(f[k]) < 40 || Number(f[k]) > 200))) e.measures = t("היקף בס״מ, בין 40 ל-200.");
       const mh = Number(f.model_height);
       if (f.model_height !== '' && (mh < MODEL_HEIGHT.min || mh > MODEL_HEIGHT.max)) e.model_height = t("גובה בס״מ, בין {0} ל-{1}.", [MODEL_HEIGHT.min, MODEL_HEIGHT.max]);
     }
@@ -120,6 +129,7 @@ export default function Editor() {
         condition: f.condition, price_event: Number(f.price_event) || 50, price_extra_day: Number(f.price_extra_day) || 0,
         deposit: Number(f.deposit) || 0, cleaning: f.cleaning, city: f.city || profile?.city || 'לא צוין', area_note: f.area_note.trim() || null,
         buffer_days: Number(f.buffer_days), model_height: f.model_height === '' ? null : Number(f.model_height), status: target,
+        ...Object.fromEntries(MEASURES.map(([k]) => [k, f[k] === '' ? null : Number(f[k])])),
       };
       let listingId = id;
       if (!listingId) {
@@ -186,11 +196,19 @@ export default function Editor() {
             <p className="muted">{t("עד 8 תמונות. התמונה הראשונה היא תמונת השער. כדאי לצלם באור יום: חזית, גב ופרטים.")}</p>
             <div className="photos">
               {images.map((im, i) => (
-                <div key={im.id || im.preview} className="photo">
+                <div key={im.id || im.preview} className="photo-cell">
+                <div className="photo">
                   <img src={im.preview} alt={t("תמונה {0}", [i + 1])} />
                   {i === 0 ? <span className="photo-cover">{t("שער")}</span>
                     : <button type="button" className="photo-cover btn-as" onClick={() => makeCover(i)}>{t("לשער")}</button>}
                   <button type="button" className="photo-del" aria-label={t("מחיקת תמונה {0}", [i + 1])} onClick={() => removeImg(i)}><Icon name="trash" size={16} /></button>
+                </div>
+                {images.length > 1 && (
+                  <div className="photo-move">
+                    <button type="button" disabled={i === 0} aria-label={t("הזזת תמונה {0} קדימה", [i + 1])} onClick={() => moveImg(i, -1)}><Icon name="back" size={18} /></button>
+                    <button type="button" disabled={i === images.length - 1} aria-label={t("הזזת תמונה {0} אחורה", [i + 1])} onClick={() => moveImg(i, 1)}><Icon name="forward" size={18} /></button>
+                  </div>
+                )}
                 </div>
               ))}
               {images.length < 8 && (
@@ -247,6 +265,16 @@ export default function Editor() {
                 })}
               </div>
               {errs.sizes && <span className="err-text">{errs.sizes}</span>}
+            </fieldset>
+            <fieldset className="field plain-fs">
+              <legend>{t("היקפי השמלה בס״מ (לא חובה)")}</legend>
+              <div className="grid3 gap10">
+                {MEASURES.map(([k, label]) => (
+                  <label key={k} className="field small">{label}<input inputMode="numeric" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value.replace(/\D/g, '').slice(0, 3) })} /></label>
+                ))}
+              </div>
+              <span className="hint">{t("מודדים סביב השמלה כשהיא סגורה. זה עוזר לשוכרות לבחור נכון.")}</span>
+              {errs.measures && <span className="err-text">{errs.measures}</span>}
             </fieldset>
             <label className="field">{t("הגובה של מי שמצולמת בשמלה (לא חובה)")}
               <span className="money"><input inputMode="numeric" value={f.model_height} placeholder={t("למשל 165")} onChange={(e) => setF({ ...f, model_height: e.target.value.replace(/\D/g, '').slice(0, 3) })} /><span>{t("ס״מ")}</span></span>
@@ -324,12 +352,27 @@ export default function Editor() {
               <strong className="fs16">{t("לפני הפרסום")}</strong>
               <span>{f.title || t("בלי שם")} · {sizeLabel(f)} · {ils(Number(f.price_event) || 0)} {t("לאירוע · פיקדון")} {ils(Number(f.deposit) || 0)}</span>
               <span>{images.length} {t("תמונות · איסוף ב")}{f.city || '?'}</span>
+              <button type="button" className="btn btn-outline btn-sm" style={{ alignSelf: 'flex-start', marginTop: 6 }} onClick={() => setPreview(true)}>{t("איך השמלה תיראה באתר")}</button>
             </section>
           </>
         )}
         <ErrorBox>{err}</ErrorBox>
       </main>
 
+      {preview && (
+        <div className="overlay sheet-wrap">
+          <section className="sheet" role="dialog" aria-modal="true" aria-label={t("תצוגה מקדימה")}>
+            <div className="sheet-head"><h2>{t("תצוגה מקדימה")}</h2><button type="button" className="icon-btn" autoFocus aria-label={t("סגירה")} onClick={() => setPreview(false)}><Icon name="close" /></button></div>
+            <div className="sheet-body">
+              <div className="gallery preview-gallery"><div className="gallery-track" tabIndex={0} aria-label={t("תמונות")}>
+                {images.length ? images.map((im, i) => <img key={im.id || im.preview} src={im.preview} alt={t("תמונה {0}", [i + 1])} />) : <div className="noimg tall"><Icon name="dress" size={56} /></div>}
+              </div></div>
+              <ListingDetails l={{ ...f, title: f.title || t("בלי שם"), city: f.city || '?' }} />
+            </div>
+            <div className="sheet-foot"><button type="button" className="btn btn-primary grow" onClick={() => setPreview(false)}>{t("חזרה לעריכה")}</button></div>
+          </section>
+        </div>
+      )}
       <footer className="actionbar">
         <button type="button" className="btn btn-outline" disabled={!!saving} onClick={() => save(false)}>{status === 'draft' ? t("שמירת טיוטה") : t("שמירה")}</button>
         {step < STEPS.length - 1

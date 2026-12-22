@@ -10,6 +10,8 @@ function Kpi({ label, value, sub, to, alert }) {
   return to ? <Link to={to} className={`kpi${alert ? ' alert' : ''}`}>{body}</Link> : <div className={`kpi${alert ? ' alert' : ''}`}>{body}</div>;
 }
 
+const duration = (min) => (min == null ? '—' : min < 60 ? `${min} דק׳` : `${(min / 60).toFixed(1).replace('.0', '')} שע׳`);
+
 function GmvChart({ daily }) {
   if (!daily?.length) return null;
   const W = 720, H = 180, P = 28;
@@ -46,7 +48,8 @@ export default function Dashboard() {
     setErr(''); setS(null);
     const { data, error } = await supabase.rpc('admin_stats', { p_from: range.from, p_to: range.to });
     if (error) return setErr(errorText(error));
-    setS(data);
+    const { data: flow } = await supabase.rpc('admin_stats_flow', { p_from: range.from, p_to: range.to });
+    setS({ ...data, flow });
   }, [range]);
   useEffect(() => { load(); }, [load]);
 
@@ -74,6 +77,8 @@ export default function Dashboard() {
             <Kpi label="שמלות פעילות" value={s.listings_active} sub={`${s.listings_new} חדשות · ${s.listings_hidden} מוסתרות`} to={role !== 'finance' ? '/admin/listings' : null} />
             <Kpi label="בקשות השכרה" value={s.requests} sub={`${s.pending_now} ממתינות לתשובה עכשיו`} to={orders ? '/admin/rentals?status=pending' : null} />
             <Kpi label="עסקאות ששולמו" value={s.deals} sub={`${s.cancelled} ביטולים בטווח`} to={orders ? '/admin/rentals?status=paid_all' : null} />
+            {s.flow && <Kpi label="זמן תשובה ממוצע" value={duration(s.flow.avg_answer_minutes)} sub={`${s.flow.answered} בקשות שנענו`} />}
+            {s.flow && <Kpi label="בקשות שהפכו לעסקה" value={s.flow.closed ? `${Math.round((s.flow.paid / s.flow.closed) * 100)}%` : '—'} sub={`${s.flow.paid} מתוך ${s.flow.closed} שהסתיימו`} />}
             <Kpi label="מחזור (GMV)" value={agorot(s.gmv)} sub="דמי השכרה ששולמו" to={money ? '/admin/finance' : null} />
             <Kpi label="עמלת LiDress" value={agorot(s.commission)} sub="18% מהמחזור" to={money ? '/admin/finance' : null} />
             <Kpi label="בירורים פתוחים" value={s.disputes_open} to={people ? '/admin/disputes' : null} alert={s.disputes_open > 0} />

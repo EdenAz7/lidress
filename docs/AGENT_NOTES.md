@@ -40,7 +40,15 @@ in the masculine. The site speaks to its users in the feminine.
   (body or image_path), notifications (meta jsonb, emailed_at, pushed_at), rental_events, reviews,
   rental_photos, rental_secrets (handover code), reports, support_tickets, push_subscriptions, push_keys,
   chat_reads, email_templates (he + _en/_fr columns), site_settings (maintenance, preview_code, banner),
-  admin_audit (append-only).
+  admin_audit (append-only), rental_meetings (one row per stage: handover / return; propose_meeting,
+  confirm_meeting), rental_disputes (what was reported; open_dispute), rental_reminders (what was already sent).
+- Hourly job: pg_cron `lidress-hourly` runs `run_hourly()`: expires old requests, and between 9:00 and 21:00
+  Israel time sends reminders (`send_reminders()`: reply, pay, pickup, return, late). Reminders are normal
+  notifications, so they also go out by email and push. See `select * from cron.job_run_details`.
+- Notification settings: profile_private.email_off / push_off hold groups (requests, rentals, chat, reminders,
+  reviews). `notif_group(kind)` maps a kind to its group; a kind without a group is always sent (cancelled,
+  late, disputed, staff, listing_deleted). A new kind needs a decision there too.
+- `mask_contact(text)` hides phones, emails, links and @names in chat and in the request note.
 - Storage buckets: listing-images (public), rental-photos (private), chat-images (private), site-assets.
 - Local test: `cd tools/dbtest && npm install && node run.mjs` (PGlite + tools/dbtest/stub.sql). Must print
   PASS for every self-test before anything goes live.
@@ -59,7 +67,7 @@ Use the Supabase dashboard in Eden's Chrome (Claude in Chrome):
    Self-tests show their OK message as an error – that is the pass.
 6. Leaving the editor with text in it triggers a "Leave site?" dialog: navigate with force.
 7. Run ALL self-tests on the live database after any migration (selftest.sql, selftest_admin.sql,
-   selftest_features.sql, selftest_more.sql, and newer ones). Note: the admin self-test's comment line also
+   selftest_features.sql, selftest_more.sql, selftest_extras.sql, and newer ones). Note: the admin self-test's comment line also
    contains its OK text; read the "Failed to run sql query" line.
 
 ## 4. Edge Functions (deployed from the dashboard)
@@ -116,7 +124,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Handover with a 4-digit code the renter gives the owner (5 tries); photos at handover and return;
   after "returned", the owner has 48 hours to confirm or open a review; ratings within 14 days.
 - Sign-in: email + password, and Google (Google Cloud project "LiDress" on edenaz31@gmail.com, app
-  published to production). SMS login not built yet: Eden has to choose a provider (Twilio is built into
+  published to production). SMS login is on hold because of its price (WhatsApp chat, 12/2026). To build it later: choose a provider (Twilio is built into
   Supabase, about $0.26 per message to Israel; an Israeli provider needs the Send SMS hook) and open the account.
 - Support: form → support_tickets (S-1001…) → email to support@li-dress.com (Zoho mailbox) + confirmation;
   admin screen "פניות שירות". Instagram: instagram.com/lidress.showroom.
@@ -124,6 +132,9 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Accessibility menu on every page; statement at /accessibility still needs the coordinator's name and phone.
 - Terms of use, rental terms, cancellation policy and privacy: to be decided with Eden in a dedicated
   sitting (with a lawyer). Don't write final legal text.
+- Handover and return are arranged on the booking page: one side suggests a date, time and place, the other
+  confirms. The place is seen only by the two sides and the team.
+- Cancelling needs a reason, which the other side sees. Account deletion is a support request, not automatic.
 - Admin: permanent dress deletion (manager only, reason sent to the owner; blocked while a rental is
   approved/paid). A dress with any open rental can't be deleted by anyone (database trigger).
 

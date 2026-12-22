@@ -42,10 +42,13 @@ for (const f of fs.readdirSync(sqlDir)) {
   }
 }
 // texts passed through a variable (t(label)): every Hebrew literal in these files is a key too
-for (const f of ['pages/HowItWorks.jsx', 'pages/Support.jsx', 'components/A11yMenu.jsx']) {
+for (const f of ['pages/HowItWorks.jsx', 'pages/Support.jsx', 'pages/Faq.jsx', 'components/A11yMenu.jsx', 'components/RentalProblems.jsx']) {
   const s = fs.readFileSync(path.join(ROOT, f), 'utf8');
-  for (const m of s.matchAll(/'([^']*[\u0590-\u05FF][^']*)'/g)) if (!keys.has(m[1])) keys.set(m[1], f);
+  for (const m of s.matchAll(/'([^'\n]*[\u0590-\u05FF][^'\n]*)'/g)) if (!m[1].includes('t("') && !keys.has(m[1])) keys.set(m[1], f);
 }
+// reasons for a report: kept with the admin's labels, shown on the site with t()
+const adm = fs.readFileSync(ROOT + '/lib/admin.js', 'utf8').match(/REPORT_REASONS = \{([\s\S]*?)\};/)[1];
+for (const m of adm.matchAll(/'([^']*[\u0590-\u05FF][^']*)'/g)) if (!keys.has(m[1])) keys.set(m[1], 'lib/admin.js');
 const en = JSON.parse(fs.readFileSync(path.join(ROOT, 'i18n/en.json'), 'utf8'));
 const fr = JSON.parse(fs.readFileSync(path.join(ROOT, 'i18n/fr.json'), 'utf8'));
 const missing = [...keys.entries()].filter(([k]) => !en[k] || !fr[k]).map(([k, where]) => ({ k, where, en: en[k] || '', fr: fr[k] || '' }));

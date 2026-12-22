@@ -17,7 +17,7 @@ const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 // Notices in English and French, built from the notice's details (the site keeps them in Hebrew).
-type Meta = { dress?: string; other?: string; role?: string; reason?: string };
+type Meta = { dress?: string; other?: string; role?: string; reason?: string; event?: string; stage?: string; when?: string; place?: string };
 const T: Record<string, Record<string, (m: Meta) => [string, string]>> = {
   en: {
     request: (m) => [`New request: ${m.dress ?? "your dress"}`, `${m.other ?? "Someone"} wants to rent it. You have 24 hours to reply.`],
@@ -32,6 +32,12 @@ const T: Record<string, Record<string, (m: Meta) => [string, string]>> = {
     returned: (m) => [`${m.other ?? "The renter"} returned the dress`, `You have 48 hours to check ${m.dress ?? "the dress"}.`],
     completed: () => ["Rental completed", "You can now leave a rating."],
     disputed: (m) => ["A review was opened", `The LiDress team is looking into ${m.dress ?? "the booking"}.`],
+    meeting: (m) => [m.event === 'confirmed' ? `${m.stage === 'return' ? 'Return' : 'Handover'} time agreed` : `Suggested ${m.stage === 'return' ? 'return' : 'handover'} time`, `${m.other ?? 'The other side'} ${m.event === 'confirmed' ? 'confirmed' : 'suggests'}: ${m.when ?? ''}, ${m.place ?? ''}`],
+    reminder_reply: (m) => ['A request is waiting for your reply', `The request for ${m.dress ?? 'your dress'} will expire soon if you do not reply.`],
+    reminder_pay: (m) => ['Little time left to pay', `If you do not pay in time, the booking of ${m.dress ?? 'the dress'} will expire.`],
+    reminder_pickup: (m) => ['The rental is starting', `The handover of ${m.dress ?? 'the dress'} is coming up. Make sure you agreed on a time and place.`],
+    reminder_return: (m) => ['The dress is due back today', `Today is the last day of your rental of ${m.dress ?? 'the dress'}. Mark it as returned on the booking page.`],
+    late: (m) => ['The return is late', m.role === 'owner' ? `${m.dress ?? 'The dress'} is not marked as returned yet. Write to the renter in the chat or report a problem.` : `The return date of ${m.dress ?? 'the dress'} has passed. Please arrange the return soon.`],
     chat: (m) => [`New message from ${m.other ?? "LiDress"}`, ""],
     staff: () => ["Message from the LiDress team", ""],
     review: () => ["You got a new rating", ""],
@@ -50,6 +56,12 @@ const T: Record<string, Record<string, (m: Meta) => [string, string]>> = {
     returned: (m) => [`${m.other ?? "La locataire"} a rendu la robe`, `Vous avez 48 heures pour vérifier ${m.dress ?? "la robe"}.`],
     completed: () => ["Location terminée", "Vous pouvez maintenant laisser une note."],
     disputed: (m) => ["Une vérification est ouverte", `L'équipe LiDress examine ${m.dress ?? "la réservation"}.`],
+    meeting: (m) => [m.event === 'confirmed' ? `Rendez-vous de ${m.stage === 'return' ? 'retour' : 'remise'} fixé` : `Proposition pour ${m.stage === 'return' ? 'le retour' : 'la remise'}`, `${m.other ?? "L'autre partie"} ${m.event === 'confirmed' ? 'a confirmé' : 'propose'} : ${m.when ?? ''}, ${m.place ?? ''}`],
+    reminder_reply: (m) => ['Une demande attend votre réponse', `La demande pour ${m.dress ?? 'votre robe'} expirera bientôt sans réponse de votre part.`],
+    reminder_pay: (m) => ['Il reste peu de temps pour payer', `Sans paiement à temps, la réservation de ${m.dress ?? 'la robe'} expirera.`],
+    reminder_pickup: (m) => ['La location commence', `La remise de ${m.dress ?? 'la robe'} approche. Vérifiez que l'heure et le lieu sont fixés.`],
+    reminder_return: (m) => ["La robe est à rendre aujourd'hui", `C'est le dernier jour de location de ${m.dress ?? 'la robe'}. Indiquez son retour sur la page de la réservation.`],
+    late: (m) => ['Le retour est en retard', m.role === 'owner' ? `${m.dress ?? 'La robe'} n'est pas encore indiquée comme rendue. Écrivez à la locataire dans le chat ou signalez un problème.` : `La date de retour de ${m.dress ?? 'la robe'} est passée. Organisez le retour rapidement.`],
     chat: (m) => [`Nouveau message de ${m.other ?? "LiDress"}`, ""],
     staff: () => ["Message de l'équipe LiDress", ""],
     review: () => ["Vous avez reçu une nouvelle note", ""],

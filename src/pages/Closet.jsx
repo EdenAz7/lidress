@@ -49,6 +49,7 @@ export default function Closet() {
         {rows && rows.length === 0 && (
           <Empty icon="hanger" title={t("הארון שלך ריק")} text={t("פרסמי שמלה ותתחילי להרוויח ממנה.")} action={<Link to="/publish" className="btn btn-primary">{t("לפרסם שמלה")}</Link>} />
         )}
+        {rows?.length > 0 && <Link to="/calendar" className="link-strong gap8"><Icon name="calendar" size={20} /> {t("היומן שלי: השכרות וחסימות של כל השמלות")}</Link>}
         {rows?.map((l) => {
           const img = l.listing_images?.slice().sort((a, b) => a.position - b.position)[0]?.url;
           const st = LISTING_STATUS[l.status];

@@ -7,6 +7,7 @@ import { t } from '../lib/i18n.js';
 const BY_TARGET = {
   listing: ['inappropriate', 'misleading', 'fraud', 'other'],
   user: ['behavior', 'fraud', 'other'],
+  review: ['inappropriate', 'misleading', 'other'],
   rental: ['damage', 'behavior', 'fraud', 'other'],
 };
 
@@ -42,7 +43,7 @@ export default function ReportSheet({ open, onClose, targetType, targetId, title
             {BY_TARGET[targetType].map((k) => (
               <label key={k} className="check">
                 <input type="radio" name="report-reason" value={k} checked={reason === k} onChange={() => setReason(k)} />
-                <span>{REPORT_REASONS[k]}</span>
+                <span>{t(REPORT_REASONS[k])}</span>
               </label>
             ))}
           </fieldset>

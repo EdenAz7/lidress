@@ -37,7 +37,7 @@ export const REPORT_STATUS = {
   in_progress: { label: 'בטיפול', tone: 'brand' },
   closed: { label: 'סגור', tone: 'muted' },
 };
-export const TARGET_LABEL = { listing: 'שמלה', user: 'משתמשת', rental: 'הזמנה' };
+export const TARGET_LABEL = { listing: 'שמלה', user: 'משתמשת', rental: 'הזמנה', review: 'דירוג' };
 export const TICKET_CATEGORY = { technical: 'תקלה טכנית', account: 'חשבון וכניסה', rental: 'הזמנה', payment: 'תשלום', other: 'אחר' };
 
 export const ACTION_LABEL = {
@@ -60,6 +60,9 @@ export const ACTION_LABEL = {
   'ticket.open': 'פתיחה מחדש של פנייה',
   'ticket.in_progress': 'לקיחת פנייה לטיפול',
   'ticket.closed': 'סגירת פנייה',
+  'ticket.assign': 'שיוך או עדיפות של פנייה',
+  'review.hide': 'הסתרת דירוג',
+  'review.show': 'החזרת דירוג',
   'email.template': 'עריכת תבנית מייל',
   'email.template.en': 'עריכת תבנית מייל באנגלית',
   'email.template.fr': 'עריכת תבנית מייל בצרפתית',

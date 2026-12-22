@@ -52,7 +52,7 @@ export default function HowItWorks() {
         {tab === 'rent'
           ? <Link to="/catalog" className="btn btn-primary btn-block">{t('למצוא שמלה')}</Link>
           : <Link to="/publish" className="btn btn-primary btn-block">{t('לפרסם שמלה')}</Link>}
-        <p className="muted small center">{t('יש שאלה?')} <Link to="/support" className="link-strong">{t('פנייה לתמיכה')}</Link></p>
+        <p className="muted small center">{t('יש שאלה?')} <Link to="/faq" className="link-strong">{t('שאלות נפוצות')}</Link> · <Link to="/support" className="link-strong">{t('פנייה לתמיכה')}</Link></p>
       </main>
     </>
   );

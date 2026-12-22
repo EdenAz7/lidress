@@ -9,7 +9,7 @@ const LANG = { he: 'עברית', en: 'אנגלית', fr: 'צרפתית' };
 
 // Support requests sent from the site's form. Each one also arrived by email to support@li-dress.com,
 // and an answer to that email goes straight to the sender.
-function TicketDrawer({ t, onClose, onChanged }) {
+function TicketDrawer({ t, staff, onClose, onChanged }) {
   const [ask, setAsk] = useState(false);
   const [err, setErr] = useState('');
 
@@ -19,6 +19,13 @@ function TicketDrawer({ t, onClose, onChanged }) {
     if (error) { const m = errorText(error); setErr(m); return m; }
     onChanged?.();
     return '';
+  }
+
+  async function assign(patch) {
+    setErr('');
+    const { error } = await supabase.rpc('admin_assign_ticket', { p_id: t.id, p_priority: t.priority || 'normal', p_assigned_to: t.assigned_to, ...patch });
+    if (error) return setErr(errorText(error));
+    onChanged?.();
   }
 
   const mailto = `mailto:${t.email}?subject=${encodeURIComponent(`[${t.code}] ${t.subject}`)}`;
@@ -34,6 +41,16 @@ function TicketDrawer({ t, onClose, onChanged }) {
       )}>
       {err && <p className="errbox">{err}</p>}
       <Chip tone={REPORT_STATUS[t.status].tone}>{REPORT_STATUS[t.status].label}</Chip>
+      <div className="row gap12 wrap">
+        <label className="adm-label">עדיפות
+          <select className="adm-select" value={t.priority || 'normal'} onChange={(e) => assign({ p_priority: e.target.value })}><option value="normal">רגילה</option><option value="high">דחופה</option></select>
+        </label>
+        <label className="adm-label">מטפלת
+          <select className="adm-select" value={t.assigned_to || ''} onChange={(e) => assign({ p_assigned_to: e.target.value || null })}>
+            <option value="">לא שויכה</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.first_name}</option>)}
+          </select>
+        </label>
+      </div>
       <dl className="dl">
         <dt>נושא</dt><dd><strong>{t.subject}</strong></dd>
         <dt>סוג</dt><dd>{TICKET_CATEGORY[t.category] || t.category}</dd>
@@ -60,7 +77,9 @@ export default function Tickets() {
   const [q, setQ] = useState('');
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState('');
+  const [staff, setStaff] = useState([]);
   const openId = params.get('id');
+  useEffect(() => { supabase.rpc('admin_service_staff').then(({ data }) => setStaff(data || [])); }, []);
 
   const load = useCallback(async () => {
     setErr('');
@@ -81,15 +100,16 @@ export default function Tickets() {
       {rows?.length > 0 && (
         <div className="tbl-wrap">
           <table className="tbl">
-            <thead><tr><th>מספר</th><th>התקבלה</th><th>נושא</th><th>סוג</th><th>שם</th><th>סטטוס</th></tr></thead>
+            <thead><tr><th>מספר</th><th>התקבלה</th><th>נושא</th><th>סוג</th><th>שם</th><th>מטפלת</th><th>סטטוס</th></tr></thead>
             <tbody>
               {rows.map((t) => (
                 <tr key={t.id} {...rowProps(() => setParams({ id: t.id }))}>
-                  <td className="nowrap">{t.code}</td>
+                  <td className="nowrap">{t.code}{t.priority === 'high' && t.status !== 'closed' && <> <Chip tone="err">דחופה</Chip></>}</td>
                   <td className="nowrap">{fmtDate(t.created_at)}</td>
                   <td>{t.subject}<span className="sub">{t.body.slice(0, 70)}</span></td>
                   <td>{TICKET_CATEGORY[t.category] || t.category}</td>
                   <td>{t.name}</td>
+                  <td>{staff.find((s) => s.id === t.assigned_to)?.first_name || '—'}</td>
                   <td><Chip tone={REPORT_STATUS[t.status].tone}>{REPORT_STATUS[t.status].label}</Chip></td>
                 </tr>
               ))}
@@ -97,7 +117,7 @@ export default function Tickets() {
           </table>
         </div>
       )}
-      {open && <TicketDrawer t={open} onClose={() => setParams({})} onChanged={load} />}
+      {open && <TicketDrawer t={open} staff={staff} onClose={() => setParams({})} onChanged={load} />}
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { BottomNav, ErrorBox, Empty } from '../components/ui.jsx';
@@ -6,6 +6,8 @@ import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { CITIES, validPhone } from '../lib/format.js';
 import { useNotifications } from '../lib/notifications.jsx';
+import Avatar, { ownPhoto } from '../components/Avatar.jsx';
+import { saveAvatar } from '../lib/api.js';
 import PushToggle from '../components/PushToggle.jsx';
 import LangSwitch from '../components/LangSwitch.jsx';
 import { SocialMenuItems } from '../components/SocialLinks.jsx';
@@ -19,6 +21,8 @@ export default function Profile() {
   const [f, setF] = useState({ first_name: '', city: '', phone: '', marketing_opt_in: false });
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoRef = useRef(null);
 
   useEffect(() => {
     if (profile) setF({ first_name: profile.first_name || '', city: profile.city || '', phone: profile.phone || '', marketing_opt_in: !!profile.marketing_opt_in });
@@ -34,6 +38,7 @@ export default function Profile() {
             action={<Link to="/login?next=/me" className="btn btn-primary">{t("כניסה או הרשמה")}</Link>} />
           <nav className="menu">
             <Link to="/how"><Icon name="help" /><span className="grow">{t("איך זה עובד")}</span></Link>
+            <Link to="/faq"><Icon name="info" /><span className="grow">{t("שאלות נפוצות")}</span></Link>
             <Link to="/support"><Icon name="mail" /><span className="grow">{t("פנייה לתמיכה")}</span></Link>
             <Link to="/accessibility"><Icon name="access" /><span className="grow">{t("הצהרת נגישות")}</span></Link>
             <Link to="/terms"><Icon name="info" /><span className="grow">{t("תנאי שימוש ופרטיות")}</span></Link>
@@ -56,16 +61,28 @@ export default function Profile() {
     setOk(t("נשמר.")); setEdit(false);
   }
 
+  async function photo(file) {
+    setErr(''); setOk('');
+    if (file && !/^image\//.test(file.type)) return setErr(t("אפשר לשלוח רק תמונות."));
+    setPhotoBusy(true);
+    try { await saveAvatar(user.id, file, profile?.avatar_url); await reloadProfile(); }
+    catch (e) { setErr(errorText(e)); }
+    setPhotoBusy(false);
+  }
+
   const menu = [
     ['/chats', 'chat', t("הצ׳אטים שלי")],
     ['/notifications', 'bell', t("התראות")],
     ['/app', 'phone', t("הורדת האפליקציה")],
     [`/u/${user.id}`, 'star', t("הפרופיל הציבורי והדירוגים שלי")],
     ['/closet', 'hanger', t("הארון שלי")],
-    ['/orders', 'calendar', t("הזמנות ששכרתי")],
+    ['/calendar', 'calendar', t("היומן שלי")],
+    ['/orders', 'dress', t("הזמנות ששכרתי")],
     ['/orders?tab=lend', 'card', t("בקשות והשכרות שלי")],
     ['/favorites', 'heart', t("מועדפים")],
+    ['/settings', 'filter', t("הגדרות")],
     ['/how', 'help', t("איך זה עובד")],
+    ['/faq', 'info', t("שאלות נפוצות")],
     ['/support', 'mail', t("פנייה לתמיכה")],
     ['/accessibility', 'access', t("הצהרת נגישות")],
     ['/terms', 'info', t("תנאי שימוש ופרטיות")],
@@ -75,7 +92,7 @@ export default function Profile() {
     <>
       <main className="page pad stack18">
         <section className="row gap14">
-          <span className="avatar lg" aria-hidden="true">{(profile?.first_name || '?').slice(0, 1)}</span>
+          <Avatar lg name={profile?.first_name} url={profile?.avatar_url} />
           <div className="stack2 grow">
             <h1 className="h1">{profile?.first_name || t("החשבון שלי")}</h1>
             <span className="muted small">{profile?.city}{user.email ? ` · ${user.email}` : ''}</span>
@@ -92,6 +109,12 @@ export default function Profile() {
         {ok && <p className="okbox" role="status">{ok}</p>}
         {edit && (
           <form onSubmit={save} className="stack14 card-pad">
+            <div className="row gap14 wrap">
+              <input ref={photoRef} type="file" accept="image/*" hidden onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ''; if (x) photo(x); }} />
+              <button type="button" className="btn btn-outline btn-sm" disabled={photoBusy} onClick={() => photoRef.current?.click()}><Icon name="camera" size={18} /> {photoBusy ? t("מעלה…") : ownPhoto(profile?.avatar_url) ? t("החלפת התמונה") : t("הוספת תמונת פרופיל")}</button>
+              {ownPhoto(profile?.avatar_url) && <button type="button" className="btn-link small" disabled={photoBusy} onClick={() => photo(null)}>{t("הסרת התמונה")}</button>}
+            </div>
+            <span className="hint">{t("התמונה מופיעה בפרופיל הציבורי ובעמודי השמלות שלך.")}</span>
             <label className="field">{t("שם פרטי")}<input value={f.first_name} onChange={(e) => setF({ ...f, first_name: e.target.value })} /></label>
             <div className="grid2 gap10">
               <label className="field">{t("עיר")}<input value={f.city} list="cities2" onChange={(e) => setF({ ...f, city: e.target.value })} /></label>

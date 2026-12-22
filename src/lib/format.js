@@ -30,6 +30,17 @@ export function addDays(s, n) {
 export function daysBetween(a, b) {
   return Math.round((parseDay(b) - parseDay(a)) / 86400000);
 }
+// A moment as an Israeli day and time, and back, whatever the phone's own time zone is.
+export function ilParts(ts) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(ts)).map((x) => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}
+export function ilToIso(day, time) {
+  const asUtc = Date.parse(`${day}T${time}:00Z`);
+  const p = ilParts(asUtc);
+  return new Date(asUtc - (Date.parse(`${p.day}T${p.time}:00Z`) - asUtc)).toISOString();
+}
 export function fmtDay(s, opts = { day: 'numeric', month: 'long' }) {
   return parseDay(s).toLocaleDateString(locale, opts);
 }
@@ -113,6 +124,22 @@ export const STATUS = {
   completed: { label: t("הושלמה"), tone: 'ok' },
   disputed: { label: t("בבירור"), tone: 'err' },
 };
+// What can be reported on a booking (rental_disputes.kind).
+export const DISPUTE_KINDS = {
+  damage: t("השמלה ניזוקה"),
+  dirty: t("השמלה הגיעה מלוכלכת או עם כתמים"),
+  not_as_described: t("השמלה לא כמו בתיאור"),
+  not_received: t("השמלה לא נמסרה"),
+  not_returned: t("השמלה לא הוחזרה"),
+  late: t("ההחזרה באיחור"),
+  other: t("אחר"),
+};
+// Days since the return date, while the dress is still with the renter.
+export function lateDays(r) {
+  return r?.status === 'handed_over' && r.end_date < todayIL() ? daysBetween(r.end_date, todayIL()) : 0;
+}
+export const lateLabel = (n) => (n === 1 ? t("באיחור של יום") : t("באיחור של {0} ימים", [n]));
+
 export const LISTING_STATUS = {
   draft: { label: t("טיוטה"), tone: 'muted' },
   active: { label: t("פעילה"), tone: 'ok' },
