@@ -1,4 +1,5 @@
 import { supabase } from './supabase.js';
+import { t } from './i18n.js';
 
 export const LISTING_FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, area_note, buffer_days, model_height, bust, waist, hips, status, is_sample, hidden_at, hidden_reason, created_at, listing_images(id, url, position), owner:profiles!listings_owner_id_fkey(first_name, city, created_at, avatar_url)';
 
@@ -53,14 +54,27 @@ export async function fetchBusy(listingId) {
 export const RENTAL_FIELDS = '*, listing:listings(id, title, listing_images(url, position)), renter:profiles!rentals_renter_id_fkey(first_name, city), owner:profiles!rentals_owner_id_fkey(first_name, city)';
 
 // Compress a photo on the phone before upload: longest side 1400px, JPEG.
+// A file the browser can't open (an iPhone HEIC photo on a computer, a damaged file) would be saved as a
+// broken picture, so it stops here with an explanation.
+export async function openImage(file) {
+  try { return await createImageBitmap(file); } catch { /* older browsers: try a plain <img> */ }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return { image: img, width: img.naturalWidth, height: img.naturalHeight };
+  } catch {
+    throw new Error(t("לא הצלחנו לפתוח את התמונה. אפשר לשמור אותה כ-JPG ולנסות שוב, או לבחור תמונה אחרת."));
+  } finally { URL.revokeObjectURL(url); }
+}
 export async function compressImage(file, maxSide = 1400, quality = 0.82) {
-  const bmp = await createImageBitmap(file).catch(() => null);
-  if (!bmp) return file;
+  const bmp = await openImage(file);
   const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bmp.width * scale);
   canvas.height = Math.round(bmp.height * scale);
-  canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  canvas.getContext('2d').drawImage(bmp.image || bmp, 0, 0, canvas.width, canvas.height);
   return new Promise((res) => canvas.toBlob((b) => res(b || file), 'image/jpeg', quality));
 }
 

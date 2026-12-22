@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import ListingDetails from '../components/ListingDetails.jsx';
 import Icon from '../components/Icon.jsx';
-import { Loader, ErrorBox } from '../components/ui.jsx';
+import { Loader, ErrorBox, Confirm, Sheet } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
-import { LISTING_FIELDS, uploadListingImage } from '../lib/api.js';
+import { LISTING_FIELDS, openImage, uploadListingImage } from '../lib/api.js';
+import { clearDraft, readDraft, writeDraft } from '../lib/draft.js';
 import { useAuth } from '../lib/auth.jsx';
 import { CATEGORIES, SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, BASE_DAYS, fmtHeight } from '../lib/format.js';
 import { t, locale } from '../lib/i18n.js';
@@ -16,6 +17,9 @@ const BLANK = {
   title: '', description: '', category: '', sizes: [], color: '', length: '', sleeve: '', modest: false, brand: '', condition: 'כמו חדשה',
   price_event: '', price_extra_day: '', deposit: '', cleaning: 'included', city: '', area_note: '', buffer_days: 1, model_height: '', bust: '', waist: '', hips: '',
 };
+
+// the whole form as text, to compare two moments
+const form = (f, images, blocks) => JSON.stringify([f, images.map((x) => x.id || x.preview), blocks]);
 
 export default function Editor() {
   const { id } = useParams();
@@ -37,6 +41,11 @@ export default function Editor() {
   const [committed, setCommitted] = useState(null); // when she accepted it for this dress
   const [agree, setAgree] = useState(false);
   const createdId = useRef(null);                   // a retry after a failed save updates the same dress
+  const [resumed, setResumed] = useState(false);    // the form was filled from the copy on this device
+  const [leaving, setLeaving] = useState(false);
+  const [reading, setReading] = useState(false);
+  const opened = useRef('');                        // what the form held when it opened, to know if anything changed
+  const draftKey = `dress:${user.id}`;
 
   useEffect(() => {
     (async () => {
@@ -47,7 +56,7 @@ export default function Editor() {
   }, [id, user.id]);
 
   useEffect(() => {
-    if (!id) { setF({ ...BLANK, city: profile?.city && CITIES.includes(profile.city) ? profile.city : '' }); return; }
+    if (!id) { openNew(); return; }
     (async () => {
       const { data, error } = await supabase.from('listings').select(LISTING_FIELDS).eq('id', id).maybeSingle();
       if (error || !data) return setErr(error ? errorText(error) : t("השמלה לא נמצאה"));
@@ -58,9 +67,42 @@ export default function Editor() {
       setImages((listing_images || []).sort((a, b) => a.position - b.position).map((im) => ({ id: im.id, url: im.url, preview: imgUrl(im.url) })));
       const { data: bl } = await supabase.from('blocks').select('id, start_date, end_date').eq('listing_id', id).order('start_date');
       setBlocks(bl || []);
+      setF((x) => { opened.current = form(x, listing_images || [], bl || []); return x; });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  // a new dress continues from the copy on this device, if there is one
+  async function openNew() {
+    const blank = { ...BLANK, city: profile?.city && CITIES.includes(profile.city) ? profile.city : '' };
+    const d = await readDraft(draftKey);
+    opened.current = form(blank, [], []);
+    if (d) {
+      let up = [];
+      if (d.listingId) {   // a save that stopped in the middle: go on with the same dress and its uploaded photos
+        const { data } = await supabase.from('listings').select('id, listing_images(id, url, position)').eq('id', d.listingId).eq('owner_id', user.id).maybeSingle();
+        createdId.current = data?.id || null;
+        up = (data?.listing_images || []).sort((a, b) => a.position - b.position).map((im) => ({ id: im.id, url: im.url, preview: imgUrl(im.url) }));
+      }
+      setImages([...up, ...d.files.map((file) => ({ file, preview: URL.createObjectURL(file) }))]);
+      setBlocks(d.blocks); setStep(d.step); setResumed(true);
+    }
+    setF(d ? { ...blank, ...d.f } : blank);
+  }
+  async function startOver() {
+    await clearDraft(draftKey);
+    createdId.current = null;
+    setImages([]); setBlocks([]); setStep(0); setErrs({}); setErr(''); setResumed(false);
+    setF({ ...BLANK, city: profile?.city && CITIES.includes(profile.city) ? profile.city : '' });
+  }
+  const changed = !!f && opened.current !== '' && form(f, images, blocks) !== opened.current;
+  const keepCopy = () => (changed ? writeDraft(draftKey, { f, step, blocks, listingId: createdId.current, files: images.map((im) => im.file).filter(Boolean) }) : clearDraft(draftKey));
+  useEffect(() => {
+    if (id || !f || saving) return undefined;
+    const wait = setTimeout(keepCopy, 500);
+    return () => clearTimeout(wait);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [f, images, blocks, step, saving]);
 
   if (err && !f) return <main className="page pad"><ErrorBox>{err}</ErrorBox></main>;
   if (!f) return <Loader />;
@@ -68,10 +110,17 @@ export default function Editor() {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const num = (k) => (e) => setF({ ...f, [k]: e.target.value.replace(/\D/g, '').slice(0, 5) });
 
-  function addFiles(list) {
-    const room = 8 - images.length;
-    const add = [...list].filter((x) => x.type.startsWith('image/')).slice(0, room).map((file) => ({ file, preview: URL.createObjectURL(file) }));
-    setImages([...images, ...add]);
+  async function addFiles(list) {
+    const files = [...list].slice(0, 8 - images.length);
+    const add = [];
+    let bad = '';
+    setReading(true);
+    for (const file of files) {
+      try { (await openImage(file)).close?.(); add.push({ file, preview: URL.createObjectURL(file) }); } catch (e) { bad = e.message; }
+    }
+    setReading(false);
+    setImages((xs) => [...xs, ...add].slice(0, 8));
+    setErrs(bad ? { images: bad } : {});
   }
   function removeImg(i) {
     const im = images[i];
@@ -135,6 +184,7 @@ export default function Editor() {
     }
     if (!f.title.trim()) { setErrs({ title: t("חסר שם לשמלה.") }); setStep(1); return; }
     const mustCommit = publish && commit && !committed;
+    const goesLive = target === 'active' && status !== 'active';   // appears in the catalog only once everything is saved
     if (mustCommit && !agree) { setErrs({ agree: t("כדי לפרסם צריך לקרוא ולאשר את ההתחייבות.") }); setStep(3); return; }
     setErr(''); setSaving(publish ? t("מפרסמת…") : t("שומרת…"));
     try {
@@ -145,7 +195,7 @@ export default function Editor() {
         deposit: Number(f.deposit) || 0, cleaning: f.cleaning, city: f.city || profile?.city || 'לא צוין', area_note: f.area_note.trim() || null,
         buffer_days: Number(f.buffer_days), model_height: f.model_height === '' ? null : Number(f.model_height),
         ...Object.fromEntries(MEASURES.map(([k]) => [k, f[k] === '' ? null : Number(f[k])])),
-        status: mustCommit ? status : target,   // published only after the commitment is recorded
+        status: goesLive ? status : target,
       };
       let listingId = id || createdId.current;
       if (!listingId) {
@@ -157,11 +207,6 @@ export default function Editor() {
         const { error } = await supabase.from('listings').update(row).eq('id', listingId);
         if (error) throw error;
       }
-      if (mustCommit) {
-        await acceptCommitment(commit, listingId);
-        const { error } = await supabase.from('listings').update({ status: target }).eq('id', listingId);
-        if (error) throw error;
-      }
       if (removedImgs.length) {
         const { error } = await supabase.from('listing_images').delete().in('id', removedImgs);
         if (error) throw error;
@@ -169,9 +214,12 @@ export default function Editor() {
       for (let i = 0; i < images.length; i++) {
         const im = images[i];
         if (im.file) {
+          setSaving(t("מעלה תמונה {0} מתוך {1}…", [i + 1, images.length]));
           const url = await uploadListingImage(user.id, listingId, im.file);
-          const { error } = await supabase.from('listing_images').insert({ listing_id: listingId, url, position: i });
+          const { data, error } = await supabase.from('listing_images').insert({ listing_id: listingId, url, position: i }).select('id').single();
           if (error) throw error;
+          // if a later step fails, the next try doesn't upload this one again
+          setImages((xs) => xs.map((x) => (x === im ? { id: data.id, url, preview: im.preview } : x)));
         } else {
           const { error } = await supabase.from('listing_images').update({ position: i }).eq('id', im.id);
           if (error) throw error;
@@ -186,6 +234,12 @@ export default function Editor() {
         const { error } = await supabase.from('blocks').insert(fresh);
         if (error) throw error;
       }
+      if (mustCommit) await acceptCommitment(commit, listingId);
+      if (goesLive) {
+        const { error } = await supabase.from('listings').update({ status: target }).eq('id', listingId);
+        if (error) throw error;
+      }
+      if (!id) await clearDraft(draftKey);
       nav(target === 'active' ? `/d/${listingId}` : '/closet', { replace: true });
     } catch (e) {
       setErr(errorText(e));
@@ -201,7 +255,7 @@ export default function Editor() {
       <header className="topbar">
         <h1 className="topbar-title">{id ? t("עריכת שמלה") : t("פרסום שמלה")}</h1>
         <div className="topbar-end">
-          <button type="button" className="icon-btn" aria-label={t("יציאה בלי לשמור")} onClick={() => nav(-1)}><Icon name="close" /></button>
+          <button type="button" className="icon-btn" aria-label={t("יציאה")} onClick={() => (changed ? setLeaving(true) : nav(-1))}><Icon name="close" /></button>
         </div>
       </header>
       <div className="progress pad">
@@ -213,6 +267,12 @@ export default function Editor() {
       </div>
 
       <main className="page pad stack16 has-footer">
+        {resumed && (
+          <div className="okbox row between gap10" role="status">
+            <span>{t("המשכנו מהמקום שבו עצרת.")}</span>
+            <button type="button" className="btn-link small" onClick={startOver}>{t("להתחיל מחדש")}</button>
+          </div>
+        )}
         {step === 0 && (
           <>
             <p className="muted">{t("עד 8 תמונות. התמונה הראשונה היא תמונת השער. כדאי לצלם באור יום: חזית, גב ופרטים.")}</p>
@@ -236,8 +296,8 @@ export default function Editor() {
               {images.length < 8 && (
                 <label className="photo add">
                   <Icon name="camera" size={28} />
-                  <span>{t("הוספת תמונות")}</span>
-                  <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+                  <span>{reading ? t("פותחת…") : t("הוספת תמונות")}</span>
+                  <input type="file" accept="image/*" multiple disabled={reading} className="sr-only" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
                 </label>
               )}
             </div>
@@ -397,20 +457,16 @@ export default function Editor() {
         <ErrorBox>{err}</ErrorBox>
       </main>
 
-      {preview && (
-        <div className="overlay sheet-wrap">
-          <section className="sheet" role="dialog" aria-modal="true" aria-label={t("תצוגה מקדימה")}>
-            <div className="sheet-head"><h2>{t("תצוגה מקדימה")}</h2><button type="button" className="icon-btn" autoFocus aria-label={t("סגירה")} onClick={() => setPreview(false)}><Icon name="close" /></button></div>
-            <div className="sheet-body">
-              <div className="gallery preview-gallery"><div className="gallery-track" tabIndex={0} aria-label={t("תמונות")}>
-                {images.length ? images.map((im, i) => <img key={im.id || im.preview} src={im.preview} alt={t("תמונה {0}", [i + 1])} />) : <div className="noimg tall"><Icon name="dress" size={56} /></div>}
-              </div></div>
-              <ListingDetails l={{ ...f, title: f.title || t("בלי שם"), city: f.city || '?' }} />
-            </div>
-            <div className="sheet-foot"><button type="button" className="btn btn-primary grow" onClick={() => setPreview(false)}>{t("חזרה לעריכה")}</button></div>
-          </section>
-        </div>
-      )}
+      <Sheet open={preview} title={t("תצוגה מקדימה")} onClose={() => setPreview(false)}
+        footer={<button type="button" className="btn btn-primary grow" onClick={() => setPreview(false)}>{t("חזרה לעריכה")}</button>}>
+        <div className="gallery preview-gallery"><div className="gallery-track" tabIndex={0} aria-label={t("תמונות")}>
+          {images.length ? images.map((im, i) => <img key={im.id || im.preview} src={im.preview} alt={t("תמונה {0}", [i + 1])} />) : <div className="noimg tall"><Icon name="dress" size={56} /></div>}
+        </div></div>
+        <ListingDetails l={{ ...f, title: f.title || t("בלי שם"), city: f.city || '?' }} />
+      </Sheet>
+      <Confirm open={leaving} title={id ? t("לצאת בלי לשמור?") : t("לצאת מהפרסום?")}
+        text={id ? t("השינויים שעשית בשמלה לא יישמרו.") : t("מה שמילאת נשמר במכשיר הזה, ואפשר להמשיך מאותו מקום בפעם הבאה.")}
+        confirmLabel={t("יציאה")} onConfirm={async () => { if (!id) await keepCopy(); nav(-1); }} onCancel={() => setLeaving(false)} />
       <footer className="actionbar">
         <button type="button" className="btn btn-outline" disabled={!!saving} onClick={() => save(false)}>{status === 'draft' ? t("שמירת טיוטה") : t("שמירה")}</button>
         {step < STEPS.length - 1

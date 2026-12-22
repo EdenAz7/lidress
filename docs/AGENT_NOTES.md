@@ -16,6 +16,17 @@ in the masculine. The site speaks to its users in the feminine.
 - React 18 + Vite 5 + react-router-dom 6 (HashRouter, base './'), @supabase/supabase-js 2. No TypeScript.
 - `src/config.js`: SUPABASE_URL, SUPABASE_KEY (publishable key, not a secret), GOOGLE_LOGIN (true),
   SUPPORT_EMAIL, INSTAGRAM_URL, TIKTOK_URL, FACEBOOK_URL (empty = icon with "בקרוב", no link). tools/deploy.sh refuses to run if it doesn't point at the live project.
+- `src/main.jsx` only starts: styles, `loadLang()` (downloads the one dictionary in use), then `src/App.jsx` (routes).
+  Book, Rental, Editor, OwnerCalendar and the admin load on their own through `lazyPage()`, which reloads once if
+  the file is gone after a new deploy.
+- Shared behavior to reuse: `useDialog(ref, onClose)` (focus, Tab, Escape) for every window, or simply `Sheet`,
+  `Confirm`, `PhotoView` from ui.jsx; `useTitle()` + the TITLES list in PageFrame.jsx (every new route needs a name
+  there); `ErrorBoundary`; `openImage()` in api.js (refuses a file that isn't a readable photo); `lib/draft.js` (the
+  new-dress form with its photos is kept on the device in IndexedDB until it is saved).
+- A new dress is saved as a draft first and becomes active only after its photos, blocks and commitment are in.
+- localStorage: lidress_gate_ok = the last gate check let her in, so the site opens at once and is checked again in
+  the background; lidress_intro = the three opening slides were seen.
+- `index.html` holds the picture and text shown when the address is shared; `public/404.html`, `public/robots.txt`.
 - `src/pages/*` public pages; `src/pages/admin/*` the admin (Hebrew only, `dir="rtl"`); `src/components/*`;
   `src/lib/*` (supabase, auth, api, format, notifications, push, install, i18n, admin).
 - `public/sw.js` service worker (network-first cache + push handlers), `public/manifest.webmanifest`, `public/CNAME`.
@@ -110,7 +121,8 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 ## 7. Testing in the browser
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
-  the screenshots (UITEST_ONLY=commit runs only the commitment checks, UITEST_ONLY=signup only the sign-up ones; phone 390×844 and desktop 1366×860, Hebrew and English).
+  the screenshots (UITEST_ONLY=signup | commit | launch | pages runs one part. Run the four side by side, each with
+  its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.
 - Don't submit forms on the live site that send real emails or notifications unless Eden asked.

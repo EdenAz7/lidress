@@ -1,9 +1,11 @@
+import { useRef } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth.jsx';
 import { useNotifications } from '../lib/notifications.jsx';
 import LangSwitch from './LangSwitch.jsx';
 import Icon from './Icon.jsx';
 import { useFavorite } from '../lib/favorites.jsx';
+import { useDialog } from '../lib/dialog.js';
 import { ils, imgUrl, sizeLabel } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
@@ -129,11 +131,15 @@ export function ErrorBox({ children }) {
   return <p className="errbox" role="alert">{children}</p>;
 }
 
-export function Confirm({ open, title, text, confirmLabel = t("אישור"), onConfirm, onCancel, busy }) {
-  if (!open) return null;
+export function Confirm({ open, ...props }) {
+  return open ? <ConfirmBox {...props} /> : null;
+}
+function ConfirmBox({ title, text, confirmLabel = t("אישור"), onConfirm, onCancel, busy }) {
+  const box = useRef(null);
+  useDialog(box, onCancel);
   return (
     <div className="overlay" onClick={onCancel}>
-      <section className="dialog" role="alertdialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <section className="dialog" role="alertdialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
         <h2>{title}</h2>
         {text && <p>{text}</p>}
         <div className="row gap10">
@@ -145,11 +151,15 @@ export function Confirm({ open, title, text, confirmLabel = t("אישור"), onC
   );
 }
 
-export function Sheet({ open, title, onClose, children, footer }) {
-  if (!open) return null;
+export function Sheet({ open, ...props }) {
+  return open ? <SheetBox {...props} /> : null;
+}
+function SheetBox({ title, onClose, children, footer }) {
+  const box = useRef(null);
+  useDialog(box, onClose);
   return (
     <div className="overlay sheet-wrap" onClick={onClose}>
-      <section className="sheet" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <section className="sheet" role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
           <h2>{title}</h2>
           <button type="button" className="icon-btn" aria-label={t("סגירה")} onClick={onClose}><Icon name="close" /></button>
@@ -157,6 +167,24 @@ export function Sheet({ open, title, onClose, children, footer }) {
         <div className="sheet-body">{children}</div>
         {footer && <div className="sheet-foot">{footer}</div>}
       </section>
+    </div>
+  );
+}
+
+// One photo, large, over the page. A tap anywhere closes it.
+export function PhotoView({ src, ...props }) {
+  return src ? <PhotoBox src={src} {...props} /> : null;
+}
+function PhotoBox({ src, alt, caption, onClose }) {
+  const box = useRef(null);
+  useDialog(box, onClose);
+  return (
+    <div className="overlay photo-view" onClick={onClose} role="dialog" aria-modal="true" aria-label={t("תמונה")} ref={box} tabIndex={-1}>
+      <figure>
+        <img src={src} alt={alt} />
+        {caption && <figcaption>{caption}</figcaption>}
+      </figure>
+      <button type="button" className="icon-btn photo-close" aria-label={t("סגירה")} onClick={onClose}><Icon name="close" /></button>
     </div>
   );
 }

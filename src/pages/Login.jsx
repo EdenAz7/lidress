@@ -25,7 +25,7 @@ export default function Login() {
   const [params] = useSearchParams();
   const next = params.get('next') || '/';
   const nav = useNavigate();
-  const [mode, setMode] = useState('login');
+  const [mode, setMode] = useState(params.get('mode') === 'signup' ? 'signup' : 'login');
   const [f, setF] = useState({ email: '', password: '', first_name: '', city: '', phone: '', terms: false, marketing: false });
   const [err, setErr] = useState('');
   const [info, setInfo] = useState('');

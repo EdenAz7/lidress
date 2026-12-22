@@ -2,8 +2,7 @@
 // Texts are written in Hebrew in the code and wrapped in t(). The dictionaries map each Hebrew text to
 // its translation; a text with no translation stays in Hebrew. Changing the language reloads the page,
 // so every text (also those prepared when a file loads) comes out in the new language.
-import en from '../i18n/en.json';
-import fr from '../i18n/fr.json';
+// Only the dictionary in use is downloaded: main.jsx waits for loadLang() before it loads the site.
 
 const KEY = 'lidress_lang';
 export const LANGS = [
@@ -23,7 +22,13 @@ function initial() {
 export const lang = initial();
 export const dir = lang === 'he' ? 'rtl' : 'ltr';
 export const locale = lang === 'he' ? 'he-IL' : lang === 'fr' ? 'fr-FR' : 'en-GB';
-const DICT = { en, fr };
+let dict = null;
+export async function loadLang() {
+  if (lang === 'he') return;
+  try {
+    dict = (lang === 'en' ? await import('../i18n/en.json') : await import('../i18n/fr.json')).default;
+  } catch (e) { console.error(e); }   // the site still works, in Hebrew
+}
 
 if (typeof document !== 'undefined') {
   document.documentElement.lang = lang;
@@ -33,7 +38,7 @@ if (typeof document !== 'undefined') {
 // t('שלום {name}', { name }) or, for texts with parts in order, t('{0} אישרה', [name]).
 export function t(s, vars) {
   if (s == null) return s;
-  let out = (lang !== 'he' && DICT[lang]?.[s]) || s;
+  let out = dict?.[s] || s;
   if (vars) out = out.replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m));
   return out;
 }

@@ -9,7 +9,8 @@ os.makedirs(OUT, exist_ok=True)
 import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
-PORT = 8774
+PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch or pages. Empty = all of them
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), functools.partial(Quiet, directory=DIST))
@@ -349,6 +350,84 @@ async def signup_checks(b, base):
         await terms_keep_form(pg, name, w)
         await ctx.close()
 
+# What a first visit and a bad day look like: slides, no connection, a broken page, a lost form.
+async def launch_checks(b, base):
+    def check(name, ok, extra=''): print('launch', name, 'OK' if ok else 'FAIL', extra)
+    async def fresh(signed=False, **kw):
+        c = await b.new_context(viewport={'width': 390, 'height': 844}, **kw)
+        await c.route('https://test.supabase.co/**', handle); await c.route('wss://test.supabase.co/**', lambda r: r.abort())
+        p = await c.new_page(); await p.goto(base + 'robots.txt')
+        await p.evaluate("localStorage.setItem('lidress_access_code', '300100')")
+        if signed: await p.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        return c, p
+    # first visit
+    c, p = await fresh()
+    await p.goto(base + '#/'); await p.locator('.intro').wait_for(); await shot(p, 'he_intro1')
+    await p.keyboard.press('Shift+Tab'); check('keyboard stays in the slides', await p.evaluate("!!document.activeElement.closest('.intro')"))
+    for _ in range(2): await p.locator('.intro .btn-primary').click()
+    await shot(p, 'he_intro3')
+    await p.locator('.intro').get_by_role('link', name='להרשמה').click(); await p.locator('input[autocomplete=given-name]').wait_for()
+    check('slides lead to sign-up', '#/login?mode=signup' in p.url, await p.title())
+    await p.goto(base + '#/'); await p.locator('.homebar').wait_for(); await p.wait_for_timeout(300); check('slides only once', await p.locator('.intro').count() == 0)
+    await p.goto(base + '#/how'); await p.wait_for_timeout(200); check('page name', (await p.title()).startswith('איך זה עובד'), await p.title())
+    await p.goto(base + '#/d/' + LISTINGS[0]['id']); await p.wait_for_timeout(700); check('dress name', (await p.title()).startswith('שמלת פוקסיה'), await p.title())
+    await p.reload(); await p.locator('.listing-page').wait_for(); await p.keyboard.press('Tab'); await shot(p, 'he_skiplink')
+    await p.keyboard.press('Enter'); check('skip link', await p.evaluate("document.activeElement.tagName") == 'MAIN')
+    # no connection: a bar inside the site, and not the "under construction" screen for a new visitor
+    await c.set_offline(True); await p.wait_for_timeout(300); check('offline bar', await p.locator('.offline').count() == 1); await shot(p, 'he_offline')
+    await c.set_offline(False); await p.wait_for_timeout(300); check('back online', await p.locator('.offline').count() == 0)
+    await c.close()
+    c, p = await fresh(); await c.route('**/rpc/site_gate', lambda r: r.abort())
+    await p.goto(base + '#/'); await p.locator('.gate-title').wait_for(); check('no server', await p.locator('.gate-title').inner_text() == 'אין חיבור כרגע'); await shot(p, 'he_gate_offline')
+    await c.unroute('**/rpc/site_gate'); await p.get_by_role('button', name='לנסות שוב').click(); await p.locator('.intro').wait_for(); check('try again', True)
+    await p.evaluate("localStorage.setItem('lidress_access_code', 'old')"); await p.reload(); await p.locator('.gate-form, .gate-link').first.wait_for(); check('a code that changed closes the site', True)
+    await c.close()
+    # a page that breaks: an explanation instead of a white screen, and the rest of the site still works
+    c, p = await fresh(signed=True)
+    RENTALS[2]['respond_by'] = 'broken'
+    await p.goto(base + '#/r/r3'); await p.get_by_text('משהו השתבש').wait_for(); await shot(p, 'he_broken')
+    await p.get_by_role('link', name='לעמוד הבית').click(); await p.locator('.homebar').wait_for(); check('broken page, then home', True)
+    RENTALS[2].pop('respond_by')
+    # the chat shows its last message without moving the page
+    await p.goto(base + '#/r/r2'); await p.locator('.bubble').last.wait_for(); await p.wait_for_timeout(500)
+    pos = await p.evaluate("[scrollY, document.querySelector('.msgs').scrollTop + document.querySelector('.msgs').clientHeight - document.querySelector('.msgs').scrollHeight]"); check('chat at its end, page at the top', pos[0] == 0 and abs(pos[1]) < 3, pos)
+    # a photo that can't be opened
+    await p.goto(base + '#/publish'); await p.locator('main input[type=file][multiple]').wait_for(state='attached')
+    await p.locator('main input[type=file][multiple]').set_input_files([{'name': 'a.heic', 'mimeType': 'image/heic', 'buffer': b'x'}, {'name': 'b.jpg', 'mimeType': 'image/jpeg', 'buffer': open(DIST + '/samples/d_pink.jpg', 'rb').read()}]); await p.wait_for_timeout(500)
+    check('bad photo refused, good one kept', await p.locator('.photo img').count() == 1 and await p.locator('.errbox').count() == 1, await p.locator('.errbox').first.inner_text()); await shot(p, 'he_bad_photo')
+    # leaving in the middle: the details and the photo wait on the device
+    await p.locator('.actionbar .btn-primary').click(); await p.locator('main input').first.fill('שמלה באמצע')
+    await p.get_by_role('button', name='יציאה').click(); await p.locator('.dialog').wait_for(); await shot(p, 'he_leave')
+    await p.keyboard.press('Escape'); check('escape closes the question', await p.locator('.dialog').count() == 0)
+    await p.get_by_role('button', name='יציאה').click(); await p.locator('.dialog .btn-primary').click(); await p.wait_for_timeout(300)
+    await p.goto(base + '#/publish'); await p.reload(); await p.get_by_text('המשכנו מהמקום שבו עצרת').wait_for()
+    title = await p.locator('main input').first.input_value(); await p.get_by_role('button', name='לשלב הקודם').click(); await p.wait_for_timeout(200)
+    good = await p.evaluate("[...document.querySelectorAll('.photo img')].map((x) => x.naturalWidth)"); check('form continues', title == 'שמלה באמצע' and good == [600], f'{title} {good}'); await shot(p, 'he_resumed')
+    await p.get_by_role('button', name='להתחיל מחדש').click(); await p.wait_for_timeout(700); await p.reload(); await p.locator('main input[type=file][multiple]').wait_for(state='attached'); await p.wait_for_timeout(300)
+    check('start over', await p.get_by_text('המשכנו מהמקום שבו עצרת').count() == 0 and await p.locator('.photo img').count() == 0)
+    await c.close()
+    # an upload that fails in the middle: the second try sends only what is missing, and the dress goes live last
+    c, p = await fresh(signed=True); COMMIT['active'] = False; calls.clear(); fail = {'n': 1}
+    async def flaky(route):
+        if route.request.method == 'POST' and fail['n'] and sum('/storage/v1/object/listing-images/' in x for x in calls) == 1:
+            fail['n'] = 0; return await route.fulfill(status=500, content_type='application/json', body='{"message":"boom"}', headers={'access-control-allow-origin': '*'})
+        await handle(route)
+    await c.route('**/storage/v1/object/listing-images/**', flaky)
+    pub = await fill_dress(p, base); await p.get_by_role('button', name='לשלב הקודם').click(); await p.get_by_role('button', name='לשלב הקודם').click(); await p.get_by_role('button', name='לשלב הקודם').click()
+    await p.locator('main input[type=file][multiple]').set_input_files(DIST + '/samples/d_silver.jpg'); await p.wait_for_timeout(400)
+    for _ in range(3): await p.locator('.actionbar .btn-primary').click(); await p.wait_for_timeout(100)
+    await pub.click(); await p.locator('.errbox').wait_for(); live = [x for x in calls if x.endswith('status=active')]
+    await pub.click(); await p.wait_for_url('**/#/d/**'); ups = [x for x in calls if x.startswith('POST /storage/v1/object/listing-images/')]; saves = [x for x in calls if x.startswith('ACTION listing')]
+    check('second try', not live and len(ups) == 2 and saves == ['ACTION listing POST status=draft', 'ACTION listing PATCH status=draft', 'ACTION listing PATCH status=active'], f'{len(ups)} uploads {saves}')
+    COMMIT['active'] = True; await c.close()
+    for path in ('404.html', 'robots.txt', 'brand/share.jpg'):
+        r_ = await (await b.new_context()).request.get(base + path); check(path, r_.status == 200)
+    c, p = await fresh(); await p.evaluate("localStorage.setItem('lidress_lang', 'en')"); await p.goto(base + '#/'); await p.reload(); await p.locator('.intro').wait_for(); await shot(p, 'en_intro')
+    check('english', await p.locator('.intro h1').inner_text() == 'Find a dress for your event'); await c.close()
+    c = await b.new_context(viewport={'width': 1366, 'height': 860}); await c.route('https://test.supabase.co/**', handle); p = await c.new_page()
+    await p.goto(base + 'robots.txt'); await p.evaluate("localStorage.setItem('lidress_access_code', '300100')"); await p.goto(base + '#/'); await p.locator('.intro').wait_for(); await shot(p, 'dt_intro')
+    await p.goto(base + '404.html'); await shot(p, 'dt_404'); await c.close()
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
@@ -364,10 +443,11 @@ async def main():
         await pg.evaluate("localStorage.setItem('lidress_access_code', '300100')")
         await pg.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
         await pg.goto(base + '#/'); await pg.reload(); await pg.wait_for_timeout(1500)
-        if os.environ.get('UITEST_ONLY') == 'commit':   # only the commitment checks (faster while working on them)
+        if ONLY == 'launch': await launch_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
+        if ONLY == 'commit':   # only the commitment checks (faster while working on them)
             await commitment_checks(pg, base); print('ERRORS', errs[:10]); return await b.close()
-        await signup_checks(b, base)
-        if os.environ.get('UITEST_ONLY') == 'signup': print('ERRORS', errs[:10]); return await b.close()
+        if ONLY != 'pages': await signup_checks(b, base)
+        if ONLY == 'signup': print('ERRORS', errs[:10]); return await b.close()
         await shot(pg, 'he_home')
         print('home: how buttons', await pg.locator('a[href="#/how"]').count(), 'globe', await pg.locator('.langsw-btn').count(), 'chats badge', await pg.locator('.homebar a[href="#/chats"] .dot-count').inner_text())
         await pg.locator('.homebar .langsw-btn').click(); await pg.wait_for_timeout(200); await shot(pg, 'he_lang_menu')
@@ -396,7 +476,7 @@ async def main():
         await shot(pg, 'he_a11y')
         print('a11y classes', await pg.evaluate("document.documentElement.className"))
         await pg.get_by_role('button', name='איפוס הגדרות').click(); await pg.keyboard.press('Escape')
-        await commitment_checks(pg, base)
+        if ONLY != 'pages': await commitment_checks(pg, base); await launch_checks(b, base)
         # bookings: arranging a time, cancelling with a reason, reporting a problem, late return
         async def go(route_, name, wait=1100):
             await pg.goto(base + route_); await pg.wait_for_timeout(wait); await pg.screenshot(path=f'{OUT}/{name}.png', full_page=True)

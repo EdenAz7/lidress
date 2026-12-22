@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Icon from './Icon.jsx';
 import Stars from './Stars.jsx';
-import { ErrorBox, Sheet } from './ui.jsx';
+import { ErrorBox, PhotoView, Sheet } from './ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { uploadRentalPhoto, fetchRentalPhotos } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -129,15 +129,7 @@ export function RentalPhotos({ r, isOwner }) {
         );
       })}
       <ErrorBox>{err}</ErrorBox>
-      {big && (
-        <div className="overlay" onClick={() => setBig(null)} role="dialog" aria-label={t("תמונה")}>
-          <figure className="bigphoto" onClick={(e) => e.stopPropagation()}>
-            <img src={big.url} alt="" />
-            <figcaption>{STAGES[big.stage]} · {who(big.author_id)} · {fmtTime(big.created_at)}</figcaption>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => setBig(null)}>{t("סגירה")}</button>
-          </figure>
-        </div>
-      )}
+      {big && <PhotoView src={big.url} alt={t("תמונה של השמלה")} caption={`${STAGES[big.stage]} · ${who(big.author_id)} · ${fmtTime(big.created_at)}`} onClose={() => setBig(null)} />}
     </section>
   );
 }

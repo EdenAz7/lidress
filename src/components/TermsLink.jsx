@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Sheet } from './ui.jsx';
@@ -11,21 +10,7 @@ export default function TermsLink({ children }) {
   const nav = useNavigate();
   const loc = useLocation();
   const open = !!loc.state?.terms;
-  const link = useRef(null);
-  const wasOpen = useRef(false);
   const close = () => nav(-1);
-
-  useEffect(() => {
-    if (!open) {
-      if (wasOpen.current) link.current?.focus({ preventScroll: true });
-      wasOpen.current = false;
-      return undefined;
-    }
-    wasOpen.current = true;
-    const onKey = (e) => { if (e.key === 'Escape') nav(-1); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, nav]);
 
   function show(e) {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;   // a new tab or window, as in any link
@@ -35,7 +20,7 @@ export default function TermsLink({ children }) {
 
   return (
     <>
-      <Link to="/terms" ref={link} onClick={show}>{children}</Link>
+      <Link to="/terms" onClick={show}>{children}</Link>
       {/* outside the form's label, where a tap would also tick the box */}
       {open && createPortal(
         <Sheet open title={t("תנאי שימוש ופרטיות")} onClose={close}

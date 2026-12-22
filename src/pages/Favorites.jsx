@@ -3,19 +3,20 @@ import { Link } from 'react-router-dom';
 import { BottomNav, ListingCard, Loader, ErrorBox, Empty } from '../components/ui.jsx';
 import { fetchListings } from '../lib/api.js';
 import { errorText } from '../lib/supabase.js';
-import { useFavoriteIds } from '../lib/favorites.jsx';
+import { useFavActions } from '../lib/favorites.jsx';
 import { t } from '../lib/i18n.js';
 
 export default function Favorites() {
-  const ids = useFavoriteIds();
+  const { ids, loaded } = useFavActions();
   const [items, setItems] = useState(null);
   const [err, setErr] = useState('');
   const key = [...ids].sort().join(',');
 
   useEffect(() => {
+    if (!loaded) return;   // still asking which ones were saved
     fetchListings({ ids: [...ids], limit: 200 }).then(setItems).catch((e) => setErr(errorText(e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, loaded]);
 
   const hidden = items ? ids.size - items.length : 0;
   return (

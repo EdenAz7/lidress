@@ -12,6 +12,7 @@ import Stars from '../components/Stars.jsx';
 import { errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { ils, imgUrl, LISTING_STATUS } from '../lib/format.js';
+import { useTitle } from '../components/PageFrame.jsx';
 import { t, locale } from '../lib/i18n.js';
 
 export default function Listing() {
@@ -25,6 +26,7 @@ export default function Listing() {
 
   const [rating, setRating] = useState(null);
   const [reviews, setReviews] = useState([]);
+  useTitle(l?.title);
 
   useEffect(() => { fetchListing(id).then(setL).catch((e) => setErr(errorText(e))); }, [id]);
   useEffect(() => {

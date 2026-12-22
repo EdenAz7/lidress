@@ -8,10 +8,11 @@ const FavCtx = createContext(null);
 export function FavoritesProvider({ children }) {
   const { user } = useAuth();
   const [ids, setIds] = useState(new Set());
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (!user) { setIds(new Set()); return; }
-    supabase.from('favorites').select('listing_id').then(({ data }) => setIds(new Set((data || []).map((r) => r.listing_id))));
+    supabase.from('favorites').select('listing_id').then(({ data }) => { setIds(new Set((data || []).map((r) => r.listing_id))); setLoaded(true); });
   }, [user]);
 
   const toggle = useCallback(async (listingId) => {
@@ -27,7 +28,7 @@ export function FavoritesProvider({ children }) {
     return true;
   }, [ids, user]);
 
-  return <FavCtx.Provider value={{ ids, toggle }}>{children}</FavCtx.Provider>;
+  return <FavCtx.Provider value={{ ids, toggle, loaded }}>{children}</FavCtx.Provider>;
 }
 
 // Heart button logic: guests are sent to sign in first.

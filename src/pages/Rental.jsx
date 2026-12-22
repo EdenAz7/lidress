@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
-import { TopBar, Loader, ErrorBox, Chip, Confirm } from '../components/ui.jsx';
+import { TopBar, Loader, ErrorBox, Chip, Confirm, PhotoView } from '../components/ui.jsx';
 import ReportSheet from '../components/ReportSheet.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { RENTAL_FIELDS, sendChatPhoto, signChatPhotos } from '../lib/api.js';
@@ -69,7 +69,7 @@ export default function Rental() {
   const [photoUrls, setPhotoUrls] = useState({});
   const [sendingPhoto, setSendingPhoto] = useState(false);
   const [big, setBig] = useState(null);
-  const endRef = useRef(null);
+  const listRef = useRef(null);
   const fileRef = useRef(null);
   const chatRef = useRef(null);
   const location = useLocation();
@@ -116,7 +116,12 @@ export default function Rental() {
     return () => { supabase.removeChannel(ch); };
   }, [id, load, loadMsgs]);
 
-  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [msgs.length]);
+  // show the newest message inside the chat box, without moving the page itself
+  const ready = !!r;
+  // The chat stays on its last message, also when a photo in it finishes loading, unless she scrolled up to read
+  const atEnd = useRef(true);
+  const toEnd = () => { if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; };
+  useEffect(() => { atEnd.current = true; toEnd(); }, [msgs.length, ready]);
 
   if (err && !r) return <><TopBar title={t("הזמנה")} to="/orders" /><main className="page pad"><ErrorBox>{err}</ErrorBox></main></>;
   if (!r) return <Loader />;
@@ -224,21 +229,20 @@ export default function Rental() {
         <section className="chat" aria-label={t("צ׳אט")} id="chat" ref={chatRef}>
           <h2 className="h2">{t("צ׳אט עם")} {other?.first_name}</h2>
           {!PAID.includes(r.status) && <p className="muted small">{t("מספרי טלפון וקישורים מוסתרים עד התשלום. גם בתמונות לא שולחים פרטי קשר.")}</p>}
-          <div className="msgs">
+          <div className="msgs" ref={listRef} onScroll={(e) => { const b = e.currentTarget; atEnd.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40; }} tabIndex={0} role="log" aria-label={t("ההודעות")}>
             {msgs.length === 0 && <p className="muted small center">{t("עוד אין הודעות.")}</p>}
             {msgs.map((m) => (
               <div key={m.id} className={`bubble ${m.kind === 'staff' ? 'staff' : m.sender_id === user.id ? 'me' : 'them'}`}>
                 {m.kind === 'staff' && <b>{t("צוות LiDress")}</b>}
                 {m.image_path && (
                   <button type="button" className="bubble-photo" onClick={() => photoUrls[m.image_path] && setBig(photoUrls[m.image_path])} aria-label={t("הגדלת התמונה")}>
-                    {photoUrls[m.image_path] ? <img src={photoUrls[m.image_path]} alt={t("תמונה בצ׳אט")} loading="lazy" /> : <span className="muted small">{t("טוען תמונה…")}</span>}
+                    {photoUrls[m.image_path] ? <img src={photoUrls[m.image_path]} alt={t("תמונה בצ׳אט")} loading="lazy" onLoad={() => atEnd.current && toEnd()} /> : <span className="muted small">{t("טוען תמונה…")}</span>}
                   </button>
                 )}
                 {m.body && <span>{m.body}</span>}
                 <time>{fmtTime(m.created_at)}</time>
               </div>
             ))}
-            <div ref={endRef} />
           </div>
           <form className="chat-form" onSubmit={send}>
             {OPEN.includes(r.status) && (
@@ -263,12 +267,7 @@ export default function Rental() {
         busy={busy} onConfirm={run} onCancel={() => setAsk(null)} />
       <CancelSheet open={ask === 'cancel'} r={r} isOwner={isOwner} onClose={() => setAsk(null)} onDone={() => { setAsk(null); load(); }} />
       <DisputeSheet open={ask === 'dispute'} r={r} isOwner={isOwner} onClose={() => setAsk(null)} onDone={() => { setAsk(null); load(); }} />
-      {big && (
-        <div className="overlay photo-view" onClick={() => setBig(null)} role="dialog" aria-label={t("תמונה")}>
-          <img src={big} alt={t("תמונה בצ׳אט")} />
-          <button type="button" className="icon-btn photo-close" aria-label={t("סגירה")} onClick={() => setBig(null)}><Icon name="close" /></button>
-        </div>
-      )}
+      <PhotoView src={big} alt={t("תמונה בצ׳אט")} onClose={() => setBig(null)} />
       <ReportSheet open={report} onClose={() => setReport(false)} targetType="rental" targetId={r.id} title={t("דיווח על ההזמנה")} />
     </>
   );

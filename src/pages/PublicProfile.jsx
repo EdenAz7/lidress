@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { TopBar, ListingCard, Loader, ErrorBox, Empty } from '../components/ui.jsx';
+import { useTitle } from '../components/PageFrame.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Review from '../components/Review.jsx';
 import Stars from '../components/Stars.jsx';
@@ -38,6 +39,8 @@ export default function PublicProfile() {
       setItems(await fetchListings({ ids: (ls.data || []).map((x) => x.id), limit: 60 }));
     })().catch((e) => setErr(errorText(e)));
   }, [id]);
+
+  useTitle(p?.first_name);
 
   if (err) return <><TopBar title={t("פרופיל")} /><main className="page pad"><ErrorBox>{err}</ErrorBox></main></>;
   if (p === undefined) return <Loader />;
