@@ -86,7 +86,7 @@ export default function Settings() {
               {GROUPS.map(([g, title, text, mail]) => (
                 <tr key={g}>
                   <th scope="row">{title}{text && <span className="muted small">{text}</span>}</th>
-                  <td>{mail ? box('email', g, t("{0} במייל", [title])) : <span className="muted" aria-label={t("אין מייל")}>—</span>}</td>
+                  <td>{mail ? box('email', g, t("{0} במייל", [title])) : <><span className="muted" aria-hidden="true">—</span><span className="sr-only">{t("אין מייל")}</span></>}</td>
                   <td>{box('push', g, t("{0} לטלפון", [title]))}</td>
                 </tr>
               ))}

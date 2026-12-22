@@ -37,18 +37,20 @@ export default function HowItWorks() {
           <button type="button" role="tab" aria-selected={tab === 'rent'} className={tab === 'rent' ? 'on' : ''} onClick={() => pick('rent')}>{t('שוכרות שמלה')}</button>
           <button type="button" role="tab" aria-selected={tab === 'lend'} className={tab === 'lend' ? 'on' : ''} onClick={() => pick('lend')}>{t('משכירות שמלה')}</button>
         </div>
-        <ol className="howsteps" role="tabpanel">
-          {steps.map(([icon, title, text], i) => (
-            <li key={title} className="howstep">
-              <span className="howstep-num" aria-hidden="true">{i + 1}</span>
-              <span className="howstep-ic" aria-hidden="true"><Icon name={icon} size={22} /></span>
-              <div className="stack4">
-                <h2 className="h3">{t(title)}</h2>
-                <p className="muted">{t(text)}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <div role="tabpanel">
+          <ol className="howsteps" role="list">
+            {steps.map(([icon, title, text], i) => (
+              <li key={title} className="howstep">
+                <span className="howstep-num" aria-hidden="true">{i + 1}</span>
+                <span className="howstep-ic" aria-hidden="true"><Icon name={icon} size={22} /></span>
+                <div className="stack4">
+                  <h2 className="h3">{t(title)}</h2>
+                  <p className="muted">{t(text)}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
         {tab === 'rent'
           ? <Link to="/catalog" className="btn btn-primary btn-block">{t('למצוא שמלה')}</Link>
           : <Link to="/publish" className="btn btn-primary btn-block">{t('לפרסם שמלה')}</Link>}
