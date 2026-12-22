@@ -129,39 +129,33 @@ create trigger rentals_guard_commitment before insert on public.rentals
 insert into public.commitment_texts (kind, version, title, body, checkbox, title_en, body_en, checkbox_en, title_fr, body_fr, checkbox_fr)
 values ('owner', 1,
 'התחייבות לתשלום דרך LiDress',
-'מה אני מתחייבת: כל השכרה של שמלה לשוכרת שהגיעה אליי דרך LiDress תוזמן ותשולם רק דרך LiDress. לא אציע, לא אבקש ולא אקבל עליה תשלום מחוץ לאתר, למשל במזומן, בביט או בהעברה בנקאית.
-מי נחשבת שוכרת שהגיעה דרך LiDress: מי ששלחה לי דרך האתר בקשת השכרה או הודעה, או מי שאני יודעת שמצאה אותי בעקבות שמלה שפרסמתי כאן.
-לכמה זמן: ההתחייבות חלה גם על השכרות נוספות לאותה שוכרת, במשך 12 חודשים מהפנייה האחרונה שלה אליי דרך האתר.
-מה נשאר מותר לי: לפרסם ולהשכיר את השמלות שלי גם במקומות אחרים, לנשים שלא הגיעו אליי דרך LiDress. ההתחייבות לא חלה על מי שכבר שכרה ממני לפני שפנתה אליי דרך האתר.
-אם אפר את ההתחייבות: אשלם ל-LiDress פיצוי מוסכם בגובה העמלה שהייתה משולמת על אותה השכרה אילו נעשתה דרך האתר. כיום העמלה היא 18% מדמי ההשכרה, בלי הפיקדון.
-הסרת שמלות והשעיה: אם יש חשד סביר להפרה, LiDress תודיע לי ותיתן לי 3 ימי עסקים להגיב. אם יתברר שהפרתי, היא תוכל להסיר את השמלות שלי או להשעות את החשבון. הזמנות שכבר שולמו דרך האתר ימשיכו כרגיל.
+'מה אני מתחייבת: כל השכרה של שמלה לשוכרת שפנתה אליי דרך LiDress תוזמן ותשולם רק דרך LiDress. לא אציע, לא אבקש ולא אקבל עליה תשלום מחוץ לאתר, למשל במזומן, בביט או בהעברה בנקאית.
+על אילו השכרות זה חל: כל השכרה ששוכרת פנתה אליי לגביה דרך האתר, בבקשת השכרה או בהודעה. ההתחייבות לא חלה על השכרות אחרות.
+מה נשאר מותר לי: לפרסם ולהשכיר את השמלות שלי גם במקומות אחרים, לנשים שלא פנו אליי דרך LiDress.
+אם אפר את ההתחייבות: אם יש חשד סביר להפרה, LiDress תודיע לי ותיתן לי 3 ימי עסקים להגיב. אם יתברר שהפרתי, היא תוכל להסיר את השמלות שלי או להשעות את החשבון. הזמנות שכבר שולמו דרך האתר ימשיכו כרגיל.
 אם יש תקלה בתשלום: אפנה לתמיכה של LiDress ואפעל לפי ההנחיות שאקבל, וזה לא ייחשב הפרה.',
-'קראתי ואני מתחייבת: השכרות לשוכרות שהגיעו אליי דרך LiDress ישולמו רק דרך האתר. אם אפר זאת, אשלם פיצוי בגובה העמלה על אותה השכרה.',
+'קראתי ואני מתחייבת: השכרות לשוכרות שפנו אליי דרך LiDress ישולמו רק דרך האתר. אם אפר זאת, LiDress תוכל להסיר את השמלות שלי או להשעות את החשבון.',
 'Commitment to payment through LiDress',
-'What I commit to: Every rental of a dress to a renter who came to me through LiDress will be booked and paid only through LiDress. I will not offer, ask for or accept payment for it outside the site, for example in cash, by Bit or by bank transfer.
-Who counts as a renter who came through LiDress: Anyone who sent me a rental request or a message through the site, or who I know found me because of a dress I listed here.
-For how long: The commitment also covers further rentals to the same renter, for 12 months from the last time she contacted me through the site.
-What I can still do: List and rent out my dresses elsewhere, to women who did not come to me through LiDress. The commitment does not cover anyone who had already rented from me before she contacted me through the site.
-If I break the commitment: I will pay LiDress agreed compensation equal to the commission that would have been paid on that rental had it been made through the site. The commission is currently 18% of the rental price, not including the deposit.
-Removing dresses and suspension: If there is a reasonable suspicion of a breach, LiDress will notify me and give me 3 business days to respond. If it turns out that I broke the commitment, it may remove my dresses or suspend my account. Bookings already paid through the site will go ahead as usual.
+'What I commit to: Every rental of a dress to a renter who contacted me through LiDress will be booked and paid only through LiDress. I will not offer, ask for or accept payment for it outside the site, for example in cash, by Bit or by bank transfer.
+Which rentals this covers: Every rental a renter contacted me about through the site, in a rental request or a message. The commitment does not cover other rentals.
+What I can still do: List and rent out my dresses elsewhere, to women who did not contact me through LiDress.
+If I break the commitment: If there is a reasonable suspicion of a breach, LiDress will notify me and give me 3 business days to respond. If it turns out that I broke the commitment, it may remove my dresses or suspend my account. Bookings already paid through the site will go ahead as usual.
 If there is a payment problem: I will contact LiDress support and follow the instructions I receive, and this will not count as a breach.',
-'I have read this and I commit: rentals to renters who came to me through LiDress will be paid only through the site. If I break this, I will pay compensation equal to the commission on that rental.',
+'I have read this and I commit: rentals to renters who contacted me through LiDress will be paid only through the site. If I break this, LiDress may remove my dresses or suspend my account.',
 'Engagement de paiement via LiDress',
-'Ce à quoi je m''engage : Toute location d''une robe à une locataire venue à moi via LiDress sera réservée et payée uniquement via LiDress. Je ne proposerai, ne demanderai et n''accepterai aucun paiement en dehors du site, par exemple en espèces, par Bit ou par virement bancaire.
-Qui est une locataire venue via LiDress : Toute personne qui m''a envoyé une demande de location ou un message via le site, ou dont je sais qu''elle m''a trouvée grâce à une robe que j''ai publiée ici.
-Pendant combien de temps : L''engagement couvre aussi les locations suivantes à la même locataire, pendant 12 mois à compter de son dernier contact avec moi via le site.
-Ce que je peux toujours faire : Publier et louer mes robes ailleurs, à des femmes qui ne sont pas venues à moi via LiDress. L''engagement ne concerne pas celles qui avaient déjà loué chez moi avant de me contacter via le site.
-Si je ne respecte pas l''engagement : Je paierai à LiDress une indemnité convenue égale à la commission qui aurait été versée pour cette location si elle avait été faite via le site. La commission est actuellement de 18 % du prix de la location, hors caution.
-Retrait des robes et suspension : En cas de soupçon raisonnable de manquement, LiDress m''en informera et me laissera 3 jours ouvrés pour répondre. S''il s''avère que je n''ai pas respecté l''engagement, LiDress pourra retirer mes robes ou suspendre mon compte. Les réservations déjà payées via le site se poursuivront normalement.
+'Ce à quoi je m''engage : Toute location d''une robe à une locataire qui m''a contactée via LiDress sera réservée et payée uniquement via LiDress. Je ne proposerai, ne demanderai et n''accepterai aucun paiement en dehors du site, par exemple en espèces, par Bit ou par virement bancaire.
+Quelles locations sont concernées : Toute location pour laquelle une locataire m''a contactée via le site, par une demande de location ou un message. L''engagement ne concerne pas les autres locations.
+Ce que je peux toujours faire : Publier et louer mes robes ailleurs, à des femmes qui ne m''ont pas contactée via LiDress.
+Si je ne respecte pas l''engagement : En cas de soupçon raisonnable de manquement, LiDress m''en informera et me laissera 3 jours ouvrés pour répondre. S''il s''avère que je n''ai pas respecté l''engagement, LiDress pourra retirer mes robes ou suspendre mon compte. Les réservations déjà payées via le site se poursuivront normalement.
 En cas de problème de paiement : Je contacterai l''assistance de LiDress et suivrai ses instructions, et cela ne sera pas considéré comme un manquement.',
-'J''ai lu et je m''engage : les locations aux locataires venues à moi via LiDress seront payées uniquement via le site. Sinon, je paierai une indemnité égale à la commission sur cette location.'),
+'J''ai lu et je m''engage : les locations aux locataires qui m''ont contactée via LiDress seront payées uniquement via le site. Sinon, LiDress pourra retirer mes robes ou suspendre mon compte.'),
 ('renter', 1,
 'תשלום דרך LiDress', '',
-'אני מתחייבת לשלם על ההשכרה הזאת, ועל השכרות נוספות מאותה משכירה ב-12 החודשים הקרובים, רק דרך LiDress ולא ישירות למשכירה.',
+'אני מתחייבת לשלם על ההשכרה הזאת רק דרך LiDress ולא ישירות למשכירה.',
 'Payment through LiDress', '',
-'I commit to paying for this rental, and for any further rentals from the same owner in the next 12 months, only through LiDress and not directly to the owner.',
+'I commit to paying for this rental only through LiDress and not directly to the owner.',
 'Paiement via LiDress', '',
-'Je m''engage à payer cette location, ainsi que toute autre location auprès de la même propriétaire au cours des 12 prochains mois, uniquement via LiDress et non directement à la propriétaire.')
+'Je m''engage à payer cette location uniquement via LiDress et non directement à la propriétaire.')
 on conflict (kind, version) do update set
   title = excluded.title, body = excluded.body, checkbox = excluded.checkbox,
   title_en = excluded.title_en, body_en = excluded.body_en, checkbox_en = excluded.checkbox_en,

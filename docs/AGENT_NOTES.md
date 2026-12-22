@@ -132,6 +132,8 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   active = false: nothing is shown or required until `update public.commitment_texts set active = true
   where version = 1;`. Run that only after Eden says the lawyer approved it, and only once real payments
   work. Changes to the draft: edit commitments.sql and run it again. After activation: a new version.
+  Eden's decision (2026-12-22): breaking it means removal/suspension only, no payment; it covers only the
+  rental the renter contacted her about through the site (no 12 months); ticked for every dress; the renter commits too.
   Lawyer's document: https://claude.ai/artifact/PCb3NtgyQxWCJzLqUDAqmC (keep its wording the same as the SQL).
 
 ## 9. Gotchas
