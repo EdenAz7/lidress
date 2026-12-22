@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import Calendar, { rangeHasBusy } from '../components/Calendar.jsx';
 import { TopBar, Loader, ErrorBox } from '../components/ui.jsx';
+import TermsLink from '../components/TermsLink.jsx';
 import { fetchListing, fetchBusy } from '../lib/api.js';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -105,7 +106,7 @@ export default function Book() {
             </label>
             <label className="check">
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-              <span>{t("קראתי ואני מסכימה ל")}<Link to="/terms">{t("תנאי ההשכרה ומדיניות הביטול")}</Link>{commit && <>. {commit.checkbox}</>}</span>
+              <span>{t("קראתי ואני מסכימה ל")}<TermsLink>{t("תנאי ההשכרה ומדיניות הביטול")}</TermsLink>{commit && <>. {commit.checkbox}</>}</span>
             </label>
           </>
         )}

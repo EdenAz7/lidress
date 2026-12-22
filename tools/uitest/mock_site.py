@@ -295,7 +295,24 @@ async def commitment_checks(pg, base):
         await fill_dress(pg, base); await pg.screenshot(path=f'{OUT}/{lg}_commit_full.png', full_page=True)
         print(lg, 'commit:', (await pg.locator('.commit').inner_text())[:60].replace('\n', ' / '))
 
-# Reading the terms in the middle of signing up must not clear the form (email sign-up and the step after Google).
+# Reading the terms in the middle of a form must not clear it: email sign-up, the step after Google, a rental request.
+async def terms_keep_form(pg, name, w):
+    state = "[...document.querySelectorAll('main input, main textarea')].map(i => i.type === 'checkbox' ? i.checked : i.value).join('|') + (document.querySelector('.sumrow strong')?.innerText || '')"
+    before, link, sheet, res = await pg.evaluate(state), pg.locator('.check a'), pg.locator('.sheet'), {}
+    async def closed(how):
+        await pg.wait_for_timeout(300)
+        res[how] = await sheet.count() == 0 and await pg.evaluate(state) == before
+    await link.click(); await pg.wait_for_timeout(300); await shot(pg, f'terms_open_{name}')
+    res['opened'] = await sheet.count() == 1 and await sheet.locator('.bullets li').count() == 3
+    await sheet.locator('p').nth(1).click()
+    res['tap inside keeps it open'] = await sheet.count() == 1
+    await sheet.locator('.sheet-foot button').click(); await closed('button')
+    await link.click(); await pg.wait_for_timeout(200); await pg.go_back(); await closed('phone back')
+    await link.click(); await pg.wait_for_timeout(200); await pg.keyboard.press('Escape'); await closed('escape')
+    await link.click(); await pg.wait_for_timeout(200); await pg.mouse.click(w / 2, 10); await closed('tap outside')
+    await shot(pg, f'terms_after_{name}')
+    print('terms over the form', name, 'OK' if all(res.values()) else 'FAIL', res, '| kept:', before)
+
 async def signup_checks(b, base):
     async def open_page(session, w=390, h=844, lang='he'):
         ctx = await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=1)
@@ -319,21 +336,17 @@ async def signup_checks(b, base):
             await pg.locator('input[type=email]').fill('a@b.co'); await pg.locator('input[type=password]').fill('abcdef1')
         await pg.locator('input[autocomplete=given-name]').fill('נועה'); await pg.locator('input[autocomplete=address-level2]').fill('חיפה')
         await pg.locator('input[type=tel]').fill('050-1234567'); await pg.locator('.check input').nth(1).check()
-        state = "[...document.querySelectorAll('form input')].map(i => i.type === 'checkbox' ? i.checked : i.value).join('|')"
-        before, link, sheet, res = await pg.evaluate(state), pg.locator('.check a'), pg.locator('.sheet'), {}
-        async def closed(how):
-            await pg.wait_for_timeout(300)
-            res[how] = await sheet.count() == 0 and await pg.evaluate(state) == before
-        await link.click(); await pg.wait_for_timeout(300); await shot(pg, f'signup_terms_{name}')
-        res['opened'] = await sheet.count() == 1 and await sheet.locator('.bullets li').count() == 3
-        await sheet.locator('p').nth(1).click()
-        res['tap inside keeps it open'] = await sheet.count() == 1
-        await sheet.locator('.sheet-foot button').click(); await closed('button')
-        await link.click(); await pg.wait_for_timeout(200); await pg.go_back(); await closed('phone back')
-        await link.click(); await pg.wait_for_timeout(200); await pg.keyboard.press('Escape'); await closed('escape')
-        await link.click(); await pg.wait_for_timeout(200); await pg.mouse.click(w / 2, 10); await closed('tap outside')
-        await shot(pg, f'signup_after_{name}')
-        print('signup', name, 'OK' if all(res.values()) else 'FAIL', res)
+        await terms_keep_form(pg, name, w)
+        await ctx.close()
+    for name, w, h, lang in [('book', 390, 844, 'he'), ('book_desk', 1366, 860, 'he'), ('book_en', 390, 844, 'en')]:
+        ctx, pg = await open_page(False, w, h, lang)
+        await pg.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        await pg.goto(base + '#/catalog'); await pg.goto(base + '#/d/' + LISTINGS[0]['id'] + '/book'); await pg.reload(); await pg.wait_for_timeout(900)
+        await pg.locator('.cal-head button').nth(1).click()   # next month: all its days are open
+        days = pg.locator('.cal-grid button:not([disabled])')
+        await days.nth(9).click(); await days.nth(11).click()
+        await pg.locator('main textarea').fill('האירוע בערב'); await pg.locator('.check input').check()
+        await terms_keep_form(pg, name, w)
         await ctx.close()
 
 async def main():
