@@ -110,7 +110,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 ## 7. Testing in the browser
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
-  the screenshots (UITEST_ONLY=commit runs only the commitment checks; phone 390×844 and desktop 1366×860, Hebrew and English).
+  the screenshots (UITEST_ONLY=commit runs only the commitment checks, UITEST_ONLY=signup only the sign-up ones; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.
 - Don't submit forms on the live site that send real emails or notifications unless Eden asked.

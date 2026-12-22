@@ -295,6 +295,47 @@ async def commitment_checks(pg, base):
         await fill_dress(pg, base); await pg.screenshot(path=f'{OUT}/{lg}_commit_full.png', full_page=True)
         print(lg, 'commit:', (await pg.locator('.commit').inner_text())[:60].replace('\n', ' / '))
 
+# Reading the terms in the middle of signing up must not clear the form (email sign-up and the step after Google).
+async def signup_checks(b, base):
+    async def open_page(session, w=390, h=844, lang='he'):
+        ctx = await b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=1)
+        await ctx.route('https://test.supabase.co/**', handle)
+        await ctx.route('wss://test.supabase.co/**', lambda r: r.abort())
+        async def no_terms(route):   # signed in with Google, before the details step
+            if route.request.method == 'OPTIONS': return await route.fallback()
+            await route.fulfill(status=200, content_type='application/json', headers={'access-control-allow-origin': '*'},
+                                body=json.dumps({'phone': None, 'marketing_opt_in': False, 'staff_role': None, 'suspended_at': None, 'suspended_reason': None, 'terms_accepted_at': None, 'email_off': [], 'push_off': []}))
+        if session: await ctx.route('**/rest/v1/profile_private*', no_terms)
+        pg = await ctx.new_page()
+        await pg.goto(base)
+        await pg.evaluate("l => { localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', l); }", lang)
+        if session: await pg.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        return ctx, pg
+    for name, session, w, h, lang in [('phone', False, 390, 844, 'he'), ('desk', False, 1366, 860, 'he'), ('en', False, 390, 844, 'en'), ('google', True, 390, 844, 'he')]:
+        ctx, pg = await open_page(session, w, h, lang)
+        await pg.goto(base + '#/catalog'); await pg.goto(base + ('#/welcome' if session else '#/login')); await pg.reload(); await pg.wait_for_timeout(900)
+        if not session:
+            await pg.locator('[role=tab]').nth(1).click()
+            await pg.locator('input[type=email]').fill('a@b.co'); await pg.locator('input[type=password]').fill('abcdef1')
+        await pg.locator('input[autocomplete=given-name]').fill('נועה'); await pg.locator('input[autocomplete=address-level2]').fill('חיפה')
+        await pg.locator('input[type=tel]').fill('050-1234567'); await pg.locator('.check input').nth(1).check()
+        state = "[...document.querySelectorAll('form input')].map(i => i.type === 'checkbox' ? i.checked : i.value).join('|')"
+        before, link, sheet, res = await pg.evaluate(state), pg.locator('.check a'), pg.locator('.sheet'), {}
+        async def closed(how):
+            await pg.wait_for_timeout(300)
+            res[how] = await sheet.count() == 0 and await pg.evaluate(state) == before
+        await link.click(); await pg.wait_for_timeout(300); await shot(pg, f'signup_terms_{name}')
+        res['opened'] = await sheet.count() == 1 and await sheet.locator('.bullets li').count() == 3
+        await sheet.locator('p').nth(1).click()
+        res['tap inside keeps it open'] = await sheet.count() == 1
+        await sheet.locator('.sheet-foot button').click(); await closed('button')
+        await link.click(); await pg.wait_for_timeout(200); await pg.go_back(); await closed('phone back')
+        await link.click(); await pg.wait_for_timeout(200); await pg.keyboard.press('Escape'); await closed('escape')
+        await link.click(); await pg.wait_for_timeout(200); await pg.mouse.click(w / 2, 10); await closed('tap outside')
+        await shot(pg, f'signup_after_{name}')
+        print('signup', name, 'OK' if all(res.values()) else 'FAIL', res)
+        await ctx.close()
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
@@ -312,6 +353,8 @@ async def main():
         await pg.goto(base + '#/'); await pg.reload(); await pg.wait_for_timeout(1500)
         if os.environ.get('UITEST_ONLY') == 'commit':   # only the commitment checks (faster while working on them)
             await commitment_checks(pg, base); print('ERRORS', errs[:10]); return await b.close()
+        await signup_checks(b, base)
+        if os.environ.get('UITEST_ONLY') == 'signup': print('ERRORS', errs[:10]); return await b.close()
         await shot(pg, 'he_home')
         print('home: how buttons', await pg.locator('a[href="#/how"]').count(), 'globe', await pg.locator('.langsw-btn').count(), 'chats badge', await pg.locator('.homebar a[href="#/chats"] .dot-count').inner_text())
         await pg.locator('.homebar .langsw-btn').click(); await pg.wait_for_timeout(200); await shot(pg, 'he_lang_menu')

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ErrorBox } from '../components/ui.jsx';
+import TermsLink from '../components/TermsLink.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { CITIES, validPhone } from '../lib/format.js';
@@ -52,7 +53,7 @@ export default function Welcome() {
         <datalist id="cities3">{CITIES.map((c) => <option key={c} value={c} />)}</datalist>
         <label className="check">
           <input type="checkbox" checked={f.terms} onChange={(e) => setF({ ...f, terms: e.target.checked })} />
-          <span>{t("קראתי ואני מאשרת את")} <Link to="/terms">{t("תנאי השימוש, מדיניות הפרטיות וכללי הקהילה")}</Link> {t("(חובה)")}</span>
+          <span>{t("קראתי ואני מאשרת את")} <TermsLink>{t("תנאי השימוש, מדיניות הפרטיות וכללי הקהילה")}</TermsLink> {t("(חובה)")}</span>
         </label>
         <label className="check">
           <input type="checkbox" checked={f.marketing} onChange={(e) => setF({ ...f, marketing: e.target.checked })} />

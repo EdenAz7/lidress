@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { TopBar, ErrorBox } from '../components/ui.jsx';
+import TermsLink from '../components/TermsLink.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { CITIES, validPhone } from '../lib/format.js';
 import { GOOGLE_LOGIN } from '../config.js';
@@ -113,7 +114,7 @@ export default function Login() {
             <>
               <label className="check">
                 <input type="checkbox" checked={f.terms} onChange={set('terms')} />
-                <span>{t("קראתי ואני מאשרת את")} <Link to="/terms">{t("תנאי השימוש, מדיניות הפרטיות וכללי הקהילה")}</Link> {t("(חובה)")}</span>
+                <span>{t("קראתי ואני מאשרת את")} <TermsLink>{t("תנאי השימוש, מדיניות הפרטיות וכללי הקהילה")}</TermsLink> {t("(חובה)")}</span>
               </label>
               <label className="check">
                 <input type="checkbox" checked={f.marketing} onChange={set('marketing')} />
