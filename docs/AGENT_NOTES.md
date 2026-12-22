@@ -1,0 +1,136 @@
+# LiDress – working notes for Claude
+
+(מסמך עבודה טכני ל-Claude. ההוראות הכלליות נמצאות בהוראות הפרויקט ב-Claude, וב-README.md.)
+
+Read this file and README.md at the start of every task. Update this file when a fact here changes
+(a new migration, a new tool, a new decision, a new gotcha).
+
+## 1. What it is
+LiDress Showroom: peer-to-peer rental of event dresses in Israel. Owners list dresses, renters request
+dates, the owner approves, the renter pays, they meet for the handover, the renter returns, the owner
+confirms. Site: https://li-dress.com (GitHub Pages, behind an "under construction" gate with an access code).
+Owner of the project: Eden Azulay (the only one who sends tasks). He reads Hebrew; answer him in Hebrew,
+in the masculine. The site speaks to its users in the feminine.
+
+## 2. Stack and layout
+- React 18 + Vite 5 + react-router-dom 6 (HashRouter, base './'), @supabase/supabase-js 2. No TypeScript.
+- `src/config.js`: SUPABASE_URL, SUPABASE_KEY (publishable key, not a secret), GOOGLE_LOGIN (true),
+  SUPPORT_EMAIL, INSTAGRAM_URL. tools/deploy.sh refuses to run if it doesn't point at the live project.
+- `src/pages/*` public pages; `src/pages/admin/*` the admin (Hebrew only, `dir="rtl"`); `src/components/*`;
+  `src/lib/*` (supabase, auth, api, format, notifications, push, install, i18n, admin).
+- `public/sw.js` service worker (network-first cache + push handlers), `public/manifest.webmanifest`, `public/CNAME`.
+- `src/styles.css` (site), `src/admin.css` (admin). Use logical CSS properties (inset-inline-start/end,
+  margin-inline…) so English/French (LTR) work; `[dir="ltr"]` overrides sit at the end of styles.css.
+
+## 3. Database (Supabase project "lidress", ref tbqlrlnftwwufwmdmybt)
+- Migrations in `supabase/`, run in the order of `supabase/migrations.txt`. Every file must be safe to run
+  again (create or replace, if not exists, drop … if exists then create). Add new work as a NEW file and
+  list it in migrations.txt and in README.md.
+- Each migration has a self-test `supabase/selftest_<name>.sql`: one DO block that creates users in
+  auth.users, switches role (`set local role authenticated`/`anon`), sets `request.jwt.claims`, checks
+  through the real permissions, and ALWAYS ends with `raise exception 'SELFTEST <NAME> OK: …'` so everything
+  rolls back. Failures raise 'FAIL: …'.
+- Security model: RLS on every table; writes that need rules go through `security definer` functions with
+  `set search_path = public`; the auto-grant option is OFF, so every new table/function needs explicit
+  `revoke … from public, anon` / `grant … to authenticated` (and `to service_role` for what Edge Functions
+  read). Staff roles in profile_private.staff_role: manager / service / finance / content;
+  `public.require_staff(array[...])`, `public.is_staff(...)`, `public.audit(action, type, id, reason, before, after)`.
+- Key tables: profiles, profile_private (phone, lang, staff_role, terms…), listings (+listing_images, sizes
+  text[]), rentals (snapshot jsonb keeps the terms; listing_id is nullable, on delete set null), messages
+  (body or image_path), notifications (meta jsonb, emailed_at, pushed_at), rental_events, reviews,
+  rental_photos, rental_secrets (handover code), reports, support_tickets, push_subscriptions, push_keys,
+  chat_reads, email_templates (he + _en/_fr columns), site_settings (maintenance, preview_code, banner),
+  admin_audit (append-only).
+- Storage buckets: listing-images (public), rental-photos (private), chat-images (private), site-assets.
+- Local test: `cd tools/dbtest && npm install && node run.mjs` (PGlite + tools/dbtest/stub.sql). Must print
+  PASS for every self-test before anything goes live.
+
+### Running SQL on the live database (no connector has access to this project)
+The Supabase connector in Claude is linked to Eden's OTHER account and gets "permission denied" here.
+Use the Supabase dashboard in Eden's Chrome (Claude in Chrome):
+1. Push the SQL file to GitHub first.
+2. Open https://supabase.com/dashboard/project/tbqlrlnftwwufwmdmybt/sql/new
+3. In the page: `const r = await fetch('https://raw.githubusercontent.com/EdenAz7/lidress/<commit>/supabase/<file>.sql');
+   window.monaco.editor.getModels()[0].setValue(await r.text())`, then click "Run".
+4. A "Potential issue detected / destructive operations" dialog appears for any DROP: it is fine to confirm
+   when the drops are of policies/constraints/triggers/functions that the same file re-creates. If the file
+   deletes data (DELETE, TRUNCATE, DROP TABLE, DROP COLUMN), ask Eden first.
+5. Read the result from the page text ("Success. No rows returned" or "Failed to run sql query: ERROR: …").
+   Self-tests show their OK message as an error – that is the pass.
+6. Leaving the editor with text in it triggers a "Leave site?" dialog: navigate with force.
+7. Run ALL self-tests on the live database after any migration (selftest.sql, selftest_admin.sql,
+   selftest_features.sql, selftest_more.sql, and newer ones). Note: the admin self-test's comment line also
+   contains its OK text; read the "Failed to run sql query" line.
+
+## 4. Edge Functions (deployed from the dashboard)
+- `send-email`: emails from support@li-dress.com through Resend. Secret RESEND_API_KEY (set in Supabase).
+  Called by the database with {"id": notification id} (kinds that have an enabled email_templates row) or
+  {"ticket": id}. Picks the template in the user's language (profile_private.lang). Verify JWT: OFF.
+- `send-push`: Web Push. {"action":"key"} returns the public VAPID key (creates the key pair on first use in
+  push_keys); {"id": notification id} pushes to the user's devices, in her language. Verify JWT: OFF.
+- Update an existing function: Edge Functions → the function → Code → set the editor (monaco) to the file
+  fetched from raw.githubusercontent.com at a commit → "Deploy updates" → confirm. Close Supabase popups
+  first (they can cover the button).
+- New function: /functions/new → editor → name field at the bottom → "Deploy function" → then Settings →
+  turn OFF "Verify JWT" if the database or the site calls it without a user token → Save.
+- Test: fetch the function URL from the page (CORS allows it).
+
+## 5. Publishing the site
+`bash tools/deploy.sh "<message>"` from the repo root: builds, commits and pushes main, publishes dist/ to
+gh-pages (keeps the old preview/ folder there), and checks that gh-pages serves the new build.
+Git identity: EdenAz7 <EdenAz7@users.noreply.github.com>. A "push negotiation failed" warning is harmless.
+Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz7.github.io), HTTPS enforced.
+
+## 6. Languages (he / en / fr)
+- Write texts in Hebrew in the code, wrapped in `t()` from `src/lib/i18n.js`:
+  `t('טקסט')`, `t('שלום {name}', { name })`, `t('{0} אישרה', [name])`.
+- Add every new text to BOTH `src/i18n/en.json` and `src/i18n/fr.json` (key = the Hebrew text).
+  Check with `cd tools/i18n && npm install && node collect.mjs` → must say "missing a translation: 0"
+  (writes tools/i18n/missing.json otherwise). `node wrap.mjs --write <files>` wraps bare Hebrew in t().
+- Texts kept in a variable and shown with t(variable) are not found by collect.mjs: add the file to its
+  list (HowItWorks.jsx, Support.jsx, A11yMenu.jsx are there now).
+- Data values stay Hebrew in the database (event types, sizes, lengths, colors, sleeves, conditions,
+  cities): never translate the value; display with `t(value)`. Cities are not translated.
+- Changing language stores it (localStorage lidress_lang + set_my_lang) and reloads the page, so t() at
+  module level is fine. Dates/money use `locale` from i18n.js. The admin stays Hebrew.
+- Server error messages (raise exception '…') pass through t() in errorText: add new messages to the
+  dictionaries too (collect.mjs picks up those without %).
+- Notifications are saved in Hebrew; in en/fr the site rebuilds them from notifications.meta
+  (src/lib/notifications.jsx TEXT) and send-push has the same table. A new notification kind needs both.
+
+## 7. Testing in the browser
+- Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
+  Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
+  the screenshots (phone 390×844 and desktop 1366×860, Hebrew and English).
+- Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
+  Chrome, then check. After testing in English, switch the browser back to Hebrew.
+- Don't submit forms on the live site that send real emails or notifications unless Eden asked.
+
+## 8. Decisions that override the spec (LiDress_Master_v3.1)
+- Swipe: left (toward the heart) saves, right skips.
+- Event types: ערב, כלה, בת מצווה, שושבינה (Eden added שושבינה).
+- A dress can have up to 5 sizes. Sample dresses were removed.
+- Price per event includes 5 business days (Friday and Saturday not counted) + price per extra business
+  day. If the renter returns it after dry cleaning she gets 2 extra business days free.
+- LiDress commission 18%. Payments are NOT real yet (a "test payment" button); deposit is shown as a card hold.
+- Handover with a 4-digit code the renter gives the owner (5 tries); photos at handover and return;
+  after "returned", the owner has 48 hours to confirm or open a review; ratings within 14 days.
+- Sign-in: email + password, and Google (Google Cloud project "LiDress" on edenaz31@gmail.com, app
+  published to production). SMS login not built yet: Eden has to choose a provider (Twilio is built into
+  Supabase, about $0.26 per message to Israel; an Israeli provider needs the Send SMS hook) and open the account.
+- Support: form → support_tickets (S-1001…) → email to support@li-dress.com (Zoho mailbox) + confirmation;
+  admin screen "פניות שירות". Instagram: instagram.com/lidress.showroom. No WhatsApp.
+- Accessibility menu on every page; statement at /accessibility still needs the coordinator's name and phone.
+- Terms of use, rental terms, cancellation policy and privacy: to be decided with Eden in a dedicated
+  sitting (with a lawyer). Don't write final legal text.
+- Admin: permanent dress deletion (manager only, reason sent to the owner; blocked while a rental is
+  approved/paid). A dress with any open rental can't be deleted by anyone (database trigger).
+
+## 9. Gotchas
+- `supabase.rpc(...)` / query builders are lazy: without `await` or `.then()` nothing is sent.
+- PostgREST embeds of profiles from listings must name the FK: `owner:profiles!listings_owner_id_fkey(...)`.
+- In dashboard fields, select-all doesn't always clear text: click, End, Backspace × n, then type.
+- Never deploy if any local or live self-test fails.
+- The "Gaps" doc ("LiDress – מה חסר לפי האפיון", https://claude.ai/artifact/GfZH4Ju8kCzevWc8duNJYR) is a Claude
+  Doc: read it with the Docs tools, update the "מצב" of the rows a task changed (בוצע / חלקי / חסר / שלב 2),
+  and add a row for new work that isn't listed.

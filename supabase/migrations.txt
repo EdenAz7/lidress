@@ -1,0 +1,8 @@
+# Order to run the database files (each one is safe to run again).
+schema.sql
+admin.sql
+sizes.sql
+site.sql
+features.sql
+email.sql
+more.sql

@@ -1,0 +1,266 @@
+# Browser test of the site against a simulated Supabase (no real data is touched).
+# 1) bash tools/uitest/build_mock.sh   (builds the site with a test config into /tmp/mockdist)
+# 2) python3 tools/uitest/mock_site.py (opens pages in headless Chrome, prints checks, saves screenshots to /tmp/uitest)
+# Extend handle() with the tables and functions a new feature uses, and main() with its checks.
+import os
+DIST = os.environ.get('MOCK_DIST', '/tmp/mockdist')
+OUT = os.environ.get('UITEST_OUT', '/tmp/uitest')
+os.makedirs(OUT, exist_ok=True)
+import asyncio, json, time, http.server, threading, functools, urllib.parse
+from playwright.async_api import async_playwright
+
+PORT = 8774
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), functools.partial(Quiet, directory=DIST))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+U = '11111111-1111-1111-1111-111111111111'
+O = '22222222-2222-2222-2222-222222222222'
+R = '33333333-3333-3333-3333-333333333333'
+ROLE = {'v': 'manager'}
+def listing(i, img, title, hidden=None, sample=False, status='active'):
+    return {'id': f'00000000-0000-0000-0000-00000000000{i}', 'owner_id': O, 'title': title, 'description': 'תיאור לדוגמה.',
+            'category': 'ערב', 'size': '36', 'sizes': ['36', '38', '40'], 'color': 'ורוד', 'length': 'מקסי', 'condition': 'כמו חדשה', 'price_event': 450,
+            'price_extra_day': 60, 'deposit': 500, 'cleaning': 'included', 'city': 'רמת גן', 'area_note': None, 'buffer_days': 1,
+            'status': status, 'is_sample': sample, 'hidden_at': hidden, 'hidden_reason': 'תמונה לא מתאימה' if hidden else None,
+            'created_at': '2026-12-10T10:00:00Z', 'listing_images': [{'url': f'samples/{img}.jpg', 'position': 0}],
+            'owner': {'first_name': 'נועה', 'city': 'רמת גן'}}
+LISTINGS = [listing(1, 'd_pink', 'שמלת פוקסיה'), listing(2, 'd_silver', 'שמלת ערב נוצצת', sample=True),
+            listing(3, 'd_champ', 'שמלת סאטן שמפניה', hidden='2026-12-13T09:00:00Z'), listing(4, 'd_mauve', 'שמלת מוקה', status='paused')]
+def rental(id_, code, status):
+    return {'id': id_, 'code': code, 'listing_id': LISTINGS[0]['id'], 'renter_id': R, 'owner_id': O, 'start_date': '2027-01-22', 'end_date': '2027-01-24',
+            'days': 3, 'rent_amount': 45000, 'commission': 8100, 'owner_net': 36900, 'deposit': 50000, 'status': status, 'cancelled_by': None,
+            'snapshot': {'title': 'שמלת פוקסיה', 'image': 'samples/d_pink.jpg'}, 'message': 'היי, האירוע בערב', 'paid_at': '2026-12-12T10:00:00Z',
+            'created_at': '2026-12-11T10:00:00Z', 'listing': {'id': LISTINGS[0]['id'], 'title': 'שמלת פוקסיה'},
+            'renter': {'first_name': 'מאיה'}, 'owner': {'first_name': 'נועה'}}
+RENTALS = [rental('r1', 'LD-10003', 'disputed'), rental('r2', 'LD-10002', 'paid'), rental('r3', 'LD-10001', 'pending')]
+USERS = [{'id': U, 'email': 'eden@example.com', 'first_name': 'עדן', 'city': 'ירושלים', 'phone': '0501234567', 'created_at': '2026-12-01T10:00:00Z',
+          'last_sign_in_at': '2026-12-14T09:00:00Z', 'staff_role': 'manager', 'suspended_at': None, 'suspended_reason': None, 'listings': 0,
+          'rentals_as_renter': 0, 'rentals_as_owner': 0, 'reports_against': 0, 'total': 3},
+         {'id': O, 'email': 'noa@example.com', 'first_name': 'נועה', 'city': 'רמת גן', 'phone': '0521112222', 'created_at': '2026-12-02T10:00:00Z',
+          'last_sign_in_at': '2026-12-13T09:00:00Z', 'staff_role': None, 'suspended_at': None, 'suspended_reason': None, 'listings': 4,
+          'rentals_as_renter': 0, 'rentals_as_owner': 3, 'reports_against': 1, 'total': 3},
+         {'id': R, 'email': 'maya@example.com', 'first_name': 'מאיה', 'city': 'חולון', 'phone': '0543334444', 'created_at': '2026-12-03T10:00:00Z',
+          'last_sign_in_at': '2026-12-12T09:00:00Z', 'staff_role': None, 'suspended_at': '2026-12-13T12:00:00Z', 'suspended_reason': 'חשד להונאה',
+          'listings': 0, 'rentals_as_renter': 3, 'rentals_as_owner': 0, 'reports_against': 0, 'total': 3}]
+REPORTS = [{'id': 'rep1', 'target_type': 'listing', 'target_id': LISTINGS[0]['id'], 'reason': 'misleading', 'details': 'התמונה לא תואמת את השמלה',
+            'status': 'open', 'resolution': None, 'created_at': '2026-12-13T10:00:00Z', 'updated_at': '2026-12-13T10:00:00Z', 'reporter_id': R,
+            'assigned_to': None, 'reporter': {'first_name': 'מאיה'}, 'assignee': None},
+           {'id': 'rep2', 'target_type': 'rental', 'target_id': 'r1', 'reason': 'damage', 'details': 'השמלה חזרה עם כתם',
+            'status': 'in_progress', 'resolution': None, 'created_at': '2026-12-12T10:00:00Z', 'updated_at': '2026-12-12T10:00:00Z', 'reporter_id': O,
+            'assigned_to': U, 'reporter': {'first_name': 'נועה'}, 'assignee': {'first_name': 'עדן'}}]
+DAILY = [{'day': f'2026-11-{d:02d}' if d <= 30 else f'2026-12-{d-30:02d}', 'requests': d % 4, 'gmv': (d * 7919) % 90000} for d in range(15, 45)]
+calls = []
+
+async def handle(route):
+    req = route.request
+    url = urllib.parse.urlparse(req.url)
+    path, q = url.path, urllib.parse.parse_qs(url.query)
+    single = 'vnd.pgrst.object' in (req.headers.get('accept') or '')
+    calls.append(f'{req.method} {path}')
+    def ok(body, status=200, n=None):
+        h = {'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range'}
+        if n is not None: h['content-range'] = f'0-{max(n-1,0)}/{n}'
+        return route.fulfill(status=status, content_type='application/json', body=json.dumps(body, ensure_ascii=False), headers=h)
+    if req.method == 'OPTIONS':
+        return await route.fulfill(status=200, headers={'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'content-range'})
+    if path.startswith('/auth/v1/user'):
+        return await ok({'id': U, 'email': 'eden@example.com', 'aud': 'authenticated', 'role': 'authenticated'})
+    def pick(rows):
+        if 'id' in q and q['id'][0].startswith('eq.'): rows = [x for x in rows if x['id'] == q['id'][0][3:]]
+        return rows
+    if path == '/rest/v1/profiles':
+        return await ok({'id': U, 'first_name': 'עדן', 'city': 'ירושלים', 'bio': None, 'avatar_url': None, 'created_at': '2026-12-01T00:00:00Z'})
+    if path == '/rest/v1/profile_private':
+        return await ok({'phone': '0501234567', 'marketing_opt_in': False, 'staff_role': ROLE['v'], 'suspended_at': None, 'suspended_reason': None, 'terms_accepted_at': '2026-12-01T00:00:00Z'})
+    if path == '/rest/v1/listings':
+        rows = pick(LISTINGS)
+        if 'hidden_at' in q and q['hidden_at'][0] == 'not.is.null': rows = [x for x in rows if x['hidden_at']]
+        return await ok(rows[0] if single and rows else rows, n=len(rows))
+    if path == '/rest/v1/rentals':
+        rows = pick(RENTALS)
+        if 'status' in q and q['status'][0].startswith('eq.'): rows = [x for x in rows if x['status'] == q['status'][0][3:]]
+        return await ok(rows[0] if single and rows else rows, n=len(rows))
+    if path == '/rest/v1/reports':
+        rows = pick(REPORTS)
+        return await ok(rows[0] if single and rows else rows, n=len(rows))
+    if path == '/rest/v1/rental_events':
+        return await ok([{'id': 1, 'at': '2026-12-11T10:00:00Z', 'actor_kind': 'renter', 'from_status': None, 'to_status': 'pending', 'note': None},
+                         {'id': 2, 'at': '2026-12-11T12:00:00Z', 'actor_kind': 'owner', 'from_status': 'pending', 'to_status': 'approved', 'note': None},
+                         {'id': 3, 'at': '2026-12-12T10:00:00Z', 'actor_kind': 'renter', 'from_status': 'approved', 'to_status': 'paid', 'note': None},
+                         {'id': 4, 'at': '2026-12-13T10:00:00Z', 'actor_kind': 'staff', 'from_status': 'paid', 'to_status': 'disputed', 'note': 'המשכירה דיווחה על כתם'}])
+    if path == '/rest/v1/messages':
+        return await ok([{'id': 'm0', 'sender_id': R, 'body': None, 'image_path': 'r2/' + R + '/a.jpg', 'kind': 'user', 'created_at': '2026-12-12T10:59:00Z'},
+                         {'id': 'm1', 'sender_id': R, 'body': 'היי, מתי אפשר לאסוף?', 'kind': 'user', 'created_at': '2026-12-12T11:00:00Z'},
+                         {'id': 'm2', 'sender_id': O, 'body': 'מחר בשש', 'kind': 'user', 'created_at': '2026-12-12T11:05:00Z'},
+                         {'id': 'm3', 'sender_id': U, 'body': 'פתחנו בירור. נא לשלוח תמונות של הכתם.', 'kind': 'staff', 'created_at': '2026-12-13T10:00:00Z'}])
+    if path == '/rest/v1/admin_audit':
+        rows = [{'id': 2, 'at': '2026-12-13T10:00:00Z', 'actor_role': 'manager', 'action': 'rental.dispute', 'target_type': 'rental', 'target_id': 'LD-10003',
+                 'reason': 'המשכירה דיווחה על כתם', 'before': {'status': 'paid'}, 'after': {'status': 'disputed'}, 'actor': {'first_name': 'עדן'}},
+                {'id': 1, 'at': '2026-12-13T09:00:00Z', 'actor_role': 'manager', 'action': 'listing.hide', 'target_type': 'listing', 'target_id': LISTINGS[2]['id'],
+                 'reason': 'תמונה לא מתאימה', 'before': {'status': 'active'}, 'after': {'hidden': True}, 'actor': {'first_name': 'עדן'}}]
+        return await ok(rows, n=2)
+    if path in ('/rest/v1/favorites', '/rest/v1/blocks'):
+        return await ok([])
+
+    if path.startswith('/functions/v1/send-push'):
+        return await ok({'publicKey': 'BIxaiim-krwyWgdEaSalv1gYtLRE5DSacYTWUs-VQspVSsxTAhiUa_AHTqZ_0-FKtxRjJ-7SWRQfTfOsUrpageI'})
+    if path.startswith('/storage/v1/object/sign/') and req.method == 'GET':
+        return await route.fulfill(status=200, content_type='image/jpeg', body=open(DIST + '/samples/chat1.jpg','rb').read(), headers={'access-control-allow-origin': '*'})
+    if path.startswith('/storage/v1/object/sign/'):
+        body = json.loads(req.post_data or '{}')
+        return await ok([{'path': p_, 'signedURL': '/object/sign/chat-images/' + p_ + '?token=x', 'error': None} for p_ in body.get('paths', [])])
+    if path.startswith('/storage/v1/object/sign') or path.startswith('/storage/v1/object/chat-images') or '/object/sign/chat-images/' in path:
+        return await route.fulfill(status=200, content_type='image/jpeg', body=open(DIST + '/samples/chat1.jpg','rb').read(), headers={'access-control-allow-origin': '*'})
+    if path.startswith('/storage/v1/object/listing-images') and req.method == 'DELETE':
+        calls.append('ACTION storage-delete ' + (req.post_data or ''))
+        return await ok([])
+    if path == '/rest/v1/notifications':
+        return await ok([
+          {'id': 5, 'kind': 'chat', 'title': 'הודעה חדשה ממאיה', 'body': '📷 תמונה', 'link': '/r/r2', 'rental_id': 'r2', 'created_at': '2026-12-20T15:50:00Z', 'read_at': None, 'meta': {'dress': 'שמלת פוקסיה', 'role': 'owner', 'other': 'מאיה'}},
+          {'id': 4, 'kind': 'request', 'title': 'בקשה חדשה: שמלת פוקסיה', 'body': 'מאיה רוצה לשכור את השמלה. יש לך 24 שעות לענות.', 'link': '/r/r3', 'rental_id': 'r3', 'created_at': '2026-12-20T14:00:00Z', 'read_at': None, 'meta': {'dress': 'שמלת פוקסיה', 'role': 'owner', 'other': 'מאיה'}},
+          {'id': 3, 'kind': 'listing_deleted', 'title': 'השמלה "שמלת מוקה" הוסרה מהאתר', 'body': 'התמונות לא שלך', 'link': '/closet', 'rental_id': None, 'created_at': '2026-12-19T10:00:00Z', 'read_at': '2026-12-19T11:00:00Z', 'meta': {'dress': 'שמלת מוקה', 'reason': 'התמונות לא שלך'}}])
+    if path.startswith('/rest/v1/rpc/'):
+        fn = path.split('/')[-1]
+
+        if fn == 'my_chats':
+            return await ok([
+              {'rental_id': 'r2', 'code': 'LD-10002', 'status': 'paid', 'title': 'שמלת פוקסיה', 'image': 'samples/d_pink.jpg', 'role': 'owner', 'other_id': R, 'other_name': 'מאיה', 'last_body': None, 'last_kind': 'user', 'last_image': True, 'last_mine': False, 'last_at': '2026-12-20T15:50:00Z', 'unread': 2},
+              {'rental_id': 'r3', 'code': 'LD-10001', 'status': 'pending', 'title': 'שמלת פוקסיה', 'image': 'samples/d_pink.jpg', 'role': 'owner', 'other_id': R, 'other_name': 'מאיה', 'last_body': None, 'last_kind': None, 'last_image': False, 'last_mine': None, 'last_at': '2026-12-20T14:00:00Z', 'unread': 0},
+              {'rental_id': 'r1', 'code': 'LD-10003', 'status': 'disputed', 'title': 'שמלת סאטן שמפניה', 'image': 'samples/d_champ.jpg', 'role': 'renter', 'other_id': O, 'other_name': 'נועה', 'last_body': 'פתחנו בירור. נא לשלוח תמונות של הכתם.', 'last_kind': 'staff', 'last_image': False, 'last_mine': False, 'last_at': '2026-12-19T10:00:00Z', 'unread': 0}])
+        if fn == 'has_push':
+            return await ok(False)
+        if fn == 'submit_support_ticket':
+            calls.append('ACTION submit_support_ticket ' + (req.post_data or ''))
+            return await ok('S-1001')
+        if fn == 'admin_tickets':
+            return await ok([{'id': 1, 'code': 'S-1001', 'user_id': U, 'name': 'עדן', 'email': 'eden@example.com', 'category': 'technical', 'subject': 'לא מצליחה להעלות תמונות',
+                              'body': 'ניסיתי מהאייפון ולא קרה כלום אחרי שבחרתי תמונה.', 'page': '/publish', 'user_agent': 'Mozilla/5.0 (iPhone)', 'lang': 'he', 'status': 'open',
+                              'assigned_to': None, 'resolution': None, 'emailed_at': '2026-12-20T15:00:05Z', 'email_error': None, 'created_at': '2026-12-20T15:00:00Z',
+                              'updated_at': '2026-12-20T15:00:00Z', 'closed_at': None}])
+        if fn == 'admin_delete_listing':
+            calls.append('ACTION admin_delete_listing ' + (req.post_data or ''))
+            return await ok({'photos': [O + '/one.jpg'], 'cancelled': 1})
+        if fn == 'admin_email_templates':
+            return await ok([{'kind': 'request', 'label': 'בקשה חדשה להשכרה (נשלח לבעלת השמלה)', 'subject': 'בקשה חדשה להשכרת {שמלה}', 'body': 'היי {שם}, יש בקשה.', 'button': 'כניסה לאישור הבקשה',
+                              'enabled': True, 'updated_at': '2026-12-17T10:00:00Z', 'subject_en': 'New rental request for {שמלה}', 'body_en': 'Hi {שם}, you have a new request to rent your dress "{שמלה}" for {תאריכים}.', 'button_en': 'Review the request',
+                              'subject_fr': None, 'body_fr': None, 'button_fr': None}])
+        if fn == 'admin_email_log':
+            return await ok([])
+        if fn == 'site_gate':
+            body = json.loads(req.post_data or '{}')
+            return await ok({'maintenance': True, 'ok': body.get('p_code') == '300100'})
+        if fn == 'admin_site_settings':
+            return await ok({'maintenance': True, 'code': '300100', 'updated_at': '2026-12-15T19:00:00Z'})
+        if fn == 'admin_stats':
+            return await ok({'users_total': 3, 'users_new': 3, 'users_suspended': 1, 'listings_active': 2, 'listings_new': 4, 'listings_hidden': 1,
+                             'requests': 3, 'pending_now': 1, 'deals': 2, 'gmv': 90000, 'commission': 16200, 'cancelled': 0, 'disputes_open': 1,
+                             'reports_open': 2, 'daily': DAILY})
+        if fn == 'admin_users':
+            body = json.loads(req.post_data or '{}')
+            rows = USERS
+            if body.get('p_filter') == 'staff': rows = [u for u in USERS if u['staff_role']]
+            if body.get('p_filter') == 'suspended': rows = [u for u in USERS if u['suspended_at']]
+            return await ok(rows)
+        if fn == 'admin_rental_parties':
+            return await ok([{'side': 'renter', 'id': R, 'first_name': 'מאיה', 'email': 'maya@example.com', 'phone': '0543334444', 'suspended': True},
+                             {'side': 'owner', 'id': O, 'first_name': 'נועה', 'email': 'noa@example.com', 'phone': '0521112222', 'suspended': False}])
+        if fn == 'admin_finance':
+            return await ok([{'owner_id': O, 'first_name': 'נועה', 'email': 'noa@example.com', 'deals': 2, 'gross': 90000, 'commission': 16200, 'net': 73800, 'deposits': 100000}])
+        if fn == 'admin_export_rentals':
+            return await ok([{'code': 'LD-10002', 'status': 'paid', 'created_at': '2026-12-11T10:00:00Z', 'paid_at': '2026-12-12T10:00:00Z', 'start_date': '2027-01-22',
+                              'end_date': '2027-01-24', 'days': 3, 'dress': 'שמלת פוקסיה, "ורודה"', 'renter': 'מאיה', 'renter_email': 'maya@example.com', 'owner': 'נועה',
+                              'owner_email': 'noa@example.com', 'rent_amount': 45000, 'commission': 8100, 'owner_net': 36900, 'deposit': 50000, 'cancelled_by': None}])
+        if fn.startswith('admin_'):
+            calls.append('ACTION ' + fn + ' ' + (req.post_data or ''))
+            if fn == 'admin_rental_action': return await ok(RENTALS[0])
+            return await route.fulfill(status=204, headers={'access-control-allow-origin': '*'})
+        return await route.fulfill(status=204, headers={'access-control-allow-origin': '*'})
+    return await ok({})
+
+SESSION = {'access_token': 'x', 'token_type': 'bearer', 'expires_in': 3600, 'expires_at': int(time.time()) + 3600, 'refresh_token': 'r',
+           'user': {'id': U, 'email': 'eden@example.com', 'aud': 'authenticated', 'role': 'authenticated', 'app_metadata': {}, 'user_metadata': {}}}
+
+
+
+
+async def shot(pg, name):
+    await pg.screenshot(path=f'{OUT}/{name}.png')
+
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        ctx = await b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=1)
+        await ctx.route('https://test.supabase.co/**', handle)
+        await ctx.route('wss://test.supabase.co/**', lambda r: r.abort())
+        pg = await ctx.new_page()
+        errs = []
+        pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
+        pg.on('console', lambda m: errs.append('CONSOLE ' + m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
+        base = f'http://127.0.0.1:{PORT}/'
+        await pg.goto(base)
+        await pg.evaluate("localStorage.setItem('lidress_access_code', '300100')")
+        await pg.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        await pg.goto(base + '#/'); await pg.reload(); await pg.wait_for_timeout(1500)
+        await shot(pg, 'he_home')
+        print('home: how buttons', await pg.locator('a[href="#/how"]').count(), 'globe', await pg.locator('.langsw-btn').count(), 'chats badge', await pg.locator('.homebar a[href="#/chats"] .dot-count').inner_text())
+        await pg.goto(base + '#/how'); await pg.wait_for_timeout(600); await shot(pg, 'he_how')
+        await pg.get_by_role('tab', name='משכירות שמלה').click(); await pg.wait_for_timeout(300); await shot(pg, 'he_how_lend')
+        await pg.goto(base + '#/chats'); await pg.wait_for_timeout(900); await shot(pg, 'he_chats')
+        print('chats rows', await pg.locator('.chatrow').count())
+        await pg.goto(base + '#/r/r2'); await pg.wait_for_timeout(1500)
+        await pg.locator('#chat').scroll_into_view_if_needed(); await pg.wait_for_timeout(500); await shot(pg, 'he_rental_chat')
+        print('chat photo img', await pg.locator('.bubble-photo img').count(), 'attach btn', await pg.get_by_role('button', name='שליחת תמונה').count())
+        print('mark read call', any('mark_chat_read' in c for c in calls))
+        await pg.goto(base + '#/notifications'); await pg.wait_for_timeout(900); await shot(pg, 'he_notifs')
+        print('push card', await pg.locator('.pushcard').inner_text())
+        await pg.goto(base + '#/support'); await pg.wait_for_timeout(800)
+        await pg.get_by_label('נושא').fill('לא מצליחה להעלות תמונות')
+        await pg.get_by_label('מה קרה?').fill('ניסיתי מהאייפון ולא קרה כלום.')
+        await shot(pg, 'he_support')
+        await pg.get_by_role('button', name='שליחת הפנייה').click(); await pg.wait_for_timeout(700); await shot(pg, 'he_support_done')
+        print('support done:', await pg.locator('.empty p').inner_text())
+        await pg.goto(base + '#/'); await pg.wait_for_timeout(800)
+        await pg.get_by_role('button', name='תפריט נגישות').click(); await pg.wait_for_timeout(300)
+        await pg.get_by_role('button', name='גדול', exact=True).click()
+        await pg.get_by_role('switch', name='ניגודיות גבוהה').click(); await pg.wait_for_timeout(300)
+        await shot(pg, 'he_a11y')
+        print('a11y classes', await pg.evaluate("document.documentElement.className"))
+        await pg.get_by_role('button', name='איפוס הגדרות').click(); await pg.keyboard.press('Escape')
+        # admin
+        await pg.set_viewport_size({'width': 1366, 'height': 860})
+        await pg.goto(base + '#/admin/tickets'); await pg.wait_for_timeout(1200)
+        await pg.locator('tr', has_text='S-1001').click(); await pg.wait_for_timeout(500); await shot(pg, 'adm_ticket')
+        await pg.goto(base + '#/admin/listings?id=' + LISTINGS[0]['id']); await pg.wait_for_timeout(1200)
+        await pg.get_by_role('button', name='מחיקה לצמיתות').click(); await pg.wait_for_timeout(300)
+        await pg.locator('.dialog textarea').fill('התמונות לא שלך'); await shot(pg, 'adm_delete_dialog')
+        await pg.locator('.dialog').get_by_role('button', name='מחיקה לצמיתות').click(); await pg.wait_for_timeout(800); await shot(pg, 'adm_deleted')
+        await pg.goto(base + '#/admin/emails'); await pg.wait_for_timeout(1000)
+        await pg.get_by_role('button', name='English').click(); await pg.wait_for_timeout(300); await shot(pg, 'adm_email_en')
+        # English
+        await pg.set_viewport_size({'width': 390, 'height': 844})
+        await pg.goto(base + '#/'); await pg.wait_for_timeout(800)
+        await pg.locator('.homebar .langsw-btn').click(); await pg.get_by_role('menuitemradio', name='English').click(); await pg.wait_for_timeout(1800)
+        print('lang now', await pg.evaluate("document.documentElement.lang + ' ' + document.documentElement.dir"))
+        await shot(pg, 'en_home')
+        for route_, name in [('#/catalog', 'catalog'), ('#/d/' + LISTINGS[0]['id'], 'listing'), ('#/r/r2', 'rental'), ('#/chats', 'chats'), ('#/notifications', 'notifs'), ('#/how', 'how'), ('#/me', 'me'), ('#/publish', 'publish')]:
+            await pg.goto(base + route_); await pg.wait_for_timeout(1100); await shot(pg, 'en_' + name)
+        txt = await pg.evaluate("document.body.innerText")
+        await pg.goto(base + '#/'); await pg.wait_for_timeout(600)
+        await pg.locator('.homebar .langsw-btn').click(); await pg.get_by_role('menuitemradio', name='Français').click(); await pg.wait_for_timeout(1800)
+        await shot(pg, 'fr_home')
+        for route_, name in [('#/r/r2', 'rental'), ('#/how', 'how'), ('#/support', 'support')]:
+            await pg.goto(base + route_); await pg.wait_for_timeout(1100); await shot(pg, 'fr_' + name)
+        # Hebrew left on the screen in French (besides data like names and cities)
+        import re
+        for route_ in ['#/', '#/catalog', '#/d/' + LISTINGS[0]['id'], '#/r/r2', '#/me', '#/publish', '#/notifications', '#/chats']:
+            await pg.goto(base + route_); await pg.wait_for_timeout(900)
+            t = await pg.evaluate("document.body.innerText")
+            heb = sorted(set(re.findall(r'[\u0590-\u05FF][\u0590-\u05FF\s״׳\'"-]*', t)))
+            print('FR hebrew left on', route_, heb[:25])
+        print('set_my_lang calls', len([c for c in calls if 'set_my_lang' in c]))
+        print('actions:', [c[:160] for c in calls if c.startswith('ACTION')])
+        print('ERRORS', errs[:10])
+        await b.close()
+asyncio.run(main())
