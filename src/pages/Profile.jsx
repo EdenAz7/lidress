@@ -10,6 +10,7 @@ import Avatar, { ownPhoto } from '../components/Avatar.jsx';
 import { saveAvatar } from '../lib/api.js';
 import PushToggle from '../components/PushToggle.jsx';
 import LangSwitch from '../components/LangSwitch.jsx';
+import { startTour } from '../components/Tour.jsx';
 import { SocialMenuItems } from '../components/SocialLinks.jsx';
 import { t } from '../lib/i18n.js';
 
@@ -38,6 +39,7 @@ export default function Profile() {
             action={<Link to="/login?next=/me" className="btn btn-primary">{t("כניסה או הרשמה")}</Link>} />
           <nav className="menu">
             <Link to="/how"><Icon name="help" /><span className="grow">{t("איך זה עובד")}</span></Link>
+            <TourAgain />
             <Link to="/faq"><Icon name="info" /><span className="grow">{t("שאלות נפוצות")}</span></Link>
             <Link to="/support"><Icon name="mail" /><span className="grow">{t("פנייה לתמיכה")}</span></Link>
             <Link to="/accessibility"><Icon name="access" /><span className="grow">{t("הצהרת נגישות")}</span></Link>
@@ -136,6 +138,7 @@ export default function Profile() {
           {menu.map(([to, icon, label]) => (
             <Link key={to} to={to}><Icon name={icon} /><span className="grow">{label}</span>{to === '/notifications' && unread > 0 && <span className="menu-count">{unread}</span>}{to === '/chats' && unreadChats > 0 && <span className="menu-count">{unreadChats}</span>}<Icon name="forward" size={18} /></Link>
           ))}
+          <TourAgain />
           <SocialMenuItems />
           <button type="button" className="danger" onClick={async () => { await signOut(); nav('/'); }}><Icon name="logout" /><span className="grow">{t("יציאה")}</span></button>
         </nav>
@@ -144,4 +147,8 @@ export default function Profile() {
       <BottomNav />
     </>
   );
+}
+
+function TourAgain() {
+  return <button type="button" className="tour-again" onClick={startTour}><Icon name="play" /><span className="grow">{t("סיור באפליקציה")}</span></button>;
 }

@@ -36,6 +36,7 @@ export function RouteTitle() {
   const title = page?.title || TITLES.find(([path]) => matchPath(path, pathname))?.[1] || '';
   useEffect(() => { show(title); describe(pathname, title, page?.desc); }, [title, pathname, page]);
   useEffect(() => {
+    if (document.documentElement.classList.contains('touring')) return;   // the guided tour turned the page, not her
     if (matchPath('/d/:id', pathname)) return;   // a dress is counted with its name, once it is here (Listing.jsx)
     const known = title || APP_PATHS.includes(pathname);
     pageView(known ? pathname : '/404', title || (known ? pathname : '404'));

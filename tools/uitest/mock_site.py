@@ -10,7 +10,7 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, seo, cookies or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, seo, cookies, tour or pages. Empty = all of them
 # Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -390,15 +390,7 @@ async def launch_checks(b, base):
         await p.evaluate("localStorage.setItem('lidress_access_code', '300100')")
         if signed: await p.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
         return c, p
-    # first visit
     c, p = await fresh()
-    await p.goto(base + ''); await p.locator('.intro').wait_for(); await shot(p, 'he_intro1')
-    await p.keyboard.press('Shift+Tab'); check('keyboard stays in the slides', await p.evaluate("!!document.activeElement.closest('.intro')"))
-    for _ in range(2): await p.locator('.intro .btn-primary').click()
-    await shot(p, 'he_intro3')
-    await p.locator('.intro').get_by_role('link', name='להרשמה').click(); await p.locator('input[autocomplete=given-name]').wait_for()
-    check('slides lead to sign-up', 'login?mode=signup' in p.url, await p.title())
-    await p.goto(base + ''); await p.locator('.homebar').wait_for(); await p.wait_for_timeout(300); check('slides only once', await p.locator('.intro').count() == 0)
     await p.goto(base + 'how'); await p.wait_for_timeout(200); check('page name', (await p.title()).startswith('איך עובדת השכרת שמלה'), await p.title())
     await p.goto(base + 'd/' + LISTINGS[0]['id']); await p.wait_for_timeout(700); check('dress name', (await p.title()).startswith('שמלת פוקסיה'), await p.title())
     await p.reload(); await p.locator('.listing-page').wait_for(); await p.keyboard.press('Tab'); await shot(p, 'he_skiplink')
@@ -409,7 +401,7 @@ async def launch_checks(b, base):
     await c.close()
     c, p = await fresh(); await c.route('**/rpc/site_gate', lambda r: r.abort())
     await p.goto(base + ''); await p.locator('.gate-title').wait_for(); check('no server', await p.locator('.gate-title').inner_text() == 'אין חיבור כרגע'); await shot(p, 'he_gate_offline')
-    await c.unroute('**/rpc/site_gate'); await p.get_by_role('button', name='לנסות שוב').click(); await p.locator('.intro').wait_for(); check('try again', True)
+    await c.unroute('**/rpc/site_gate'); await p.get_by_role('button', name='לנסות שוב').click(); await p.locator('.homebar').wait_for(); check('try again', True)
     await p.evaluate("localStorage.setItem('lidress_access_code', 'old')"); await p.reload(); await p.locator('.gate-form, .gate-link').first.wait_for(); check('a code that changed closes the site', True)
     await c.close()
     # a page that breaks: an explanation instead of a white screen, and the rest of the site still works
@@ -452,10 +444,7 @@ async def launch_checks(b, base):
     COMMIT['active'] = True; await c.close()
     for path in ('404.html', 'robots.txt', 'brand/share.jpg'):
         r_ = await (await b.new_context()).request.get(base + path); check(path, r_.status == 200)
-    c, p = await fresh(); await p.evaluate("localStorage.setItem('lidress_lang', 'en')"); await p.goto(base + ''); await p.reload(); await p.locator('.intro').wait_for(); await shot(p, 'en_intro')
-    check('english', await p.locator('.intro h1').inner_text() == 'Find a dress for your event'); await c.close()
-    c = await b.new_context(viewport={'width': 1366, 'height': 860}); await c.route('https://test.supabase.co/**', handle); p = await c.new_page()
-    await p.goto(base + 'robots.txt'); await p.evaluate("localStorage.setItem('lidress_access_code', '300100')"); await p.goto(base + ''); await p.locator('.intro').wait_for(); await shot(p, 'dt_intro')
+    c = await b.new_context(viewport={'width': 1366, 'height': 860}); p = await c.new_page()
     await p.goto(base + '404.html'); await shot(p, 'dt_404'); await c.close()
 
 # What came with launch.sql: rental length, support request with a photo, unsubscribe link, error log.
@@ -465,7 +454,7 @@ async def launch_db_checks(b, base):
         c = await b.new_context(viewport={'width': vp[0], 'height': vp[1]})
         await c.route('https://test.supabase.co/**', handle); await c.route('wss://test.supabase.co/**', lambda r: r.abort())
         p = await c.new_page(); await p.goto(base + 'robots.txt')
-        await p.evaluate(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_intro', '1'); localStorage.setItem('lidress_lang', '{lang}')")
+        await p.evaluate(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', '{lang}')")
         if signed: await p.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
         return c, p
     # the owner chooses, wrongly first
@@ -524,7 +513,7 @@ async def seo_checks(b, base):
         for root in (base, site):
             if not kw.get('java_script_enabled', True): break
             await p.goto(root + 'robots.txt')
-            await p.evaluate(f"localStorage.setItem('lidress_intro', '1'); localStorage.setItem('lidress_lang', '{lang}'); " + ("localStorage.setItem('lidress_access_code', '300100')" if code else ''))
+            await p.evaluate(f"localStorage.setItem('lidress_lang', '{lang}'); " + ("localStorage.setItem('lidress_access_code', '300100')" if code else ''))
             if signed: await p.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
         return c, p
     # closed: every page file says noindex and holds no content
@@ -536,7 +525,7 @@ async def seo_checks(b, base):
     # old links: opened from an email, and tapped while the site is open
     c, p = await fresh(signed=True)
     await p.goto(base + '#/r/r2'); await p.locator('.bubble').last.wait_for(); check('old link', p.url == base + 'r/r2', p.url)
-    await p.goto(base + 'how'); await p.evaluate("location.hash = '#/faq'"); await p.locator('.faq').first.wait_for(); check('old link inside the site', p.url == base + 'faq', p.url)
+    await p.goto(base + 'how'); await p.locator('.howsteps').wait_for(); await p.evaluate("location.hash = '#/faq'"); await p.locator('.faq').first.wait_for(); check('old link inside the site', p.url == base + 'faq', p.url)
     await p.goto(base + '#/unsubscribe/' + U); await p.wait_for_timeout(500); check('old unsubscribe link', p.url == base + 'unsubscribe/' + U, p.url)
     await p.goto(base + 'no/such/page'); await p.get_by_role('heading', name='העמוד לא נמצא').wait_for(); await shot(p, 'he_404'); check('unknown address', (await p.title()).startswith('העמוד לא נמצא'))
     await c.close()
@@ -590,7 +579,7 @@ async def cookie_checks(new_context, base):
         await c.route('**/*googletagmanager.com/**', google); await c.route('**/*google-analytics.com/**', google)
         p = await c.new_page(); p.set_default_timeout(8000); p.on('pageerror', lambda e: bad.append(str(e)))
         await p.goto(base + 'robots.txt')
-        await p.evaluate(f"localStorage.setItem('lidress_intro', '1'); localStorage.setItem('lidress_lang', '{lang}'); localStorage.setItem('lidress_access_code', '300100')")
+        await p.evaluate(f"localStorage.setItem('lidress_lang', '{lang}'); localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_tour', '1')")
         if signed: await p.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
         return c, p, asked
     views = "(window.dataLayer || []).map((x) => [...x]).filter((x) => x[1] === 'page_view').map((x) => x[2])"
@@ -633,13 +622,87 @@ async def cookie_checks(new_context, base):
     check('no script errors', not bad, bad[:5])
 
 
+# The guided tour: every stop lights a real button, the bubble is whole and beside it, and the ways out work.
+async def tour_checks(new_context, base):
+    def check(name, ok, extra=''): print('tour', name, 'OK' if ok else 'FAIL', extra)
+    bad = []
+    async def fresh(vp=(390, 844), lang='he', signed=False, size=0, empty=False, cookies='no'):
+        c = await new_context(viewport={'width': vp[0], 'height': vp[1]}, reduced_motion='reduce')
+        async def server(route):
+            if empty and '/rest/v1/listings' in route.request.url and route.request.method == 'GET': return await route.fulfill(status=200, content_type='application/json', body='[]', headers={'access-control-allow-origin': '*'})
+            await handle(route)
+        await c.route('https://test.supabase.co/**', server); await c.route('wss://test.supabase.co/**', lambda r: r.abort())
+        await c.route('**/*googletagmanager.com/**', lambda r: r.fulfill(status=200, content_type='text/javascript', body=''))
+        p = await c.new_page(); p.set_default_timeout(8000); p.on('pageerror', lambda e: bad.append(str(e)))
+        await p.goto(base + 'robots.txt')
+        await p.evaluate(f"localStorage.setItem('lidress_lang', '{lang}'); localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_cookies', '{cookies}'); localStorage.setItem('lidress_a11y', JSON.stringify({{ size: {size} }}))")
+        if signed: await p.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        await p.goto(base); return c, p
+    LOOK = """() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), b = r('.tour-box'), h = r('.tour-hole'), tip = document.querySelector('.tour-tip');
+        const under = document.elementsFromPoint(h.left + h.width / 2, h.top + h.height / 2).filter((x) => !x.closest('.tour'))[0];
+        const box = document.querySelector('.tour-box');
+        return { title: box.querySelector('h2').innerText, path: location.pathname, side: tip ? tip.className.split(' ')[1] : '', lit: (under?.closest('a, button, nav, section, div')?.innerText || under?.closest('button')?.ariaLabel || '').trim().slice(0, 40).replace(/\\n/g, ' '),
+          out: b.left < 0 || b.top < 0 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1, hidden: h.top < 0 || h.bottom > innerHeight + 1 || h.width < 30 || h.height < 30,
+          over: b.left < h.right && h.left < b.right && b.top < h.bottom && h.top < b.bottom, cut: [...box.querySelectorAll('button')].some((x) => x.scrollWidth > x.clientWidth + 1), hebrew: /[\\u0590-\\u05FF]/.test(box.innerText) }; }"""
+    async def settled(p):   # the next stop is on the screen and the frame stopped moving
+        await p.wait_for_function("""() => { const h = document.querySelector('.tour-hole'); if (!h) return false; const now = document.querySelector('.tour-box h2').innerText + JSON.stringify(h.getBoundingClientRect()) + JSON.stringify(document.querySelector('.tour-box').getBoundingClientRect());
+            if (window.__last !== now) { window.__last = now; window.__at = performance.now(); return false; } return performance.now() - window.__at > 250; }""")
+    async def walk(p, name, lang='he', shots=True):
+        seen, wrong = [], []
+        for n in range(25):
+            await settled(p); x = await p.evaluate(LOOK); seen.append(x)
+            if shots: await shot(p, f'tour_{name}_{n + 1:02}')
+            if x['out'] or x['hidden'] or x['cut'] or (x['over'] and x['side']) or x['hebrew'] != (lang == 'he'): wrong.append(x)
+            nxt = p.locator('.tour-box .btn-primary'); label = await nxt.inner_text(); await nxt.click()
+            if label in ('סיום', 'Done', 'Terminer'): break
+            await p.wait_for_function("(old) => { const h = document.querySelector('.tour-box h2'); return !h || h.innerText !== old }", arg=x['title'])
+        await p.wait_for_timeout(200)
+        check(f'{name}: {len(seen)} stops', not wrong and await p.locator('.tour').count() == 0 and await p.evaluate('location.pathname') == '/', wrong)
+        return seen
+    WALKS = (('phone', {}), ('phone_in', {'signed': True}), ('small', {'vp': (320, 568)}), ('small_big_text', {'vp': (360, 740), 'size': 2}), ('en', {'lang': 'en'}), ('fr', {'lang': 'fr', 'vp': (360, 740)}), ('desktop', {'vp': (1366, 860)}), ('desktop_in', {'vp': (1366, 860), 'signed': True}), ('desktop_en', {'vp': (1366, 768), 'lang': 'en'}), ('desktop_big', {'vp': (1366, 860), 'size': 1}), ('empty', {'empty': True}))
+    turn = asyncio.Semaphore(3)   # three at a time
+    async def one(name, kw):
+        async with turn:
+            c, p = await fresh(**kw); s = await walk(p, name, kw.get('lang', 'he'))
+            if name in ('phone', 'phone_in', 'desktop', 'empty'): print('    ', name, ' > '.join(f"{x['title']} [{x['lit']}] {x['path']}" for x in s))
+            await p.goto(base); await p.locator('.searchlink').wait_for(); await p.wait_for_timeout(500); check(f'{name}: only once', await p.locator('.tour').count() == 0); await c.close()
+    only = os.environ.get('UITEST_TOUR')   # one walk by its name
+    await asyncio.gather(*(one(n, kw) for n, kw in WALKS if only in (None, n)))
+    if only: return check('no script errors', not bad, bad[:5])
+    # ways to move and to leave
+    c, p = await fresh(); await settled(p); first = await p.locator('.tour-box h2').inner_text()
+    for _ in range(5): await p.keyboard.press('Tab')
+    check('keyboard stays in the tour', await p.evaluate("!!document.activeElement.closest('.tour')"))
+    await p.mouse.click(195, 300); await p.mouse.wheel(0, 600); await p.wait_for_timeout(200); check('the page behind is still', await p.evaluate('location.pathname + scrollY') == '/0')
+    await p.locator('.tour-hole').click(position={'x': 20, 'y': 20}); await p.wait_for_timeout(100); await settled(p); check('a tap on the lit button goes on', await p.locator('.tour-box h2').inner_text() == 'חיפוש')
+    await p.locator('.tour-box').get_by_role('button', name='חזרה').click(); await p.wait_for_timeout(100); await settled(p); check('back', await p.locator('.tour-box h2').inner_text() == first)
+    await p.keyboard.press('Escape'); await p.wait_for_timeout(200); check('escape leaves', await p.locator('.tour').count() == 0)
+    await p.reload(); await p.locator('.searchlink').wait_for(); await p.wait_for_timeout(500); check('left: not shown again', await p.locator('.tour').count() == 0)
+    await p.goto(base + 'me'); await p.locator('.tour-again').click(); await p.wait_for_timeout(100); await settled(p); check('again from the personal page', await p.locator('.tour-box h2').inner_text() == first and await p.evaluate('location.pathname') == '/')
+    for _ in range(6): await p.locator('.tour-box .btn-primary').click(); await p.wait_for_timeout(100); await settled(p)
+    check('on the catalog', await p.evaluate('location.pathname') == '/catalog')
+    await p.locator('.tour-box').get_by_role('button', name='דילוג').click(); await p.wait_for_timeout(200); check('skip goes home', await p.locator('.tour').count() == 0 and await p.evaluate('location.pathname') == '/')
+    await p.goto(base + 'how'); await p.goto(base + 'me'); await p.locator('.tour-again').click(); await settled(p); await p.go_back(); await p.wait_for_timeout(500); check("the phone's back button leaves", await p.locator('.tour').count() == 0 and await p.evaluate('location.pathname') == '/how'); await c.close()
+    c, p = await fresh(); await settled(p)
+    while await p.locator('.tour-box .btn-primary').inner_text() != 'סיום': await p.locator('.tour-box .btn-primary').click(); await p.wait_for_timeout(80); await settled(p)
+    await p.locator('.tour-box').get_by_role('button', name='להרשמה').click(); await p.locator('input[autocomplete=given-name]').wait_for(); check('leads to sign-up', 'login?mode=signup' in p.url and await p.locator('.tour').count() == 0); await c.close()
+    # a link to a dress opens the dress; the tour waits for the home page
+    c, p = await fresh(); await p.goto(base + 'd/' + LISTINGS[0]['id']); await p.locator('.listing-page').wait_for(); await p.wait_for_timeout(400); check('not over a dress page', await p.locator('.tour').count() == 0); await c.close()
+    # visitor numbers and the question about cookies
+    c, p = await fresh(cookies=''); await settled(p); check('the cookies question waits', not await p.locator('.cookies').is_visible())
+    await p.locator('.tour-box').get_by_role('button', name='דילוג').click(); await p.wait_for_timeout(200); check('and then it is asked', await p.locator('.cookies').is_visible()); await c.close()
+    c, p = await fresh(cookies='yes'); await walk(p, 'counted', shots=False)
+    v = await p.evaluate("(window.dataLayer || []).map((x) => [...x]).filter((x) => x[1] === 'page_view').map((x) => x[2].page_location)"); check('pages the tour turned are not counted', v == [base], v); await c.close()
+    check('no script errors', not bad, bad[:5])
+
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
         asked_context = b.new_context
-        async def answered(**kw):   # everywhere but in cookie_checks the question about cookies was already answered
+        async def answered(**kw):   # everywhere but in cookie_checks and tour_checks: the question about cookies was answered, the tour was seen
             c = await asked_context(**kw)
-            await c.add_init_script("try { localStorage.getItem('lidress_cookies') || localStorage.setItem('lidress_cookies', 'no') } catch {}"); return c
+            await c.add_init_script("try { localStorage.getItem('lidress_cookies') || localStorage.setItem('lidress_cookies', 'no'); localStorage.setItem('lidress_tour', '1') } catch {}"); return c
         b.new_context = answered
         ctx = await b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=1)
         await ctx.route('https://test.supabase.co/**', handle)
@@ -654,6 +717,7 @@ async def main():
         await pg.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
         await pg.goto(base + ''); await pg.reload(); await pg.wait_for_timeout(1500)
         if ONLY == 'cookies': await cookie_checks(asked_context, base); print('ERRORS', errs[:10]); return await b.close()
+        if ONLY == 'tour': await tour_checks(asked_context, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'seo': await seo_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launchdb': await launch_db_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launch': await launch_checks(b, base); print('ERRORS', errs[:10]); return await b.close()

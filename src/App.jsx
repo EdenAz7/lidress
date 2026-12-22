@@ -32,7 +32,7 @@ import NotFound from './pages/NotFound.jsx';
 import A11yMenu, { applyA11y } from './components/A11yMenu.jsx';
 import { Loader, TopNav } from './components/ui.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
-import Intro from './components/Intro.jsx';
+import Tour from './components/Tour.jsx';
 import CookieNotice from './components/CookieNotice.jsx';
 import { OfflineBar, RouteTitle, SkipLink } from './components/PageFrame.jsx';
 import { lazyPage } from './lib/lazyPage.js';
@@ -122,7 +122,7 @@ function Site() {
         {LANDING.map((p) => <Route key={p.path} path={p.path} element={<Landing />} />)}
         <Route path="*" element={<NotFound />} />
       </Routes></ProfileGate></Suspense></ErrorBoundary>
-      {pathname === '/' && <Intro />}
+      <Tour />
       <A11yMenu />
       <CookieNotice />
     </div>

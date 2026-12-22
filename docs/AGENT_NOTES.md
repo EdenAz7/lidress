@@ -25,9 +25,14 @@ in the masculine. The site speaks to its users in the feminine.
   new-dress form with its photos is kept on the device in IndexedDB until it is saved).
 - A new dress is saved as a draft first and becomes active only after its photos, blocks and commitment are in.
 - localStorage: lidress_gate_ok = the last gate check let her in, so the site opens at once and is checked again in
-  the background; lidress_intro = the three opening slides were seen.
+  the background; lidress_tour = the guided tour was seen.
 - Addresses are clean (li-dress.com/how). The old `/#/how` form is in emails, push notices and saved links, and the
   Edge Functions still send it: App.jsx (OldLinks, start) opens the same page. Keep that forever.
+- Guided tour: `src/components/Tour.jsx`. STOPS lists every stop (page, CSS selector of the button to light, title,
+  text). A stop whose button isn't on the page is passed over, so renaming a class or moving a button silently drops
+  its stop: after changing the home page, catalog, Swipe, personal page or menus run `UITEST_ONLY=tour` and compare the
+  number of stops (phone 16, signed in 17, desktop 15). `html.touring` is on meanwhile (page views aren't counted, the
+  cookie question waits).
 - Page files, Google and AI engines: see section 5b. `index.html` is only the mold; its `<!--page-->` part is rewritten.
 - `src/pages/*` public pages; `src/pages/admin/*` the admin (Hebrew only, `dir="rtl"`); `src/components/*`;
   `src/lib/*` (supabase, auth, api, format, notifications, push, install, i18n, admin).
@@ -161,7 +166,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
   the screenshots (/tmp/mockdist_open is the site once it is open, from tools/uitest/open.json.
-  UITEST_ONLY=signup | commit | launch | launchdb | seo | cookies | pages runs one part. Run the parts side by side, each with
+  UITEST_ONLY=signup | commit | launch | launchdb | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour). Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.
@@ -181,6 +186,8 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   Supabase, about $0.26 per message to Israel; an Israeli provider needs the Send SMS hook) and open the account.
 - Launch (Eden, 2026-12-22): everyone enters together, no early access for owners; a new dress goes live at once,
   no approval; no "tell me when you open" form on the renovation screen; dresses should appear in Google after the opening.
+- Guided tour (Eden, 2026-12-22): it replaced the three opening slides; the page "איך זה עובד" stays. One continuous tour
+  that moves by itself through all the screens, the same for renters and owners, on the first visit, also without an account.
 - Support: form → support_tickets (S-1001…) → email to support@li-dress.com (Zoho mailbox) + confirmation;
   admin screen "פניות שירות". Instagram: instagram.com/lidress.showroom.
   TikTok and Facebook icons are shown (SocialLinks.jsx); Eden will send their addresses. No WhatsApp.
