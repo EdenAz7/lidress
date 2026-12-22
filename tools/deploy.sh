@@ -13,7 +13,8 @@ git add -A
 git -c user.name="EdenAz7" -c user.email="EdenAz7@users.noreply.github.com" commit -qm "$1" || true
 git push -q origin HEAD:main
 MAIN=$(git rev-parse --short HEAD)
-git fetch -q origin gh-pages || true
+# The full refspec also works in a --depth 1 clone, which otherwise tracks only main and would lose preview/.
+git fetch -q origin '+refs/heads/gh-pages:refs/remotes/origin/gh-pages'
 rm -rf /tmp/ghp && cp -r dist /tmp/ghp
 if git cat-file -e origin/gh-pages:preview 2>/dev/null; then git archive origin/gh-pages preview | tar -x -C /tmp/ghp; fi
 cd /tmp/ghp
@@ -22,6 +23,6 @@ git add -A
 git -c user.name="EdenAz7" -c user.email="EdenAz7@users.noreply.github.com" commit -qm "Deploy $(date -u +%FT%TZ) (main $MAIN)"
 git push -q -f "$REPO_URL" gh-pages
 cd - >/dev/null
-git fetch -q origin gh-pages
+git fetch -q origin '+refs/heads/gh-pages:refs/remotes/origin/gh-pages'
 [ "$(git show origin/gh-pages:index.html | grep -o 'assets/index-[^"]*js')" = "$(grep -o 'assets/index-[^"]*js' dist/index.html)" ] \
   && echo "DEPLOYED main $MAIN" || { echo "gh-pages does not match the new build"; exit 1; }
