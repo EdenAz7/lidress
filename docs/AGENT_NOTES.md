@@ -140,10 +140,10 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   approved/paid). A dress with any open rental can't be deleted by anyone (database trigger).
 
 - Commitment to pay only through LiDress (commitments.sql): the owner ticks it before publishing, per dress; the
-  renter's sentence sits next to the rental terms. The wording is a DRAFT for the lawyer and is saved with
-  active = false: nothing is shown or required until `update public.commitment_texts set active = true
-  where version = 1;`. Run that only after Eden says the lawyer approved it, and only once real payments
-  work. Changes to the draft: edit commitments.sql and run it again. After activation: a new version.
+  renter's sentence sits next to the rental terms. Version 1 is switched on (2026-12-22): the lawyer said it
+  looks relatively good and to publish it for now, so it is a temporary wording, not the final approval.
+  A text that somebody accepted can't be edited: a change is a new version, and the old one is switched off
+  (`update public.commitment_texts set active = ... where version = ...`). Payment itself is still a test button.
   Eden's decision (2026-12-22): breaking it means removal/suspension only, no payment; it covers only the
   rental the renter contacted her about through the site (no 12 months); ticked for every dress; the renter commits too.
   Lawyer's document: https://claude.ai/artifact/PCb3NtgyQxWCJzLqUDAqmC (keep its wording the same as the SQL).
