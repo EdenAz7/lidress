@@ -1,17 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { BottomNav, ListingCard, Loader, ErrorBox, Empty } from '../components/ui.jsx';
 import { useFilters, fetchFiltered, ActiveFilters, FilterButton, FilterSheet } from '../components/Filters.jsx';
 import { PAGE_SIZE } from '../lib/api.js';
 import { errorText } from '../lib/supabase.js';
 import { CATEGORIES, SORTS } from '../lib/format.js';
+import { pageData } from '../lib/pageData.js';
 import { t } from '../lib/i18n.js';
 
 export default function Catalog() {
   const { f, update, reset, active, key } = useFilters();
   const [q, setQ] = useState(f.q);
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState(null);
+  const [items, setItems] = useState(() => (key ? null : pageData('/catalog')?.listings) || null);
+  const given = useRef(!!items);   // these came with the page: keep them on screen until the current ones arrive
   const [page, setPage] = useState(0);
   const [more, setMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -26,7 +28,9 @@ export default function Catalog() {
 
   useEffect(() => {
     let alive = true;
-    setItems(null); setErr(''); setPage(0);
+    if (!given.current) setItems(null);
+    given.current = false;
+    setErr(''); setPage(0);
     fetchFiltered(f, { page: 0 }).then((d) => { if (alive) { setItems(d); setMore(d.length === PAGE_SIZE); } })
       .catch((e) => alive && setErr(errorText(e)));
     return () => { alive = false; };
@@ -62,6 +66,7 @@ export default function Catalog() {
         </div>
       </header>
       <main className="page wide pad stack12">
+        <h1 className="sr-only">{t("קטלוג שמלות להשכרה")}</h1>
         <ErrorBox>{err}</ErrorBox>
         <div className="row between gap8">
           <p className="muted small" style={{ margin: 0 }}>{items ? t("{0}{1} שמלות", [items.length, more ? '+' : '']) : ' '}</p>

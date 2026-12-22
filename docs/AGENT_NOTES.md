@@ -13,7 +13,7 @@ Owner of the project: Eden Azulay (the only one who sends tasks). He reads Hebre
 in the masculine. The site speaks to its users in the feminine.
 
 ## 2. Stack and layout
-- React 18 + Vite 5 + react-router-dom 6 (HashRouter, base './'), @supabase/supabase-js 2. No TypeScript.
+- React 18 + Vite 5 + react-router-dom 6 (BrowserRouter, base '/'), @supabase/supabase-js 2. No TypeScript.
 - `src/config.js`: SUPABASE_URL, SUPABASE_KEY (publishable key, not a secret), GOOGLE_LOGIN (true),
   SUPPORT_EMAIL, INSTAGRAM_URL, TIKTOK_URL, FACEBOOK_URL (empty = icon with "בקרוב", no link). tools/deploy.sh refuses to run if it doesn't point at the live project.
 - `src/main.jsx` only starts: styles, `loadLang()` (downloads the one dictionary in use), then `src/App.jsx` (routes).
@@ -26,7 +26,9 @@ in the masculine. The site speaks to its users in the feminine.
 - A new dress is saved as a draft first and becomes active only after its photos, blocks and commitment are in.
 - localStorage: lidress_gate_ok = the last gate check let her in, so the site opens at once and is checked again in
   the background; lidress_intro = the three opening slides were seen.
-- `index.html` holds the picture and text shown when the address is shared; `public/404.html`, `public/robots.txt`.
+- Addresses are clean (li-dress.com/how). The old `/#/how` form is in emails, push notices and saved links, and the
+  Edge Functions still send it: App.jsx (OldLinks, start) opens the same page. Keep that forever.
+- Page files, Google and AI engines: see section 5b. `index.html` is only the mold; its `<!--page-->` part is rewritten.
 - `src/pages/*` public pages; `src/pages/admin/*` the admin (Hebrew only, `dir="rtl"`); `src/components/*`;
   `src/lib/*` (supabase, auth, api, format, notifications, push, install, i18n, admin).
 - `public/sw.js` service worker (network-first cache + push handlers), `public/manifest.webmanifest`, `public/CNAME`.
@@ -108,6 +110,26 @@ gh-pages (keeps the old preview/ folder there), and checks that gh-pages serves 
 Git identity: EdenAz7 <EdenAz7@users.noreply.github.com>. A "push negotiation failed" warning is harmless.
 Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz7.github.io), HTTPS enforced.
 
+## 5b. Google and AI engines (SEO)
+- GitHub Pages has only files, so every address Google should know needs one: `tools/seo/render.mjs` draws the fixed
+  pages with React after the build (into seo.json), and `tools/seo/pages.mjs` writes an HTML file per page and per
+  dress (title, description, canonical, share picture, schema.org facts, the content itself), sitemap.xml, robots.txt,
+  llms.txt and 404.html (the site itself, for every other address). Many AI engines don't run scripts, so the content
+  must be in the file. Look at a file with scripts off to see what they see.
+- `.github/workflows/pages.yml` runs pages.mjs on gh-pages every half hour: new dresses get a page, hidden or deleted
+  ones lose it (404). It never builds the site. After a push it asks GitHub to publish (a workflow's push doesn't
+  publish by itself) and tells Bing through IndexNow (the key file is public/<key>.txt; it is not a secret).
+- Closed site (site_gate says maintenance): every file is noindex with an empty body, no dress pages and no site map.
+  Opening the site in the admin is enough: the next run (up to half an hour) fills everything. Nothing to deploy.
+  `data-site="open"` on <html> tells SiteGate to let visitors in without waiting for the check.
+- Supabase can't be reached from Claude's cloud computer, so deploy.sh uses what the live site knew last
+  (seo-state.json on gh-pages) and the next run of the workflow corrects it.
+- Names and descriptions: `src/lib/seo.js` (a new public page needs a line there; other routes go in TITLES). The
+  pages for searches (/rent/…, /lend): `src/lib/landing.js`, chosen from Eden's Google keyword file (12/2026).
+  Don't add a page per color or city: Google treats many near-identical pages as spam. No prom page: the site is 18+.
+- /terms and /accessibility are noindex until their final text is in: then remove `noindex` in seo.js.
+- `pageData()` gives a page the dresses already written in its file, so there is no spinner on the first page.
+
 ## 6. Languages (he / en / fr)
 - Write texts in Hebrew in the code, wrapped in `t()` from `src/lib/i18n.js`:
   `t('טקסט')`, `t('שלום {name}', { name })`, `t('{0} אישרה', [name])`.
@@ -128,7 +150,8 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 ## 7. Testing in the browser
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
-  the screenshots (UITEST_ONLY=signup | commit | launch | launchdb | pages runs one part. Run the parts side by side, each with
+  the screenshots (/tmp/mockdist_open is the site once it is open, from tools/uitest/open.json.
+  UITEST_ONLY=signup | commit | launch | launchdb | seo | pages runs one part. Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.

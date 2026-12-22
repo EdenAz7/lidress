@@ -380,6 +380,7 @@ img { display: block; max-width: 100%; }
   .page.has-footer { padding-bottom: 120px; }
   .page.wide { max-width: 1200px; padding-inline: 24px; }
   .topbar { max-width: 760px; margin-inline: auto; border-bottom: none; }
+  .topbar:has(+ .page.wide) { max-width: 1200px; padding-inline: 14px; }
   .catbar { padding-inline: max(24px, calc((100% - 1152px) / 2)); }
   .grid2.gap-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 20px; }
   .actionbar { max-width: 760px; border-radius: 18px 18px 0 0; box-shadow: 0 -4px 20px rgba(36, 33, 39, .06); }
@@ -570,3 +571,9 @@ html.a11y-gray { filter: grayscale(1); }
 .intro-foot { width: 100%; max-width: 420px; align-items: center; min-height: 100px; }
 .attach { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .attach:focus-within { outline: 2px solid var(--bordeaux); outline-offset: 2px; }
+
+/* pages for one kind of dress (/rent/…, /lend) */
+.landing-text { max-width: 760px; }
+.landing-cta { align-self: flex-start; }
+.landlink { display: inline-flex; align-items: center; min-height: 38px; padding: 6px 14px; border-radius: 19px; background: var(--powder); color: var(--bordeaux); font-size: 14px; font-weight: 600; text-decoration: none; }
+.landlink:hover { background: var(--pastel); }

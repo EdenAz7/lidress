@@ -1,0 +1,45 @@
+# Keeps the page files of the live site up to date, every half hour: a page for each dress (for Google and for shared
+# links), the site map, and open/closed. See tools/seo/pages.mjs. It never builds the site: that is tools/deploy.sh.
+# GitHub turns off a schedule after 60 days with no commits in the repository: turn it on again in the Actions tab.
+name: Refresh page files
+on:
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: page-files
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: live
+      - name: Write the page files again
+        id: files
+        run: |
+          node tools/seo/pages.mjs live --changed "$RUNNER_TEMP/changed.txt"
+          cd live
+          git add -A
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git -c user.name="EdenAz7" -c user.email="EdenAz7@users.noreply.github.com" commit -qm "Refresh page files"
+          # refused when a new version of the site was published in the meantime: the next run starts from it
+          if git push -q origin gh-pages; then echo "pushed=yes" >> "$GITHUB_OUTPUT"; fi
+      - name: Publish
+        if: steps.files.outputs.pushed == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"   # a push by a workflow does not publish by itself
+      - name: Tell Bing and the engines that share its list (IndexNow)
+        if: steps.files.outputs.pushed == 'yes'
+        run: |
+          [ -s "$RUNNER_TEMP/changed.txt" ] || exit 0
+          sleep 120   # until the new files are up
+          jq -Rn '{host: "li-dress.com", key: "6e7295addd673c681bccbbb14048b7be", keyLocation: "https://li-dress.com/6e7295addd673c681bccbbb14048b7be.txt", urlList: [inputs | select(length > 0)][:10000]}' < "$RUNNER_TEMP/changed.txt" \
+            | curl -sS -m 30 -X POST https://api.indexnow.org/indexnow -H 'Content-Type: application/json; charset=utf-8' -d @- -w 'IndexNow: %{http_code}\n' || true

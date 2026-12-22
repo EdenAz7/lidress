@@ -18,7 +18,7 @@ function b64ToBytes(b64) {
 const sameKey = (a, b) => a && b && a.byteLength === b.byteLength && new Uint8Array(a).every((x, i) => x === b[i]);
 
 async function registration() {
-  const reg = (await navigator.serviceWorker.getRegistration()) || (await navigator.serviceWorker.register('./sw.js'));
+  const reg = (await navigator.serviceWorker.getRegistration()) || (await navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js'));
   await navigator.serviceWorker.ready;
   return reg;
 }

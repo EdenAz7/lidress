@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from './supabase.js';
 import { useAuth } from './auth.jsx';
 
@@ -36,11 +36,12 @@ export function useFavorite(listingId) {
   const { ids, toggle } = useContext(FavCtx);
   const { user } = useAuth();
   const nav = useNavigate();
+  const loc = useLocation();
   const on = ids.has(listingId);
   const flip = (e) => {
     e?.preventDefault();
     e?.stopPropagation();
-    if (!user) { nav('/login?next=' + encodeURIComponent(location.hash.slice(1) || '/')); return; }
+    if (!user) { nav('/login?next=' + encodeURIComponent(loc.pathname + loc.search)); return; }
     toggle(listingId);
   };
   return [on, flip];

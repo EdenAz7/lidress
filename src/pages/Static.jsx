@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { TopBar } from '../components/ui.jsx';
 import { t } from '../lib/i18n.js';
 
@@ -17,7 +18,7 @@ export function Accessibility() {
           <li>{t("אפשר לבצע כל פעולה ב-Swipe גם בכפתורים.")}</li>
         </ul>
         <h2 className="h2">{t("נתקלת בבעיה?")}</h2>
-        <p>{t("אפשר לפנות לרכזת הנגישות: [שם רכזת הנגישות], [טלפון], או דרך")} <a href="#/support?cat=other" className="link-strong">{t("טופס הפנייה לתמיכה")}</a> {t("ובמייל")} <a href="mailto:support@li-dress.com" dir="ltr" className="link-strong">support@li-dress.com</a>{t(". נשתדל לחזור תוך 5 ימי עבודה.")}</p>
+        <p>{t("אפשר לפנות לרכזת הנגישות: [שם רכזת הנגישות], [טלפון], או דרך")} <Link to="/support?cat=other" className="link-strong">{t("טופס הפנייה לתמיכה")}</Link> {t("ובמייל")} <a href="mailto:support@li-dress.com" dir="ltr" className="link-strong">support@li-dress.com</a>{t(". נשתדל לחזור תוך 5 ימי עבודה.")}</p>
         <p className="muted small">{t("עדכון אחרון: [תאריך]")}</p>
       </main>
     </>

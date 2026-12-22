@@ -10,11 +10,21 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, seo or pages. Empty = all of them
+# Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
-srv = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), functools.partial(Quiet, directory=DIST))
-threading.Thread(target=srv.serve_forever, daemon=True).start()
+    def translate_path(self, path):
+        f = super().translate_path(path)
+        return f if os.path.isfile(f) or path.split('?')[0] == '/' else f + '.html' if os.path.isfile(f + '.html') else f
+    def send_error(self, code, message=None, explain=None):
+        if code != 404: return super().send_error(code, message, explain)
+        body = open(os.path.join(self.directory, '404.html'), 'rb').read()
+        self.send_response(404); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(body))); self.end_headers()
+        if self.command != 'HEAD': self.wfile.write(body)
+OPEN_PORT = PORT + 100   # the same site once it is open to all
+for port_, dir_ in ((PORT, DIST), (OPEN_PORT, DIST + '_open')):
+    threading.Thread(target=http.server.ThreadingHTTPServer(('127.0.0.1', port_), functools.partial(Quiet, directory=dir_)).serve_forever, daemon=True).start()
 
 U = '11111111-1111-1111-1111-111111111111'
 O = '22222222-2222-2222-2222-222222222222'
@@ -30,6 +40,7 @@ def listing(i, img, title, hidden=None, sample=False, status='active'):
 LISTINGS = [listing(1, 'd_pink', 'שמלת פוקסיה'), listing(2, 'd_silver', 'שמלת ערב נוצצת', sample=True),
             listing(3, 'd_champ', 'שמלת סאטן שמפניה', hidden='2026-12-13T09:00:00Z'), listing(4, 'd_mauve', 'שמלת מוקה', status='paused')]
 MINE = {**listing(9, 'd_silver', 'השמלה שלי'), 'owner_id': U}
+OPEN = [x for x in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'open.json'), encoding='utf8'))['listings'] if x['id'] != LISTINGS[0]['id']]   # dresses that have a page file
 def rental(id_, code, status):
     return {'id': id_, 'code': code, 'listing_id': LISTINGS[0]['id'], 'renter_id': R, 'owner_id': O, 'start_date': '2027-01-22', 'end_date': '2027-01-24',
             'days': 3, 'rent_amount': 45000, 'commission': 8100, 'owner_net': 36900, 'deposit': 50000, 'status': status, 'cancelled_by': None,
@@ -108,7 +119,7 @@ async def handle(route):
         if path == '/rest/v1/listing_images' and req.method == 'POST': calls.append('ACTION image ' + (req.post_data or ''))
         return await ok({'Key': 'x'})
     if path == '/rest/v1/listings':
-        rows = pick(LISTINGS + [MINE] if 'id' in q else LISTINGS)
+        rows = pick(LISTINGS + [MINE] + OPEN if 'id' in q else LISTINGS)
         if 'hidden_at' in q and q['hidden_at'][0] == 'not.is.null': rows = [x for x in rows if x['hidden_at']]
         return await ok(rows[0] if single and rows else rows, n=len(rows))
     if path == '/rest/v1/rentals':
@@ -261,7 +272,9 @@ async def shot(pg, name):
     await pg.screenshot(path=f'{OUT}/{name}.png')
 
 async def fill_dress(pg, base):
-    await pg.goto(base + '#/'); await pg.goto(base + '#/publish'); await pg.wait_for_timeout(800)
+    # an empty form: on a slow machine the previous round left a draft, and the form would go on from its last step
+    await pg.goto(base + ''); await pg.evaluate("new Promise((res, rej) => { const r = indexedDB.deleteDatabase('lidress'); r.onsuccess = res; r.onerror = rej; })")
+    await pg.goto(base + 'publish'); await pg.wait_for_timeout(800)
     await pg.locator('input[type=file]').set_input_files(DIST + '/samples/d_pink.jpg')
     nxt = pg.locator('.actionbar .btn-primary')
     await nxt.click()
@@ -289,16 +302,16 @@ async def commitment_checks(pg, base):
     await pg.locator('#commit-err').scroll_into_view_if_needed(); await shot(pg, 'he_commit_err')
     await pg.screenshot(path=f'{OUT}/he_commit_full.png', full_page=True)
     await pg.locator('.commit-check input').check(); await pub.click(); await pg.wait_for_timeout(1500)
-    print('commit: saved', [c for c in calls if c.startswith('ACTION')], 'at', pg.url.split('#')[1])
+    print('commit: saved', [c for c in calls if c.startswith('ACTION')], 'at', urllib.parse.urlparse(pg.url).path)
     # already accepted for this dress
     COMMIT['accepted'] = '2026-12-22T09:00:00Z'; LISTINGS[0]['owner_id'] = U
-    await pg.goto(base + '#/publish/' + LISTINGS[0]['id']); await pg.wait_for_timeout(900)
+    await pg.goto(base + 'publish/' + LISTINGS[0]['id']); await pg.wait_for_timeout(900)
     for _ in range(3): await pg.locator('.actionbar .btn-primary').click()
     await pg.wait_for_timeout(300)
     print('commit accepted:', await pg.locator('.commit .okbox').inner_text(), '| checkbox', await pg.locator('.commit-check').count(), '(0)')
     COMMIT['accepted'] = None; LISTINGS[0]['owner_id'] = O
     # the renter's sentence next to the terms
-    await pg.goto(base + '#/d/' + LISTINGS[0]['id'] + '/book'); await pg.wait_for_timeout(900)
+    await pg.goto(base + 'd/' + LISTINGS[0]['id'] + '/book'); await pg.wait_for_timeout(900)
     await pg.get_by_role('button', name='החודש הבא').click()
     days = pg.locator('.cal-grid button:not([disabled])')
     await days.nth(9).click(); await days.nth(10).click()
@@ -348,7 +361,7 @@ async def signup_checks(b, base):
         return ctx, pg
     for name, session, w, h, lang in [('phone', False, 390, 844, 'he'), ('desk', False, 1366, 860, 'he'), ('en', False, 390, 844, 'en'), ('google', True, 390, 844, 'he')]:
         ctx, pg = await open_page(session, w, h, lang)
-        await pg.goto(base + '#/catalog'); await pg.goto(base + ('#/welcome' if session else '#/login')); await pg.reload(); await pg.wait_for_timeout(900)
+        await pg.goto(base + 'catalog'); await pg.goto(base + ('welcome' if session else 'login')); await pg.reload(); await pg.wait_for_timeout(900)
         if not session:
             await pg.locator('[role=tab]').nth(1).click()
             await pg.locator('input[type=email]').fill('a@b.co'); await pg.locator('input[type=password]').fill('abcdef1')
@@ -359,7 +372,7 @@ async def signup_checks(b, base):
     for name, w, h, lang in [('book', 390, 844, 'he'), ('book_desk', 1366, 860, 'he'), ('book_en', 390, 844, 'en')]:
         ctx, pg = await open_page(False, w, h, lang)
         await pg.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
-        await pg.goto(base + '#/catalog'); await pg.goto(base + '#/d/' + LISTINGS[0]['id'] + '/book'); await pg.reload(); await pg.wait_for_timeout(900)
+        await pg.goto(base + 'catalog'); await pg.goto(base + 'd/' + LISTINGS[0]['id'] + '/book'); await pg.reload(); await pg.wait_for_timeout(900)
         await pg.locator('.cal-head button').nth(1).click()   # next month: all its days are open
         days = pg.locator('.cal-grid button:not([disabled])')
         await days.nth(9).click(); await days.nth(11).click()
@@ -379,15 +392,15 @@ async def launch_checks(b, base):
         return c, p
     # first visit
     c, p = await fresh()
-    await p.goto(base + '#/'); await p.locator('.intro').wait_for(); await shot(p, 'he_intro1')
+    await p.goto(base + ''); await p.locator('.intro').wait_for(); await shot(p, 'he_intro1')
     await p.keyboard.press('Shift+Tab'); check('keyboard stays in the slides', await p.evaluate("!!document.activeElement.closest('.intro')"))
     for _ in range(2): await p.locator('.intro .btn-primary').click()
     await shot(p, 'he_intro3')
     await p.locator('.intro').get_by_role('link', name='להרשמה').click(); await p.locator('input[autocomplete=given-name]').wait_for()
-    check('slides lead to sign-up', '#/login?mode=signup' in p.url, await p.title())
-    await p.goto(base + '#/'); await p.locator('.homebar').wait_for(); await p.wait_for_timeout(300); check('slides only once', await p.locator('.intro').count() == 0)
-    await p.goto(base + '#/how'); await p.wait_for_timeout(200); check('page name', (await p.title()).startswith('איך זה עובד'), await p.title())
-    await p.goto(base + '#/d/' + LISTINGS[0]['id']); await p.wait_for_timeout(700); check('dress name', (await p.title()).startswith('שמלת פוקסיה'), await p.title())
+    check('slides lead to sign-up', 'login?mode=signup' in p.url, await p.title())
+    await p.goto(base + ''); await p.locator('.homebar').wait_for(); await p.wait_for_timeout(300); check('slides only once', await p.locator('.intro').count() == 0)
+    await p.goto(base + 'how'); await p.wait_for_timeout(200); check('page name', (await p.title()).startswith('איך עובדת השכרת שמלה'), await p.title())
+    await p.goto(base + 'd/' + LISTINGS[0]['id']); await p.wait_for_timeout(700); check('dress name', (await p.title()).startswith('שמלת פוקסיה'), await p.title())
     await p.reload(); await p.locator('.listing-page').wait_for(); await p.keyboard.press('Tab'); await shot(p, 'he_skiplink')
     await p.keyboard.press('Enter'); check('skip link', await p.evaluate("document.activeElement.tagName") == 'MAIN')
     # no connection: a bar inside the site, and not the "under construction" screen for a new visitor
@@ -395,21 +408,21 @@ async def launch_checks(b, base):
     await c.set_offline(False); await p.wait_for_timeout(300); check('back online', await p.locator('.offline').count() == 0)
     await c.close()
     c, p = await fresh(); await c.route('**/rpc/site_gate', lambda r: r.abort())
-    await p.goto(base + '#/'); await p.locator('.gate-title').wait_for(); check('no server', await p.locator('.gate-title').inner_text() == 'אין חיבור כרגע'); await shot(p, 'he_gate_offline')
+    await p.goto(base + ''); await p.locator('.gate-title').wait_for(); check('no server', await p.locator('.gate-title').inner_text() == 'אין חיבור כרגע'); await shot(p, 'he_gate_offline')
     await c.unroute('**/rpc/site_gate'); await p.get_by_role('button', name='לנסות שוב').click(); await p.locator('.intro').wait_for(); check('try again', True)
     await p.evaluate("localStorage.setItem('lidress_access_code', 'old')"); await p.reload(); await p.locator('.gate-form, .gate-link').first.wait_for(); check('a code that changed closes the site', True)
     await c.close()
     # a page that breaks: an explanation instead of a white screen, and the rest of the site still works
     c, p = await fresh(signed=True)
     RENTALS[2]['respond_by'] = 'broken'
-    await p.goto(base + '#/r/r3'); await p.get_by_text('משהו השתבש').wait_for(); await shot(p, 'he_broken')
+    await p.goto(base + 'r/r3'); await p.get_by_text('משהו השתבש').wait_for(); await shot(p, 'he_broken')
     await p.get_by_role('link', name='לעמוד הבית').click(); await p.locator('.homebar').wait_for(); check('broken page, then home', True)
     RENTALS[2].pop('respond_by')
     # the chat shows its last message without moving the page
-    await p.goto(base + '#/r/r2'); await p.locator('.bubble').last.wait_for(); await p.wait_for_timeout(500)
+    await p.goto(base + 'r/r2'); await p.locator('.bubble').last.wait_for(); await p.wait_for_timeout(500)
     pos = await p.evaluate("[scrollY, document.querySelector('.msgs').scrollTop + document.querySelector('.msgs').clientHeight - document.querySelector('.msgs').scrollHeight]"); check('chat at its end, page at the top', pos[0] == 0 and abs(pos[1]) < 3, pos)
     # a photo that can't be opened
-    await p.goto(base + '#/publish'); await p.locator('.progress-bars').wait_for()   # the booking page has a photo button too
+    await p.goto(base + 'publish'); await p.locator('.progress-bars').wait_for()   # the booking page has a photo button too
     await p.locator('.photo.add input').set_input_files([{'name': 'a.heic', 'mimeType': 'image/heic', 'buffer': b'x'}, {'name': 'b.jpg', 'mimeType': 'image/jpeg', 'buffer': open(DIST + '/samples/d_pink.jpg', 'rb').read()}]); await p.wait_for_timeout(500)
     check('bad photo refused, good one kept', await p.locator('.photo img').count() == 1 and await p.locator('.errbox').count() == 1, await p.locator('.errbox').first.inner_text()); await shot(p, 'he_bad_photo')
     # leaving in the middle: the details and the photo wait on the device
@@ -417,7 +430,7 @@ async def launch_checks(b, base):
     await p.get_by_role('button', name='יציאה').click(); await p.locator('.dialog').wait_for(); await shot(p, 'he_leave')
     await p.keyboard.press('Escape'); check('escape closes the question', await p.locator('.dialog').count() == 0)
     await p.get_by_role('button', name='יציאה').click(); await p.locator('.dialog .btn-primary').click(); await p.wait_for_timeout(300)
-    await p.goto(base + '#/publish'); await p.reload(); await p.get_by_text('המשכנו מהמקום שבו עצרת').wait_for()
+    await p.goto(base + 'publish'); await p.reload(); await p.get_by_text('המשכנו מהמקום שבו עצרת').wait_for()
     title = await p.locator('main input').first.input_value(); await p.get_by_role('button', name='לשלב הקודם').click(); await p.wait_for_timeout(200)
     good = await p.evaluate("[...document.querySelectorAll('.photo img')].map((x) => x.naturalWidth)"); check('form continues', title == 'שמלה באמצע' and good == [600], f'{title} {good}'); await shot(p, 'he_resumed')
     await p.get_by_role('button', name='להתחיל מחדש').click(); await p.wait_for_timeout(700); await p.reload(); await p.locator('.photo.add input').wait_for(state='attached'); await p.wait_for_timeout(300)
@@ -434,15 +447,15 @@ async def launch_checks(b, base):
     await p.locator('.photo.add input').set_input_files(DIST + '/samples/d_silver.jpg'); await p.wait_for_timeout(400)
     for _ in range(3): await p.locator('.actionbar .btn-primary').click(); await p.wait_for_timeout(100)
     await pub.click(); await p.locator('.errbox').wait_for(); live = [x for x in calls if x.endswith('status=active')]
-    await pub.click(); await p.wait_for_url('**/#/d/**'); ups = [x for x in calls if x.startswith('POST /storage/v1/object/listing-images/')]; imgs = [x for x in calls if x.startswith('ACTION image')]; saves = [x for x in calls if x.startswith('ACTION listing')]
+    await pub.click(); await p.wait_for_url('**/d/**'); ups = [x for x in calls if x.startswith('POST /storage/v1/object/listing-images/')]; imgs = [x for x in calls if x.startswith('ACTION image')]; saves = [x for x in calls if x.startswith('ACTION listing')]
     check('second try', not live and len(ups) == 4 and len(imgs) == 2 and all('_s.jpg' in x for x in imgs) and saves == ['ACTION listing POST status=draft', 'ACTION listing PATCH status=draft', 'ACTION listing PATCH status=active'], f'{len(ups)} uploads {saves}')
     COMMIT['active'] = True; await c.close()
     for path in ('404.html', 'robots.txt', 'brand/share.jpg'):
         r_ = await (await b.new_context()).request.get(base + path); check(path, r_.status == 200)
-    c, p = await fresh(); await p.evaluate("localStorage.setItem('lidress_lang', 'en')"); await p.goto(base + '#/'); await p.reload(); await p.locator('.intro').wait_for(); await shot(p, 'en_intro')
+    c, p = await fresh(); await p.evaluate("localStorage.setItem('lidress_lang', 'en')"); await p.goto(base + ''); await p.reload(); await p.locator('.intro').wait_for(); await shot(p, 'en_intro')
     check('english', await p.locator('.intro h1').inner_text() == 'Find a dress for your event'); await c.close()
     c = await b.new_context(viewport={'width': 1366, 'height': 860}); await c.route('https://test.supabase.co/**', handle); p = await c.new_page()
-    await p.goto(base + 'robots.txt'); await p.evaluate("localStorage.setItem('lidress_access_code', '300100')"); await p.goto(base + '#/'); await p.locator('.intro').wait_for(); await shot(p, 'dt_intro')
+    await p.goto(base + 'robots.txt'); await p.evaluate("localStorage.setItem('lidress_access_code', '300100')"); await p.goto(base + ''); await p.locator('.intro').wait_for(); await shot(p, 'dt_intro')
     await p.goto(base + '404.html'); await shot(p, 'dt_404'); await c.close()
 
 # What came with launch.sql: rental length, support request with a photo, unsubscribe link, error log.
@@ -461,13 +474,13 @@ async def launch_db_checks(b, base):
     box = p.locator('fieldset', has_text='משך ההשכרה'); lo, hi = box.locator('select').nth(0), box.locator('select').nth(1)
     await lo.select_option('4'); await hi.select_option('3'); await p.locator('.actionbar .btn-primary').click()
     check('min above max is refused', await box.locator('.err-text').count() == 1); await box.scroll_into_view_if_needed(); await shot(p, 'he_length')
-    await lo.select_option('2'); await p.locator('.actionbar .btn-primary').click(); await pub.click(); await p.wait_for_url('**/#/d/**')
+    await lo.select_option('2'); await p.locator('.actionbar .btn-primary').click(); await pub.click(); await p.wait_for_url('**/d/**')
     check('length saved', (SAVED['min_days'], SAVED['max_days']) == (2, 3)); COMMIT['active'] = True
     # the renter sees it, and can't pick less or more
     LISTINGS[0].update(min_days=2, max_days=3)
-    await p.goto(base + '#/d/' + LISTINGS[0]['id']); await p.get_by_text('ימי עסקים לפחות').wait_for(); await shot(p, 'he_length_dress')
+    await p.goto(base + 'd/' + LISTINGS[0]['id']); await p.get_by_text('ימי עסקים לפחות').wait_for(); await shot(p, 'he_length_dress')
     for lang, vp in (('he', (390, 844)), ('en', (390, 844)), ('he', (1366, 860))):
-        c2, q = await fresh(vp, lang); await q.goto(base + '#/d/' + LISTINGS[0]['id'] + '/book'); await q.locator('.cal-grid').wait_for()
+        c2, q = await fresh(vp, lang); await q.goto(base + 'd/' + LISTINGS[0]['id'] + '/book'); await q.locator('.cal-grid').wait_for()
         await q.get_by_role('button', name='החודש הבא' if lang == 'he' else 'Next month').click()
         sunday = q.locator('.cal-grid button', has_text='10')   # 10 January 2027
         await sunday.first.click(); await sunday.first.click(); short = await q.locator('.sumbox .err-text').inner_text()
@@ -477,7 +490,7 @@ async def launch_db_checks(b, base):
         check(f'booking {lang} {vp[0]}', await q.locator('.sumbox .total').count() == 1, f'{short} | {long}'); await c2.close()
     LISTINGS[0].update(min_days=None, max_days=None)
     # support: a photo and a booking
-    calls.clear(); await p.goto(base + '#/support'); await p.locator('main input[type=file]').wait_for(state='attached')
+    calls.clear(); await p.goto(base + 'support'); await p.locator('main input[type=file]').wait_for(state='attached')
     await p.locator('main input[type=file]').set_input_files({'name': 'x.heic', 'mimeType': 'image/heic', 'buffer': b'x'}); await p.locator('.errbox').wait_for()
     await p.locator('main input[type=file]').set_input_files(DIST + '/samples/d_pink.jpg'); await p.locator('main img.thumb').wait_for()
     await p.locator('main select').nth(1).select_option('r2'); await p.locator('main input:not([type])').nth(1).fill('בדיקה'); await p.locator('main textarea').fill('טקסט של בדיקה')
@@ -486,19 +499,86 @@ async def launch_db_checks(b, base):
     sent = [x for x in calls if x.startswith('ACTION')]
     check('support photo and booking', len(sent) == 2 and 'LD-10002' in sent[0] and '"p_rental":"r2"' in sent[1] and U + '/' in sent[1], sent[1])
     # the unsubscribe link, also for somebody who isn't signed in
-    c2, q = await fresh(signed=False); await q.goto(base + '#/unsubscribe/aaaaaaaa-0000-4000-8000-000000000000'); await q.get_by_text('הוסרת מרשימת התפוצה').wait_for(); await shot(q, 'he_unsubscribe')
-    await q.goto(base + '#/unsubscribe/bbb'); await q.get_by_text('הקישור לא מוכר').wait_for(); check('unsubscribe', True)
+    c2, q = await fresh(signed=False); await q.goto(base + 'unsubscribe/aaaaaaaa-0000-4000-8000-000000000000'); await q.get_by_text('הוסרת מרשימת התפוצה').wait_for(); await shot(q, 'he_unsubscribe')
+    await q.goto(base + 'unsubscribe/bbb'); await q.get_by_text('הקישור לא מוכר').wait_for(); check('unsubscribe', True)
     # an error on the page reaches the log once, without the site's address in it; a lost connection doesn't
     calls.clear(); await q.evaluate("setTimeout(() => { throw new Error('boom ' + location.origin + '/assets/x.js') })"); await q.evaluate("setTimeout(() => { throw new Error('boom ' + location.origin + '/assets/x.js') })")
     await q.evaluate("Promise.reject(new Error('Failed to fetch')), 1"); await q.wait_for_timeout(500)
     logged = [x for x in calls if 'log_client_error' in x and x.startswith('ACTION')]; check('error log', len(logged) == 1 and '"boom assets/x.js"' in logged[0], logged); await c2.close()
     # the admin
-    c2, q = await fresh((1366, 860)); await q.goto(base + '#/admin/errors'); await q.locator('.tbl tbody tr').first.click(); await q.wait_for_timeout(300); await shot(q, 'adm_errors')
+    c2, q = await fresh((1366, 860)); await q.goto(base + 'admin/errors'); await q.locator('.tbl tbody tr').first.click(); await q.wait_for_timeout(300); await shot(q, 'adm_errors')
     calls.clear(); await q.get_by_role('button', name='סימון כטופלה').click(); await q.wait_for_timeout(300); check('mark as fixed', any('admin_error_fixed' in x and '"p_fixed":true' in x for x in calls))
-    await q.goto(base + '#/admin/tickets?id=1'); await q.locator('.bubble-photo img').wait_for(); await shot(q, 'adm_ticket')
-    await q.goto(base + '#/admin/users')
+    await q.goto(base + 'admin/tickets?id=1'); await q.locator('.bubble-photo img').wait_for(); await shot(q, 'adm_ticket')
+    await q.goto(base + 'admin/users')
     async with q.expect_download() as d: await q.get_by_role('button', name='רשימת דיוור (CSV)').click()
     csv = open(await (await d.value).path(), encoding='utf-8-sig').read(); check('marketing list', "'=מאיה" in csv and '/unsubscribe/x' in csv); await c2.close(); await c.close()
+
+async def seo_checks(b, base):
+    # Addresses, page files, and what Google and AI engines (which often don't run scripts) get
+    def check(name, ok, extra=''): print('seo', name, 'OK' if ok else 'FAIL', extra)
+    site = f'http://127.0.0.1:{OPEN_PORT}/'; dress = LISTINGS[0]['id']; bad = []
+    async def fresh(signed=False, lang='he', vp=(390, 844), code=True, **kw):
+        c = await b.new_context(viewport={'width': vp[0], 'height': vp[1]}, **kw)
+        await c.route('https://test.supabase.co/**', handle); await c.route('wss://test.supabase.co/**', lambda r: r.abort())
+        p = await c.new_page(); p.set_default_timeout(8000); p.on('pageerror', lambda e: bad.append(str(e)))
+        for root in (base, site):
+            if not kw.get('java_script_enabled', True): break
+            await p.goto(root + 'robots.txt')
+            await p.evaluate(f"localStorage.setItem('lidress_intro', '1'); localStorage.setItem('lidress_lang', '{lang}'); " + ("localStorage.setItem('lidress_access_code', '300100')" if code else ''))
+            if signed: await p.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        return c, p
+    # closed: every page file says noindex and holds no content
+    files = [os.path.join(d, f) for d, _, fs in os.walk(DIST) for f in fs if f.endswith('.html')]
+    texts = [open(f, encoding='utf8').read() for f in files]
+    check('closed: all noindex, no content', len(files) > 25 and all('content="noindex"' in x and '<div id="root"></div>' in x and 'ld+json' not in x for x in texts) and not os.path.exists(DIST + '/sitemap.xml') and not os.path.exists(DIST + '/d'), f'{len(files)} files')
+    c, p = await fresh(code=False)
+    await p.goto(base + 'faq'); await p.locator('.gate-title').wait_for(); check('closed: the code screen on every page', await p.locator('.gate-title').inner_text() == 'האתר בשיפוצים'); await c.close()
+    # old links: opened from an email, and tapped while the site is open
+    c, p = await fresh(signed=True)
+    await p.goto(base + '#/r/r2'); await p.locator('.bubble').last.wait_for(); check('old link', p.url == base + 'r/r2', p.url)
+    await p.goto(base + 'how'); await p.evaluate("location.hash = '#/faq'"); await p.locator('.faq').first.wait_for(); check('old link inside the site', p.url == base + 'faq', p.url)
+    await p.goto(base + '#/unsubscribe/' + U); await p.wait_for_timeout(500); check('old unsubscribe link', p.url == base + 'unsubscribe/' + U, p.url)
+    await p.goto(base + 'no/such/page'); await p.get_by_role('heading', name='העמוד לא נמצא').wait_for(); await shot(p, 'he_404'); check('unknown address', (await p.title()).startswith('העמוד לא נמצא'))
+    await c.close()
+    # open: what is in the file itself, with scripts off
+    c, p = await fresh(java_script_enabled=False)
+    for path, words in (('', 'מה זה LiDress?'), ('catalog', 'שמלת פוקסיה'), ('faq', '18% מדמי ההשכרה'), ('how', 'מוצאות שמלה'), ('rent/bridal', 'שמלה שנייה לכלה'), ('rent/modest', 'שמלות ערב לחרדיות'), ('lend', '328 ש״ח'), ('d/' + dress, '450')):
+        r = await p.goto(site + path); text = await p.locator('body').inner_text(); head = await p.content()
+        check('no scripts: /' + path, r.status == 200 and (words in await p.locator('#root').text_content()) and 'noindex' not in head and await p.locator('h1').count() == 1 and 'טוען' not in text
+              and f'<link rel="canonical" href="https://li-dress.com/{path}"' in head, await p.title())
+        [json.loads(x) for x in await p.locator('script[type="application/ld+json"]').all_text_contents()]
+    await p.goto(site + 'd/' + dress); await shot(p, 'noscript_dress'); await p.goto(site); await shot(p, 'noscript_home')
+    await p.goto(site + 'terms'); check('unfinished legal text stays out of Google', 'content="noindex"' in await p.content())
+    titles = []
+    for f in [x[0] for x in re.findall(r'<loc>https://li-dress.com/([^<]*)(</loc>)', open(DIST + '_open/sitemap.xml', encoding='utf8').read())]:
+        await p.goto(site + f); titles.append((await p.title(), await p.locator('meta[name=description]').get_attribute('content')))
+    check('every page has its own name and description', len(titles) == 18 and len({x[0] for x in titles}) == 18 and len({x[1] for x in titles}) == 18, len(titles))
+    await c.close()
+    # open: a new visitor is in at once, also when the check of the gate fails
+    c, p = await fresh(code=False); await c.route('**/rpc/site_gate', lambda r: r.abort())
+    await p.goto(site + 'd/00000000-0000-0000-0000-000000000005'); await p.locator('.actionbar').wait_for()
+    check('a dress with odd characters', await p.evaluate('window.HACKED') is None and 'להשכרה בחיפה' in await p.title(), await p.title())
+    check('no code screen', await p.locator('.gate').count() == 0 and await p.locator('meta[name=robots]').count() == 0)
+    await c.unroute('**/rpc/site_gate'); await c.close()
+    # the pages themselves
+    for name, vp, lang in (('phone', (390, 844), 'he'), ('desktop', (1366, 860), 'he'), ('phone_en', (390, 844), 'en'), ('desktop_fr', (1366, 860), 'fr')):
+        c, p = await fresh(lang=lang, vp=vp)
+        for path in ('', 'catalog', 'rent/evening', 'rent/mother-of-the-bride', 'lend', 'faq', 'd/' + dress):
+            await p.goto(site + path); await p.locator('main').wait_for(); await p.wait_for_timeout(700)
+            wide = await p.evaluate('document.documentElement.scrollWidth - innerWidth'); noalt = await p.locator('img:not([alt])').count(); h1 = await p.locator('h1').count(); seen = await p.locator('#root').is_visible()
+            hebrew = await p.evaluate("[...document.querySelectorAll('main .landing-text, main .landing-cta, .landlink, main .faq, main h2')].filter((x) => /[\u0590-\u05FF]/.test(x.textContent)).length") if lang != 'he' else 0
+            check(f'{name} /{path[:28]}', wide <= 0 and not noalt and h1 == 1 and seen and not hebrew, f'overflow {wide}, no alt {noalt}, h1 {h1}, hebrew {hebrew}')
+            await p.screenshot(path=f"{OUT}/seo_{name}_{(path[:12] or 'home').replace('/', '_')}.png", full_page=True)
+        await c.close()
+    # moving inside the site: the address, the name and the shared link follow
+    c, p = await fresh()
+    await p.goto(site); await p.locator('.landlink').first.click(); await p.locator('.landing-cta').wait_for()
+    check('from the home page', p.url == site + 'rent/evening' and await p.locator('link[rel=canonical]').get_attribute('href') == 'https://li-dress.com/rent/evening', await p.title())
+    await p.locator('.landing-cta').click(); await p.locator('.catbar').wait_for(); check('to the filtered catalog', await p.locator('.pill.on').inner_text() == 'ערב', p.url)
+    await p.goto(site + 'catalog'); await p.wait_for_timeout(500); await p.locator('.lcard .heart-btn').first.click(); await p.wait_for_timeout(300); check('heart asks to sign in and comes back', p.url.endswith('/login?next=%2Fcatalog'), p.url)
+    await c.close()
+    check('no script errors', not bad, bad[:5])
+
 
 async def main():
     async with async_playwright() as p:
@@ -514,7 +594,8 @@ async def main():
         await pg.goto(base)
         await pg.evaluate("localStorage.setItem('lidress_access_code', '300100')")
         await pg.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
-        await pg.goto(base + '#/'); await pg.reload(); await pg.wait_for_timeout(1500)
+        await pg.goto(base + ''); await pg.reload(); await pg.wait_for_timeout(1500)
+        if ONLY == 'seo': await seo_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launchdb': await launch_db_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launch': await launch_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'commit':   # only the commitment checks (faster while working on them)
@@ -522,44 +603,44 @@ async def main():
         if ONLY != 'pages': await signup_checks(b, base)
         if ONLY == 'signup': print('ERRORS', errs[:10]); return await b.close()
         await shot(pg, 'he_home')
-        print('home: how buttons', await pg.locator('a[href="#/how"]').count(), 'globe', await pg.locator('.langsw-btn').count(), 'chats badge', await pg.locator('.homebar a[href="#/chats"] .dot-count').inner_text())
+        print('home: how buttons', await pg.locator('a[href="/how"]').count(), 'globe', await pg.locator('.langsw-btn').count(), 'chats badge', await pg.locator('.homebar a[href="/chats"] .dot-count').inner_text())
         await pg.locator('.homebar .langsw-btn').click(); await pg.wait_for_timeout(200); await shot(pg, 'he_lang_menu')
         print('language flags', await pg.locator('.langsw-menu .flag').count(), '(3 expected)')
         await pg.keyboard.press('Escape')
-        await pg.goto(base + '#/how'); await pg.wait_for_timeout(600); await shot(pg, 'he_how')
+        await pg.goto(base + 'how'); await pg.wait_for_timeout(600); await shot(pg, 'he_how')
         await pg.get_by_role('tab', name='משכירות שמלה').click(); await pg.wait_for_timeout(300); await shot(pg, 'he_how_lend')
-        await pg.goto(base + '#/chats'); await pg.wait_for_timeout(900); await shot(pg, 'he_chats')
+        await pg.goto(base + 'chats'); await pg.wait_for_timeout(900); await shot(pg, 'he_chats')
         print('chats rows', await pg.locator('.chatrow').count())
-        await pg.goto(base + '#/r/r2'); await pg.wait_for_timeout(1500)
+        await pg.goto(base + 'r/r2'); await pg.wait_for_timeout(1500)
         await pg.locator('#chat').scroll_into_view_if_needed(); await pg.wait_for_timeout(500); await shot(pg, 'he_rental_chat')
         print('chat photo img', await pg.locator('.bubble-photo img').count(), 'attach btn', await pg.get_by_role('button', name='שליחת תמונה').count())
         print('mark read call', any('mark_chat_read' in c for c in calls))
-        await pg.goto(base + '#/notifications'); await pg.wait_for_timeout(900); await shot(pg, 'he_notifs')
+        await pg.goto(base + 'notifications'); await pg.wait_for_timeout(900); await shot(pg, 'he_notifs')
         print('push card', await pg.locator('.pushcard').inner_text())
-        await pg.goto(base + '#/support'); await pg.wait_for_timeout(800)
+        await pg.goto(base + 'support'); await pg.wait_for_timeout(800)
         await pg.get_by_label('נושא').fill('לא מצליחה להעלות תמונות')
         await pg.get_by_label('מה קרה?').fill('ניסיתי מהאייפון ולא קרה כלום.')
         await shot(pg, 'he_support')
         await pg.get_by_role('button', name='שליחת הפנייה').click(); await pg.wait_for_timeout(700); await shot(pg, 'he_support_done')
         print('support done:', await pg.locator('.empty p').inner_text())
-        await pg.goto(base + '#/'); await pg.wait_for_timeout(800)
+        await pg.goto(base + ''); await pg.wait_for_timeout(800)
         await pg.get_by_role('button', name='תפריט נגישות').click(); await pg.wait_for_timeout(300)
         await pg.get_by_role('button', name='גדול', exact=True).click()
         await pg.get_by_role('switch', name='ניגודיות גבוהה').click(); await pg.wait_for_timeout(300)
         await shot(pg, 'he_a11y')
         print('a11y classes', await pg.evaluate("document.documentElement.className"))
         await pg.get_by_role('button', name='איפוס הגדרות').click(); await pg.keyboard.press('Escape')
-        if ONLY != 'pages': await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base)
+        if ONLY != 'pages': await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await seo_checks(b, base)
         # bookings: arranging a time, cancelling with a reason, reporting a problem, late return
         async def go(route_, name, wait=1100):
             await pg.goto(base + route_); await pg.wait_for_timeout(wait); await pg.screenshot(path=f'{OUT}/{name}.png', full_page=True)
         def acted(fn): return [c for c in calls if c.startswith('ACTION ' + fn)]
-        await go('#/', 'home_full')
+        await go('', 'home_full')
         print('popular first card', (await pg.locator('.grid2').nth(0).locator('a').first.inner_text())[:60].replace(chr(10), ' '))
         print('home date search', await pg.locator('main input[type=date]').count(), '(0 expected)')
-        await pg.goto(base + '#/catalog?start=2027-02-10&end=2027-02-12&city=' + urllib.parse.quote('רמת גן')); await pg.wait_for_timeout(900)
-        print('catalog dates and city', await pg.locator('main a[href^="#/d/"]').count(), 'dresses'); await shot(pg, 'he_catalog_dates')
-        await go('#/r/r2', 'he_rental_meeting')
+        await pg.goto(base + 'catalog?start=2027-02-10&end=2027-02-12&city=' + urllib.parse.quote('רמת גן')); await pg.wait_for_timeout(900)
+        print('catalog dates and city', await pg.locator('main a[href^="/d/"]').count(), 'dresses'); await shot(pg, 'he_catalog_dates')
+        await go('r/r2', 'he_rental_meeting')
         await pg.get_by_role('button', name='מתאים לי').click(); await pg.wait_for_timeout(500); print('confirm_meeting', acted('confirm_meeting'))
         await pg.get_by_role('button', name='הצעת מועד', exact=False).first.click(); await pg.wait_for_timeout(300)
         await pg.get_by_label('תאריך', exact=True).fill('2027-01-21'); await pg.get_by_label('שעה', exact=True).fill('18:30'); await pg.get_by_label('איפה נפגשות').fill('כיכר רבין')
@@ -568,63 +649,63 @@ async def main():
         await pg.get_by_role('button', name='ביטול ההזמנה').first.click(); await pg.wait_for_timeout(400)
         await pg.get_by_text('האירוע בוטל או נדחה').click(); await shot(pg, 'he_cancel_sheet')
         await pg.locator('.sheet').get_by_role('button', name='ביטול ההזמנה').click(); await pg.wait_for_timeout(600); print('cancel_rental', acted('cancel_rental'))
-        await go('#/r/r4', 'he_rental_late'); print('late chip', await pg.get_by_text('באיחור של').count())
+        await go('r/r4', 'he_rental_late'); print('late chip', await pg.get_by_text('באיחור של').count())
         await pg.get_by_role('button', name='דיווח על בעיה').first.click(); await pg.wait_for_timeout(400)
         await pg.get_by_text('השמלה לא הוחזרה').click(); await pg.get_by_label('מה קרה?').fill('עברו כמה ימים והיא לא עונה לי.'); await shot(pg, 'he_dispute_sheet')
         await pg.get_by_role('button', name='פתיחת בירור').click(); await pg.wait_for_timeout(600); print('open_dispute', acted('open_dispute'))
-        await go('#/r/r1', 'he_rental_disputed'); await go('#/r/r5', 'he_rental_cancelled')
+        await go('r/r1', 'he_rental_disputed'); await go('r/r5', 'he_rental_cancelled')
         print('cancel reason shown', await pg.get_by_text('מצאתי שמלה אחרת').count())
-        await go('#/settings', 'he_settings')
+        await go('settings', 'he_settings')
         await pg.locator('.prefs input').first.click(); await pg.wait_for_timeout(500); print('prefs', acted('set_my_notif_prefs'))
-        await go('#/calendar', 'he_calendar'); await go('#/faq', 'he_faq'); await go('#/me', 'he_me'); await go('#/d/' + LISTINGS[0]['id'], 'he_listing'); await go('#/u/' + O, 'he_public'); await go('#/orders', 'he_orders')
-        await go('#/publish', 'he_publish')
+        await go('calendar', 'he_calendar'); await go('faq', 'he_faq'); await go('me', 'he_me'); await go('d/' + LISTINGS[0]['id'], 'he_listing'); await go('u/' + O, 'he_public'); await go('orders', 'he_orders')
+        await go('publish', 'he_publish')
         await pg.locator('input[type=file]').first.set_input_files([DIST + '/samples/d_pink.jpg', DIST + '/samples/d_silver.jpg']); await pg.wait_for_timeout(1200)
         before = await pg.locator('.photo img').first.get_attribute('src'); await pg.get_by_role('button', name='הזזת תמונה 2 קדימה').click(); await pg.wait_for_timeout(200)
         print('photo order changed', before != await pg.locator('.photo img').first.get_attribute('src')); await shot(pg, 'he_photos')
-        await pg.goto(base + '#/me'); await pg.wait_for_timeout(700); await pg.get_by_text('עריכה', exact=True).click(); await pg.wait_for_timeout(300)
+        await pg.goto(base + 'me'); await pg.wait_for_timeout(700); await pg.get_by_text('עריכה', exact=True).click(); await pg.wait_for_timeout(300)
         print('photo button', await pg.get_by_role('button', name='הוספת תמונת פרופיל').count()); await shot(pg, 'he_me_edit')
-        await pg.goto(base + '#/publish/' + MINE['id']); await pg.wait_for_timeout(900)
+        await pg.goto(base + 'publish/' + MINE['id']); await pg.wait_for_timeout(900)
         for i in range(3):
             await pg.locator('.actionbar button').last.click(); await pg.wait_for_timeout(300); await shot(pg, f'he_edit{i + 2}')
         await pg.get_by_role('button', name='איך השמלה תיראה באתר').click(); await pg.wait_for_timeout(500); await shot(pg, 'he_preview')
         print('preview photos', await pg.locator('.preview-gallery img').count())
         # admin
         await pg.set_viewport_size({'width': 1366, 'height': 860})
-        await pg.goto(base + '#/catalog'); await pg.wait_for_timeout(900)
+        await pg.goto(base + 'catalog'); await pg.wait_for_timeout(900)
         await pg.locator('.langsw-btn:visible').first.click(); await pg.wait_for_timeout(200); await shot(pg, 'he_lang_menu_desktop')
         await pg.keyboard.press('Escape')
-        for rt, nm in [('#/', 'dt_home'), ('#/settings', 'dt_settings'), ('#/calendar', 'dt_calendar'), ('#/r/r2', 'dt_rental'), ('#/d/' + LISTINGS[0]['id'], 'dt_listing'), ('#/faq', 'dt_faq'), ('#/admin', 'adm_dash')]: await go(rt, nm)
-        await go('#/admin/rentals?id=r1', 'adm_rental', 1600); print('admin chat photos', await pg.locator('.chat-evidence').count(), 'dispute', await pg.get_by_text('דיווח על בעיה:').count())
-        await go('#/admin/reports?id=rep3', 'adm_review'); await pg.get_by_role('button', name='הסתרת הדירוג').click(); await pg.locator('.dialog textarea').fill('שפה פוגענית')
+        for rt, nm in [('', 'dt_home'), ('settings', 'dt_settings'), ('calendar', 'dt_calendar'), ('r/r2', 'dt_rental'), ('d/' + LISTINGS[0]['id'], 'dt_listing'), ('faq', 'dt_faq'), ('admin', 'adm_dash')]: await go(rt, nm)
+        await go('admin/rentals?id=r1', 'adm_rental', 1600); print('admin chat photos', await pg.locator('.chat-evidence').count(), 'dispute', await pg.get_by_text('דיווח על בעיה:').count())
+        await go('admin/reports?id=rep3', 'adm_review'); await pg.get_by_role('button', name='הסתרת הדירוג').click(); await pg.locator('.dialog textarea').fill('שפה פוגענית')
         await pg.locator('.dialog').get_by_role('button', name='אישור').click(); await pg.wait_for_timeout(500); print('hide review', acted('admin_set_review_hidden'))
-        await pg.goto(base + '#/admin/tickets'); await pg.wait_for_timeout(1200)
+        await pg.goto(base + 'admin/tickets'); await pg.wait_for_timeout(1200)
         await pg.locator('tr', has_text='S-1001').click(); await pg.wait_for_timeout(500); await shot(pg, 'adm_ticket')
         await pg.get_by_label('מטפלת').select_option(U); await pg.wait_for_timeout(400); print('assign', acted('admin_assign_ticket'))
-        await pg.goto(base + '#/admin/listings?id=' + LISTINGS[0]['id']); await pg.wait_for_timeout(1200)
+        await pg.goto(base + 'admin/listings?id=' + LISTINGS[0]['id']); await pg.wait_for_timeout(1200)
         await pg.get_by_role('button', name='מחיקה לצמיתות').click(); await pg.wait_for_timeout(300)
         await pg.locator('.dialog textarea').fill('התמונות לא שלך'); await shot(pg, 'adm_delete_dialog')
         await pg.locator('.dialog').get_by_role('button', name='מחיקה לצמיתות').click(); await pg.wait_for_timeout(800); await shot(pg, 'adm_deleted')
-        await pg.goto(base + '#/admin/emails'); await pg.wait_for_timeout(1000)
+        await pg.goto(base + 'admin/emails'); await pg.wait_for_timeout(1000)
         await pg.get_by_role('button', name='English').click(); await pg.wait_for_timeout(300); await shot(pg, 'adm_email_en')
         # English
         await pg.set_viewport_size({'width': 390, 'height': 844})
-        await pg.goto(base + '#/'); await pg.wait_for_timeout(800)
+        await pg.goto(base + ''); await pg.wait_for_timeout(800)
         await pg.locator('.homebar .langsw-btn').click(); await pg.get_by_role('menuitemradio', name='English').click(); await pg.wait_for_timeout(1800)
         print('lang now', await pg.evaluate("document.documentElement.lang + ' ' + document.documentElement.dir"))
         await shot(pg, 'en_home')
         await pg.locator('.homebar .langsw-btn').click(); await pg.wait_for_timeout(200); await shot(pg, 'en_lang_menu')
         await pg.keyboard.press('Escape')
-        for route_, name in [('#/catalog', 'catalog'), ('#/d/' + LISTINGS[0]['id'], 'listing'), ('#/r/r2', 'rental'), ('#/chats', 'chats'), ('#/notifications', 'notifs'), ('#/how', 'how'), ('#/me', 'me'), ('#/publish', 'publish'), ('#/settings', 'settings'), ('#/calendar', 'calendar'), ('#/faq', 'faq')]:
+        for route_, name in [('catalog', 'catalog'), ('d/' + LISTINGS[0]['id'], 'listing'), ('r/r2', 'rental'), ('chats', 'chats'), ('notifications', 'notifs'), ('how', 'how'), ('me', 'me'), ('publish', 'publish'), ('settings', 'settings'), ('calendar', 'calendar'), ('faq', 'faq')]:
             await pg.goto(base + route_); await pg.wait_for_timeout(1100); await shot(pg, 'en_' + name)
         txt = await pg.evaluate("document.body.innerText")
-        await pg.goto(base + '#/'); await pg.wait_for_timeout(600)
+        await pg.goto(base + ''); await pg.wait_for_timeout(600)
         await pg.locator('.homebar .langsw-btn').click(); await pg.get_by_role('menuitemradio', name='Français').click(); await pg.wait_for_timeout(1800)
         await shot(pg, 'fr_home')
-        for route_, name in [('#/r/r2', 'rental'), ('#/how', 'how'), ('#/support', 'support')]:
+        for route_, name in [('r/r2', 'rental'), ('how', 'how'), ('support', 'support')]:
             await pg.goto(base + route_); await pg.wait_for_timeout(1100); await shot(pg, 'fr_' + name)
         # Hebrew left on the screen in French (besides data like names and cities)
         import re
-        for route_ in ['#/', '#/catalog', '#/d/' + LISTINGS[0]['id'], '#/r/r2', '#/r/r4', '#/r/r1', '#/me', '#/publish', '#/notifications', '#/chats', '#/settings', '#/calendar', '#/faq']:
+        for route_ in ['', 'catalog', 'd/' + LISTINGS[0]['id'], 'r/r2', 'r/r4', 'r/r1', 'me', 'publish', 'notifications', 'chats', 'settings', 'calendar', 'faq']:
             await pg.goto(base + route_); await pg.wait_for_timeout(900)
             t = await pg.evaluate("document.body.innerText")
             heb = sorted(set(re.findall(r'[\u0590-\u05FF][\u0590-\u05FF\s״׳\'"-]*', t)))

@@ -26,7 +26,7 @@ export default class ErrorBoundary extends Component {
           <h1 className="h2">{t('משהו השתבש')}</h1>
           <p>{t('העמוד לא נטען כמו שצריך. בדרך כלל טעינה מחדש פותרת את זה.')}</p>
           <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>{t('טעינה מחדש')}</button>
-          <a href="#/" className="link-strong" onClick={() => this.setState({ broken: false })}>{t('לעמוד הבית')}</a>
+          <a href="/" className="link-strong">{t('לעמוד הבית')}</a>
           <p className="small">{t('קורה שוב? כתבי לנו:')} <a href={`mailto:${SUPPORT_EMAIL}`} dir="ltr" className="link-strong">{SUPPORT_EMAIL}</a></p>
         </div>
       </main>

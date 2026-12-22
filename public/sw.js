@@ -1,6 +1,6 @@
 // LiDress service worker: makes the site installable as an app and keeps the last version
 // of the site's own files for a weak connection. Data (dresses, orders) always comes fresh from the server.
-const CACHE = 'lidress-v2';
+const CACHE = 'lidress-v3';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

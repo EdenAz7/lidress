@@ -13,20 +13,23 @@ import { errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { ils, imgUrl, LISTING_STATUS } from '../lib/format.js';
 import { useTitle } from '../components/PageFrame.jsx';
+import { pageData } from '../lib/pageData.js';
+import { dressTitle } from '../lib/seo.js';
+import { LANDING } from '../lib/landing.js';
 import { t, locale } from '../lib/i18n.js';
 
 export default function Listing() {
   const { id } = useParams();
   const { user } = useAuth();
   const nav = useNavigate();
-  const [l, setL] = useState(undefined);
+  const [l, setL] = useState(() => pageData(`/d/${id}`)?.listing);
   const [err, setErr] = useState('');
   const [copied, setCopied] = useState(false);
   const [report, setReport] = useState(false);
 
   const [rating, setRating] = useState(null);
   const [reviews, setReviews] = useState([]);
-  useTitle(l?.title);
+  useTitle(l && dressTitle(l));
 
   useEffect(() => { fetchListing(id).then(setL).catch((e) => setErr(errorText(e))); }, [id]);
   useEffect(() => {
@@ -41,7 +44,8 @@ export default function Listing() {
   if (!l) return <Empty title={t("השמלה לא נמצאה")} text={t("ייתכן שהפרסום הוסר או הושהה.")} action={<Link to="/catalog" className="btn btn-primary">{t("לקטלוג")}</Link>} />;
 
   const imgs = (l.listing_images || []).slice().sort((a, b) => a.position - b.position);
-  const mine = user?.id === l.owner_id;
+  const mine = !!user && user.id === l.owner_id;
+  const more = LANDING.find((p) => p.filter?.category === l.category);
   const share = async () => {
     const url = window.location.href;
     if (navigator.share) { try { await navigator.share({ title: l.title, url }); } catch { /* cancelled */ } }
@@ -91,6 +95,7 @@ export default function Listing() {
               {reviews.map((rv) => <Review key={rv.id} rv={rv} />)}
             </section>
           )}
+          {more && <Link to={more.path} className="link-strong" style={{ alignSelf: 'flex-start' }}>{t("עוד {0}", [t(more.name)])}</Link>}
           {!mine && !l.is_sample && (
             <button type="button" className="btn-link muted small" style={{ alignSelf: 'flex-start' }}
               onClick={() => (user ? setReport(true) : nav(`/login?next=/d/${l.id}`))}>{t("דיווח על השמלה")}</button>

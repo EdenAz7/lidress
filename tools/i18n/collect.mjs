@@ -42,7 +42,7 @@ for (const f of fs.readdirSync(sqlDir)) {
   }
 }
 // texts passed through a variable (t(label)): every Hebrew literal in these files is a key too
-for (const f of ['pages/HowItWorks.jsx', 'pages/Support.jsx', 'pages/Faq.jsx', 'components/A11yMenu.jsx', 'components/RentalProblems.jsx']) {
+for (const f of ['pages/HowItWorks.jsx', 'pages/Support.jsx', 'pages/Faq.jsx', 'components/A11yMenu.jsx', 'components/RentalProblems.jsx', 'lib/landing.js']) {
   const s = fs.readFileSync(path.join(ROOT, f), 'utf8');
   for (const m of s.matchAll(/'([^'\n]*[\u0590-\u05FF][^'\n]*)'/g)) if (!m[1].includes('t("') && !keys.has(m[1])) keys.set(m[1], f);
 }

@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { Suspense, useEffect } from 'react';
 import { configured } from './lib/supabase.js';
 import SiteGate from './components/SiteGate.jsx';
@@ -27,6 +27,8 @@ import Faq from './pages/Faq.jsx';
 import Settings from './pages/Settings.jsx';
 import HowItWorks from './pages/HowItWorks.jsx';
 import Unsubscribe from './pages/Unsubscribe.jsx';
+import Landing from './pages/Landing.jsx';
+import NotFound from './pages/NotFound.jsx';
 import A11yMenu, { applyA11y } from './components/A11yMenu.jsx';
 import { Loader, TopNav } from './components/ui.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
@@ -36,6 +38,7 @@ import { lazyPage } from './lib/lazyPage.js';
 import { watchErrors } from './lib/errors.js';
 import { registerServiceWorker } from './lib/install.js';
 import { Accessibility, Terms } from './pages/Static.jsx';
+import { LANDING } from './lib/landing.js';
 import { t } from './lib/i18n.js';
 
 // The heavier pages load on their own, so the first page opens faster.
@@ -54,6 +57,19 @@ const AdminShell = lazyPage(() => import('./pages/admin/AdminShell.jsx'));
 function ScrollTop() {
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
+}
+
+// Addresses used to look like li-dress.com/#/r/123. Emails and phone notifications that were already sent, and
+// links people saved, still do: open the same page at its address of today.
+const oldAddress = () => (window.location.hash.startsWith('#/') ? window.location.hash.slice(1) : '');
+function OldLinks() {
+  const nav = useNavigate();
+  useEffect(() => {
+    const go = () => { const to = oldAddress(); if (to) nav(to, { replace: true }); };
+    window.addEventListener('hashchange', go);
+    return () => window.removeEventListener('hashchange', go);
+  }, [nav]);
   return null;
 }
 
@@ -102,7 +118,8 @@ function Site() {
         <Route path="/how" element={<HowItWorks />} />
         <Route path="/accessibility" element={<Accessibility />} />
         <Route path="/terms" element={<Terms />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {LANDING.map((p) => <Route key={p.path} path={p.path} element={<Landing />} />)}
+        <Route path="*" element={<NotFound />} />
       </Routes></ProfileGate></Suspense></ErrorBoundary>
       {pathname === '/' && <Intro />}
       <A11yMenu />
@@ -110,7 +127,7 @@ function Site() {
   );
 }
 
-function App() {
+export function App() {
   if (!configured) return <NotConfigured />;
   return (
     <SiteGate>
@@ -118,6 +135,7 @@ function App() {
       <FavoritesProvider>
       <NotificationsProvider>
         <ScrollTop />
+        <OldLinks />
         <RouteTitle />
         <Routes>
           <Route path="/admin/*" element={<ErrorBoundary><Suspense fallback={null}><AdminShell /></Suspense></ErrorBoundary>} />
@@ -132,13 +150,15 @@ function App() {
 
 export function start() {
   watchErrors();
+  if (oldAddress()) window.history.replaceState(null, '', oldAddress());
   registerServiceWorker();
   applyA11y();
   ReactDOM.createRoot(document.getElementById('root')).render(
     <React.StrictMode>
-      <ErrorBoundary><HashRouter><App /></HashRouter></ErrorBoundary>
+      <ErrorBoundary><BrowserRouter><App /></BrowserRouter></ErrorBoundary>
     </React.StrictMode>
   );
+  document.documentElement.classList.remove('wait');
   // fetch the other pages quietly once this one is up, so they open at once
   setTimeout(() => { if (configured) Object.values(later).forEach((load) => load().catch(() => {})); }, 4000);
 }

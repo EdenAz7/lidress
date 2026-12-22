@@ -14,7 +14,7 @@ export function reportError(kind, error) {
     if (seen.has(message) || seen.size >= 10) return;   // once per visit, and never a flood
     seen.add(message);
     supabase?.rpc('log_client_error', {
-      p_kind: kind, p_message: message, p_stack: short(error?.stack).slice(0, 2000) || null, p_page: window.location.hash.slice(1) || '/',
+      p_kind: kind, p_message: message, p_stack: short(error?.stack).slice(0, 2000) || null, p_page: window.location.pathname.replace(/(unsubscribe\/).+/, '$1…'),
       p_version: version(), p_user_agent: navigator.userAgent.slice(0, 300),
     }).then(() => {}, () => {});
   } catch { /* the log must never break the site */ }

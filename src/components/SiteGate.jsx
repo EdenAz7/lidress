@@ -10,16 +10,20 @@ const saveCode = (v) => { try { localStorage.setItem(KEY, v); } catch { /* priva
 // Whoever was let in last time sees the site at once, and the check runs in the background.
 const PASS = 'lidress_gate_ok';
 const readPass = () => { try { return localStorage.getItem(PASS) === '1'; } catch { return false; } };
+// The page files say so themselves while the site is open to all (tools/seo/pages.mjs), so a visitor, and Google,
+// get the page at once even when the check is slow or fails.
+const builtOpen = () => typeof document === 'undefined' || document.documentElement.dataset.site === 'open';
 const savePass = (ok) => { try { if (ok) localStorage.setItem(PASS, '1'); else localStorage.removeItem(PASS); } catch { /* private mode */ } };
 
-function setNoIndex(on) {
-  let m = document.querySelector('meta[name="robots"]');
-  if (on && !m) { m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex'; document.head.appendChild(m); }
-  if (!on && m) m.remove();
+function setNoIndex() {
+  if (document.querySelector('meta[name="robots"]')) return;
+  const m = document.createElement('meta');
+  m.name = 'robots'; m.content = 'noindex';
+  document.head.appendChild(m);
 }
 
 export default function SiteGate({ children }) {
-  const [state, setState] = useState(() => (readPass() ? 'open' : 'checking')); // checking | open | closed | offline
+  const [state, setState] = useState(() => (builtOpen() || readPass() ? 'open' : 'checking')); // checking | open | closed | offline
   const [showForm, setShowForm] = useState(false);
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
@@ -33,7 +37,7 @@ export default function SiteGate({ children }) {
     setState(data?.ok ? 'open' : 'closed');
   }
   useEffect(() => { check(); }, []);
-  useEffect(() => { setNoIndex(state === 'closed' || state === 'offline'); }, [state]);
+  useEffect(() => { if (state === 'closed') setNoIndex(); }, [state]);
 
   async function submit(e) {
     e.preventDefault();

@@ -11,11 +11,13 @@ import { CATEGORIES } from '../lib/format.js';
 import { Bell, ChatsLink } from './Notifications.jsx';
 import LangSwitch from '../components/LangSwitch.jsx';
 import SiteFooter from '../components/SiteFooter.jsx';
+import { LandingLinks } from './Landing.jsx';
+import { pageData } from '../lib/pageData.js';
 import { t } from '../lib/i18n.js';
 
 export default function Home() {
   const { user, profile } = useAuth();
-  const [items, setItems] = useState(null);
+  const [items, setItems] = useState(() => pageData('/')?.listings || null);
   const [err, setErr] = useState('');
 
   const [popular, setPopular] = useState([]);
@@ -43,6 +45,7 @@ export default function Home() {
         </div>
       </header>
       <main className="page wide pad stack22">
+        <h1 className="sr-only">{t("השכרת שמלות ערב ושמלות לאירועים")}</h1>
         {profile?.first_name && <p className="hello">{t("שלום")} {profile.first_name}</p>}
         <Link to="/catalog" className="searchlink">
           <Icon name="search" size={20} /> {t("חיפוש שמלה, צבע או מותג")}
@@ -115,6 +118,11 @@ export default function Home() {
           <div className="grid2 gap-cards">
             {items?.map((l) => <ListingCard key={l.id} l={l} />)}
           </div>
+        </section>
+        <section className="stack12">
+          <h2 className="h2">{t("מה זה LiDress?")}</h2>
+          <p className="body landing-text">{t("LiDress Showroom הוא אתר ישראלי להשכרת שמלות לאירועים בין נשים. משכירות מפרסמות שמלות מהארון שלהן וקובעות מחיר, ושוכרות מוצאות שמלה לפי מידה, עיר ותאריך ומזמינות אותה דרך האתר.")}</p>
+          <LandingLinks />
         </section>
         <SiteFooter />
       </main>

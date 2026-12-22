@@ -19,11 +19,10 @@ export default function GetApp() {
   const { installed, canPrompt, platform, prompt } = useInstall();
   const [qr, setQr] = useState('');
   const [done, setDone] = useState(false);
-  const siteUrl = window.location.origin + window.location.pathname;
 
   useEffect(() => {
-    if (platform === 'desktop') QRCode.toDataURL(siteUrl + '#/app', { margin: 1, width: 220, color: { dark: '#5C1A35', light: '#FFFFFF' } }).then(setQr).catch(() => {});
-  }, [platform, siteUrl]);
+    if (platform === 'desktop') QRCode.toDataURL(window.location.origin + import.meta.env.BASE_URL + 'app', { margin: 1, width: 220, color: { dark: '#5C1A35', light: '#FFFFFF' } }).then(setQr).catch(() => {});
+  }, [platform]);
 
   const stores = (APP_STORE_URL || PLAY_STORE_URL) && (
     <div className="row gap10 wrap center-row">

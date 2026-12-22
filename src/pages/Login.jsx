@@ -7,8 +7,8 @@ import { CITIES, validPhone } from '../lib/format.js';
 import { GOOGLE_LOGIN } from '../config.js';
 import { t } from '../lib/i18n.js';
 
-// Where Supabase sends people back after Google or an email link (the site address, without the #/route).
-const RETURN_URL = window.location.origin + window.location.pathname;
+// Where Supabase sends people back after Google or an email link (the site's address: the only one Supabase accepts).
+const RETURN_URL = typeof window === 'undefined' ? '' : window.location.origin + import.meta.env.BASE_URL;
 
 function GoogleLogo() {
   return (

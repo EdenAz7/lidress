@@ -10,14 +10,14 @@ const preloadApp = {
       const app = bundle && Object.values(bundle).find((c) => c.type === 'chunk' && c.name === 'App');
       if (!app) return html;
       const files = [app.fileName, ...app.imports];
-      return files.filter((f) => !html.includes(f)).map((f) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: './' + f }, injectTo: 'head' }));
+      return files.filter((f) => !html.includes(f)).map((f) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: '/' + f }, injectTo: 'head' }));
     },
   },
 };
 
 export default defineConfig({
   plugins: [react(), preloadApp],
-  base: './',
+  base: '/',
   build: {
     rollupOptions: {
       output: {
