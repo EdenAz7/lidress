@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import Icon from './Icon.jsx';
 import { SocialRow } from './SocialLinks.jsx';
+import { CookieLink } from './CookieNotice.jsx';
 import { SUPPORT_EMAIL } from '../config.js';
 import { t } from '../lib/i18n.js';
 
@@ -14,6 +15,7 @@ export default function SiteFooter() {
         <Link to="/support"><Icon name="mail" size={18} />{t('פנייה לתמיכה')}</Link>
         <Link to="/accessibility"><Icon name="access" size={18} />{t('הצהרת נגישות')}</Link>
         <Link to="/terms"><Icon name="info" size={18} />{t('תנאי שימוש ופרטיות')}</Link>
+        <CookieLink />
       </nav>
       <SocialRow />
       <p className="muted small">LiDress Showroom · <a href={`mailto:${SUPPORT_EMAIL}`} dir="ltr">{SUPPORT_EMAIL}</a></p>

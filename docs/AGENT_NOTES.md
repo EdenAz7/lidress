@@ -14,7 +14,7 @@ in the masculine. The site speaks to its users in the feminine.
 
 ## 2. Stack and layout
 - React 18 + Vite 5 + react-router-dom 6 (BrowserRouter, base '/'), @supabase/supabase-js 2. No TypeScript.
-- `src/config.js`: SUPABASE_URL, SUPABASE_KEY (publishable key, not a secret), GOOGLE_LOGIN (true),
+- `src/config.js`: SUPABASE_URL, SUPABASE_KEY (publishable key, not a secret), GOOGLE_LOGIN (true), GA_ID (see 5c),
   SUPPORT_EMAIL, INSTAGRAM_URL, TIKTOK_URL, FACEBOOK_URL (empty = icon with "בקרוב", no link). tools/deploy.sh refuses to run if it doesn't point at the live project.
 - `src/main.jsx` only starts: styles, `loadLang()` (downloads the one dictionary in use), then `src/App.jsx` (routes).
   Book, Rental, Editor, OwnerCalendar and the admin load on their own through `lazyPage()`, which reloads once if
@@ -130,6 +130,16 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - /terms and /accessibility are noindex until their final text is in: then remove `noindex` in seo.js.
 - `pageData()` gives a page the dresses already written in its file, so there is no spinner on the first page.
 
+## 5c. Visitor numbers (Google Analytics)
+- Eden chose Google Analytics on 2026-12-22. It is off until `GA_ID` in src/config.js holds the site's measurement ID
+  ("G-…", from Eden's own Google account): with no ID there is no question about cookies and nothing is loaded.
+- `src/lib/analytics.js` loads Google's script only after she agrees (CookieNotice.jsx; the answer is kept on the
+  device and can be changed in the footer). It counts page views only. Ids of orders and people, unsubscribe codes, the
+  admin and searches are never sent: `cleanPath()` decides, so a new private address must be added there.
+- In Google's settings of the data stream "Enhanced measurement" must stay off: it would count each page twice and
+  send the full addresses by itself.
+- The privacy text has to mention it before the opening (the lawyer's draft, chapters 5 and 8).
+
 ## 6. Languages (he / en / fr)
 - Write texts in Hebrew in the code, wrapped in `t()` from `src/lib/i18n.js`:
   `t('טקסט')`, `t('שלום {name}', { name })`, `t('{0} אישרה', [name])`.
@@ -151,7 +161,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
   the screenshots (/tmp/mockdist_open is the site once it is open, from tools/uitest/open.json.
-  UITEST_ONLY=signup | commit | launch | launchdb | seo | pages runs one part. Run the parts side by side, each with
+  UITEST_ONLY=signup | commit | launch | launchdb | seo | cookies | pages runs one part. Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.

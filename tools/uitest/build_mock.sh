@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/../.."
 cp src/config.js /tmp/config.real.js
 trap 'cp /tmp/config.real.js src/config.js' EXIT
-sed -i "s#^export const SUPABASE_URL = .*#export const SUPABASE_URL = 'https://test.supabase.co';#; s#^export const SUPABASE_KEY = .*#export const SUPABASE_KEY = 'test-key';#" src/config.js
+sed -i "s#^export const SUPABASE_URL = .*#export const SUPABASE_URL = 'https://test.supabase.co';#; s#^export const SUPABASE_KEY = .*#export const SUPABASE_KEY = 'test-key';#; s#^export const GA_ID = .*#export const GA_ID = 'G-TEST000000';#" src/config.js
 npx vite build --outDir /tmp/mockdist --emptyOutDir >/tmp/vite_mock.log 2>&1 || { tail -20 /tmp/vite_mock.log; exit 1; }
 node tools/seo/render.mjs /tmp/mockdist
 node tools/seo/pages.mjs /tmp/mockdist

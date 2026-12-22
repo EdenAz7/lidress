@@ -456,8 +456,9 @@ img { display: block; max-width: 100%; }
 
 .sitefoot { margin-top: 10px; padding: 18px 0 4px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
 .sitefoot-links { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-.sitefoot-links a { display: inline-flex; align-items: center; gap: 6px; color: var(--charcoal); text-decoration: none; font-size: 14px; }
-.sitefoot-links a:hover { color: var(--bordeaux); text-decoration: underline; }
+.sitefoot-links a, .sitefoot-btn { display: inline-flex; align-items: center; gap: 6px; color: var(--charcoal); text-decoration: none; font-size: 14px; }
+.sitefoot-btn { padding: 0; border: none; background: none; cursor: pointer; }
+.sitefoot-links a:hover, .sitefoot-btn:hover { color: var(--bordeaux); text-decoration: underline; }
 .social-row { display: flex; flex-wrap: wrap; gap: 10px 20px; }
 .social-row > * { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; color: var(--charcoal); text-decoration: none; font-size: 14px; }
 .social-row a:hover { color: var(--bordeaux); text-decoration: underline; }
@@ -577,3 +578,12 @@ html.a11y-gray { filter: grayscale(1); }
 .landing-cta { align-self: flex-start; }
 .landlink { display: inline-flex; align-items: center; min-height: 38px; padding: 6px 14px; border-radius: 19px; background: var(--powder); color: var(--bordeaux); font-size: 14px; font-weight: 600; text-decoration: none; }
 .landlink:hover { background: var(--pastel); }
+
+/* the question about cookies: above the menu or the button at the bottom, so nothing is blocked while it waits */
+.cookies { position: fixed; z-index: 35; bottom: calc(88px + env(safe-area-inset-bottom)); left: 0; right: 0; margin-inline: auto; width: calc(100% - 24px); max-width: calc(var(--shell) - 24px);
+  padding: 14px 16px; border-radius: 18px; background: #fff; border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(36, 33, 39, .18); display: flex; flex-direction: column; gap: 12px; }
+.cookies p { margin: 0; font-size: 14px; }
+.cookies:focus { outline: none; }
+@media (min-width: 960px) {
+  .cookies { left: auto; right: auto; inset-inline-start: 24px; bottom: 96px; margin: 0; width: 360px; }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { matchPath, useLocation } from 'react-router-dom';
-import { pageAt, fullTitle, SITE } from '../lib/seo.js';
+import { pageAt, fullTitle, SITE, APP_PATHS } from '../lib/seo.js';
+import { pageView } from '../lib/analytics.js';
 import { t } from '../lib/i18n.js';
 
 // Pages that Google may show have their name in lib/seo.js. These are the rest.
@@ -34,6 +35,11 @@ export function RouteTitle() {
   const page = pageAt(pathname.replace(/(.)\/+$/, '$1'));
   const title = page?.title || TITLES.find(([path]) => matchPath(path, pathname))?.[1] || '';
   useEffect(() => { show(title); describe(pathname, title, page?.desc); }, [title, pathname, page]);
+  useEffect(() => {
+    if (matchPath('/d/:id', pathname)) return;   // a dress is counted with its name, once it is here (Listing.jsx)
+    const known = title || APP_PATHS.includes(pathname);
+    pageView(known ? pathname : '/404', title || (known ? pathname : '404'));
+  }, [title, pathname]);
   return <p className="sr-only" aria-live="polite">{title}</p>;
 }
 

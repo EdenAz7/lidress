@@ -15,6 +15,7 @@ import { ils, imgUrl, LISTING_STATUS } from '../lib/format.js';
 import { useTitle } from '../components/PageFrame.jsx';
 import { pageData } from '../lib/pageData.js';
 import { dressTitle } from '../lib/seo.js';
+import { pageView } from '../lib/analytics.js';
 import { LANDING } from '../lib/landing.js';
 import { t, locale } from '../lib/i18n.js';
 
@@ -30,6 +31,7 @@ export default function Listing() {
   const [rating, setRating] = useState(null);
   const [reviews, setReviews] = useState([]);
   useTitle(l && dressTitle(l));
+  useEffect(() => { if (l) pageView(`/d/${l.id}`, dressTitle(l)); }, [l]);
 
   useEffect(() => { fetchListing(id).then(setL).catch((e) => setErr(errorText(e))); }, [id]);
   useEffect(() => {

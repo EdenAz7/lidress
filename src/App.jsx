@@ -33,6 +33,7 @@ import A11yMenu, { applyA11y } from './components/A11yMenu.jsx';
 import { Loader, TopNav } from './components/ui.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import Intro from './components/Intro.jsx';
+import CookieNotice from './components/CookieNotice.jsx';
 import { OfflineBar, RouteTitle, SkipLink } from './components/PageFrame.jsx';
 import { lazyPage } from './lib/lazyPage.js';
 import { watchErrors } from './lib/errors.js';
@@ -123,6 +124,7 @@ function Site() {
       </Routes></ProfileGate></Suspense></ErrorBoundary>
       {pathname === '/' && <Intro />}
       <A11yMenu />
+      <CookieNotice />
     </div>
   );
 }

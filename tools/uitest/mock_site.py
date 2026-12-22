@@ -10,7 +10,7 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, seo or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, seo, cookies or pages. Empty = all of them
 # Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -579,10 +579,68 @@ async def seo_checks(b, base):
     await c.close()
     check('no script errors', not bad, bad[:5])
 
+async def cookie_checks(new_context, base):
+    # Google Analytics: nothing before she agrees, and nothing private after. Google's own script is replaced by an empty one.
+    def check(name, ok, extra=''): print('cookies', name, 'OK' if ok else 'FAIL', extra)
+    bad, dress = [], LISTINGS[0]['id']
+    async def fresh(vp=(390, 844), lang='he', signed=False):
+        c = await new_context(viewport={'width': vp[0], 'height': vp[1]}); asked = []
+        await c.route('https://test.supabase.co/**', handle); await c.route('wss://test.supabase.co/**', lambda r: r.abort())
+        async def google(route): asked.append(route.request.url); await route.fulfill(status=200, content_type='text/javascript', body='')
+        await c.route('**/*googletagmanager.com/**', google); await c.route('**/*google-analytics.com/**', google)
+        p = await c.new_page(); p.set_default_timeout(8000); p.on('pageerror', lambda e: bad.append(str(e)))
+        await p.goto(base + 'robots.txt')
+        await p.evaluate(f"localStorage.setItem('lidress_intro', '1'); localStorage.setItem('lidress_lang', '{lang}'); localStorage.setItem('lidress_access_code', '300100')")
+        if signed: await p.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        return c, p, asked
+    views = "(window.dataLayer || []).map((x) => [...x]).filter((x) => x[1] === 'page_view').map((x) => x[2])"
+    c, p, asked = await fresh()
+    await p.goto(base); box = p.locator('.cookies'); await box.wait_for(); await shot(p, 'he_cookies')
+    await p.locator('.bottomnav a[href="/catalog"]').click(); await p.locator('.catbar').wait_for()
+    check('waits for an answer, the site works', await box.count() == 1 and not asked and await p.evaluate('window.dataLayer') is None)
+    await box.get_by_role('button', name='לא, תודה').click(); await p.goto(base + 'how'); await p.wait_for_timeout(600)
+    check('no means no', await box.count() == 0 and not asked and await p.evaluate('window.dataLayer') is None)
+    await p.goto(base); await p.get_by_role('button', name='העדפות עוגיות').click(); await p.wait_for_timeout(100)
+    check('asked again from the footer', await box.count() == 1 and await p.evaluate("document.activeElement.className") == 'cookies')
+    await box.get_by_role('button', name='מאשרת').click(); await p.wait_for_timeout(200)
+    v = await p.evaluate(views); check('yes: the page on the screen is counted', len(asked) == 1 and 'id=G-TEST000000' in asked[0] and [x['page_location'] for x in v] == [base], v)
+    check('focus goes back to the footer', await p.evaluate("document.activeElement.className") == 'sitefoot-btn')
+    await p.evaluate("document.cookie = '_ga=1; path=/'; document.cookie = '_ga_TEST=1; path=/'")
+    await p.get_by_role('button', name='העדפות עוגיות').click(); await box.get_by_role('button', name='לא, תודה').click()
+    check('changing to no stops and clears', '_ga' not in await p.evaluate('document.cookie') and await p.evaluate("window['ga-disable-G-TEST000000']") is True)
+    await c.close()
+    c, p, asked = await fresh(signed=True)
+    await p.evaluate("localStorage.setItem('lidress_cookies', 'yes')")
+    await p.goto(base + 'catalog?utm_source=insta&city=secret'); await p.locator('.lcard').first.click(); await p.locator('.actionbar').wait_for(); await p.wait_for_timeout(300)
+    for to in ('/r/r2', '/unsubscribe/' + U, '/u/' + O, '/publish/' + dress, '/no/such/page', '/admin'):
+        await p.evaluate("(to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }", to); await p.wait_for_timeout(500)
+    v = await p.evaluate(views); at = [x['page_location'].replace(base, '/') for x in v]; everything = await p.evaluate("JSON.stringify((window.dataLayer || []).map((x) => [...x]))")
+    check('pages as Google gets them', at == ['/catalog?utm_source=insta', '/d/' + dress, '/r', '/u', '/publish', '/404'], at)
+    check('a dress is counted with its name', v[1]['page_title'].startswith('שמלת פוקסיה') and v[1]['page_referrer'] == v[0]['page_location'], v[1])
+    check('nothing private', not any(x in everything for x in (U, O, 'r2', 'secret', 'eden@', 'נועה')))
+    check('no adverts', '"ad_storage":"denied"' in everything and '"allow_google_signals":false' in everything and '"send_page_view":false' in everything)
+    await c.close()
+    c, p, asked = await fresh(); await p.evaluate("localStorage.setItem('lidress_cookies', 'yes')")
+    await p.goto(base + 'unsubscribe/' + U); await p.wait_for_timeout(700); check('a private link loads nothing', not asked); await c.close()
+    # how it looks, and that nothing important is under it
+    for name, vp, lang, path in (('small', (320, 568), 'he', 'd/' + dress), ('phone_en', (390, 844), 'en', 'd/' + dress), ('phone_fr', (390, 844), 'fr', ''), ('desktop', (1366, 860), 'he', 'd/' + dress), ('desktop_en', (1366, 860), 'en', '')):
+        c, p, _ = await fresh(vp, lang); await p.goto(base + path); await p.locator('.cookies').wait_for(); await p.wait_for_timeout(500); await shot(p, f'cookies_{name}')
+        over = await p.evaluate("""() => { const r = (s) => document.querySelector(s)?.getBoundingClientRect(), a = r('.cookies');
+            const hit = (b) => b && b.width && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+            return { covers: ['.actionbar', '.bottomnav', '.a11y-btn'].filter((s) => hit(r(s))), out: a.left < 0 || a.right > innerWidth || a.top < 0 || a.bottom > innerHeight,
+              cut: [...document.querySelectorAll('.cookies button')].some((x) => x.scrollWidth > x.clientWidth), hebrew: /[\\u0590-\\u05FF]/.test(document.querySelector('.cookies').innerText) } }""")
+        check('looks ' + name, not over['covers'] and not over['out'] and not over['cut'] and over['hebrew'] == (lang == 'he'), over); await c.close()
+    check('no script errors', not bad, bad[:5])
+
 
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        asked_context = b.new_context
+        async def answered(**kw):   # everywhere but in cookie_checks the question about cookies was already answered
+            c = await asked_context(**kw)
+            await c.add_init_script("try { localStorage.getItem('lidress_cookies') || localStorage.setItem('lidress_cookies', 'no') } catch {}"); return c
+        b.new_context = answered
         ctx = await b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=1)
         await ctx.route('https://test.supabase.co/**', handle)
         await ctx.route('wss://test.supabase.co/**', lambda r: r.abort())
@@ -595,6 +653,7 @@ async def main():
         await pg.evaluate("localStorage.setItem('lidress_access_code', '300100')")
         await pg.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
         await pg.goto(base + ''); await pg.reload(); await pg.wait_for_timeout(1500)
+        if ONLY == 'cookies': await cookie_checks(asked_context, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'seo': await seo_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launchdb': await launch_db_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launch': await launch_checks(b, base); print('ERRORS', errs[:10]); return await b.close()

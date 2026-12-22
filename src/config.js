@@ -11,6 +11,10 @@ export const GOOGLE_LOGIN = true;
 export const APP_STORE_URL = '';
 export const PLAY_STORE_URL = '';
 
+// Google Analytics: the measurement ID of the site ("G-…", not a secret). While empty, nothing is measured
+// and visitors are not asked about cookies. In Google's settings of the site "Enhanced measurement" must be off.
+export const GA_ID = '';
+
 // Support and social links, shown in the footer, the profile and the support page.
 export const SUPPORT_EMAIL = 'support@li-dress.com';
 export const INSTAGRAM_URL = 'https://www.instagram.com/lidress.showroom';
