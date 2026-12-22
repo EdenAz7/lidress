@@ -4,7 +4,8 @@ import Icon from '../components/Icon.jsx';
 import { TopBar, ErrorBox } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
-import { INSTAGRAM_URL, SUPPORT_EMAIL } from '../config.js';
+import { SocialRow } from '../components/SocialLinks.jsx';
+import { SUPPORT_EMAIL } from '../config.js';
 import { t, lang } from '../lib/i18n.js';
 
 const CATS = [
@@ -84,12 +85,7 @@ export default function Support() {
           <ErrorBox>{err}</ErrorBox>
           <button className="btn btn-primary btn-block" disabled={busy}>{busy ? t('שולחת…') : t('שליחת הפנייה')}</button>
         </form>
-        {INSTAGRAM_URL && (
-          <a href={INSTAGRAM_URL} target="_blank" rel="noreferrer" className="promo">
-            <span className="quick-ic"><Icon name="camera" size={20} /></span>
-            <span className="stack2"><strong>{t('אינסטגרם')}</strong><span className="muted small" dir="ltr">@lidress.showroom</span></span>
-          </a>
-        )}
+        <SocialRow />
       </main>
     </>
   );

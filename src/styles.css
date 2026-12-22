@@ -224,6 +224,7 @@ img { display: block; max-width: 100%; }
 .ocard-noimg { background: var(--gray); display: flex; align-items: center; justify-content: center; color: var(--text2); }
 .menu { display: flex; flex-direction: column; }
 .menu a, .menu button { display: flex; align-items: center; gap: 14px; min-height: 56px; border: none; border-bottom: 1px solid var(--line); background: none; text-decoration: none; color: var(--charcoal); font-size: 16px; text-align: start; cursor: pointer; padding: 0; }
+.menu-soon { display: flex; align-items: center; gap: 14px; min-height: 56px; border-bottom: 1px solid var(--line); font-size: 16px; }
 .menu .danger { color: var(--red); }
 
 /* chat */
@@ -453,6 +454,12 @@ img { display: block; max-width: 100%; }
 .sitefoot-links { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .sitefoot-links a { display: inline-flex; align-items: center; gap: 6px; color: var(--charcoal); text-decoration: none; font-size: 14px; }
 .sitefoot-links a:hover { color: var(--bordeaux); text-decoration: underline; }
+.social-row { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+.social-row > * { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; color: var(--charcoal); text-decoration: none; font-size: 14px; }
+.social-row a:hover { color: var(--bordeaux); text-decoration: underline; }
+.social-ic { flex-shrink: 0; }
+.social-soon { display: flex; flex-direction: column; line-height: 1.2; }
+.social-soon .muted { font-size: 12px; }
 .sitefoot p { margin: 0; }
 .sitefoot p a { color: inherit; }
 

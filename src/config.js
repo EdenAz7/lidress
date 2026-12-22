@@ -14,3 +14,6 @@ export const PLAY_STORE_URL = '';
 // Support and social links, shown in the footer, the profile and the support page.
 export const SUPPORT_EMAIL = 'support@li-dress.com';
 export const INSTAGRAM_URL = 'https://www.instagram.com/lidress.showroom';
+// Eden will send these two. While empty, the icon is shown with "soon" and no link.
+export const TIKTOK_URL = '';
+export const FACEBOOK_URL = '';

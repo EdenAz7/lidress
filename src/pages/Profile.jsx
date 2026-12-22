@@ -8,7 +8,7 @@ import { CITIES, validPhone } from '../lib/format.js';
 import { useNotifications } from '../lib/notifications.jsx';
 import PushToggle from '../components/PushToggle.jsx';
 import LangSwitch from '../components/LangSwitch.jsx';
-import { INSTAGRAM_URL } from '../config.js';
+import { SocialMenuItems } from '../components/SocialLinks.jsx';
 import { t } from '../lib/i18n.js';
 
 export default function Profile() {
@@ -113,7 +113,7 @@ export default function Profile() {
           {menu.map(([to, icon, label]) => (
             <Link key={to} to={to}><Icon name={icon} /><span className="grow">{label}</span>{to === '/notifications' && unread > 0 && <span className="menu-count">{unread}</span>}{to === '/chats' && unreadChats > 0 && <span className="menu-count">{unreadChats}</span>}<Icon name="forward" size={18} /></Link>
           ))}
-          {INSTAGRAM_URL && <a href={INSTAGRAM_URL} target="_blank" rel="noreferrer"><Icon name="camera" /><span className="grow">{t("אינסטגרם")}</span><span className="muted small" dir="ltr">@lidress.showroom</span></a>}
+          <SocialMenuItems />
           <button type="button" className="danger" onClick={async () => { await signOut(); nav('/'); }}><Icon name="logout" /><span className="grow">{t("יציאה")}</span></button>
         </nav>
         <p className="muted small center">{t("LiDress · גרסת בדיקה. תשלומים עדיין לא אמיתיים.")}</p>

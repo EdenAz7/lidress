@@ -15,7 +15,7 @@ in the masculine. The site speaks to its users in the feminine.
 ## 2. Stack and layout
 - React 18 + Vite 5 + react-router-dom 6 (HashRouter, base './'), @supabase/supabase-js 2. No TypeScript.
 - `src/config.js`: SUPABASE_URL, SUPABASE_KEY (publishable key, not a secret), GOOGLE_LOGIN (true),
-  SUPPORT_EMAIL, INSTAGRAM_URL. tools/deploy.sh refuses to run if it doesn't point at the live project.
+  SUPPORT_EMAIL, INSTAGRAM_URL, TIKTOK_URL, FACEBOOK_URL (empty = icon with "בקרוב", no link). tools/deploy.sh refuses to run if it doesn't point at the live project.
 - `src/pages/*` public pages; `src/pages/admin/*` the admin (Hebrew only, `dir="rtl"`); `src/components/*`;
   `src/lib/*` (supabase, auth, api, format, notifications, push, install, i18n, admin).
 - `public/sw.js` service worker (network-first cache + push handlers), `public/manifest.webmanifest`, `public/CNAME`.
@@ -119,7 +119,8 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   published to production). SMS login not built yet: Eden has to choose a provider (Twilio is built into
   Supabase, about $0.26 per message to Israel; an Israeli provider needs the Send SMS hook) and open the account.
 - Support: form → support_tickets (S-1001…) → email to support@li-dress.com (Zoho mailbox) + confirmation;
-  admin screen "פניות שירות". Instagram: instagram.com/lidress.showroom. No WhatsApp.
+  admin screen "פניות שירות". Instagram: instagram.com/lidress.showroom.
+  TikTok and Facebook icons are shown (SocialLinks.jsx); Eden will send their addresses. No WhatsApp.
 - Accessibility menu on every page; statement at /accessibility still needs the coordinator's name and phone.
 - Terms of use, rental terms, cancellation policy and privacy: to be decided with Eden in a dedicated
   sitting (with a lawyer). Don't write final legal text.
