@@ -40,7 +40,8 @@ in the masculine. The site speaks to its users in the feminine.
   (body or image_path), notifications (meta jsonb, emailed_at, pushed_at), rental_events, reviews,
   rental_photos, rental_secrets (handover code), reports, support_tickets, push_subscriptions, push_keys,
   chat_reads, email_templates (he + _en/_fr columns), site_settings (maintenance, preview_code, banner),
-  admin_audit (append-only), rental_meetings (one row per stage: handover / return; propose_meeting,
+  admin_audit (append-only), commitment_texts (versioned wording, he/en/fr) + commitments (who accepted
+  which version, for which dress, when), rental_meetings (one row per stage: handover / return; propose_meeting,
   confirm_meeting), rental_disputes (what was reported; open_dispute), rental_reminders (what was already sent).
 - Hourly job: pg_cron `lidress-hourly` runs `run_hourly()`: expires old requests, and between 9:00 and 21:00
   Israel time sends reminders (`send_reminders()`: reply, pay, pickup, return, late). Reminders are normal
@@ -67,7 +68,7 @@ Use the Supabase dashboard in Eden's Chrome (Claude in Chrome):
    Self-tests show their OK message as an error – that is the pass.
 6. Leaving the editor with text in it triggers a "Leave site?" dialog: navigate with force.
 7. Run ALL self-tests on the live database after any migration (selftest.sql, selftest_admin.sql,
-   selftest_features.sql, selftest_more.sql, selftest_extras.sql, and newer ones). Note: the admin self-test's comment line also
+   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, and newer ones). Note: the admin self-test's comment line also
    contains its OK text; read the "Failed to run sql query" line.
 
 ## 4. Edge Functions (deployed from the dashboard)
@@ -109,7 +110,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 ## 7. Testing in the browser
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
-  the screenshots (phone 390×844 and desktop 1366×860, Hebrew and English).
+  the screenshots (UITEST_ONLY=commit runs only the commitment checks; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.
 - Don't submit forms on the live site that send real emails or notifications unless Eden asked.
@@ -137,6 +138,15 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Cancelling needs a reason, which the other side sees. Account deletion is a support request, not automatic.
 - Admin: permanent dress deletion (manager only, reason sent to the owner; blocked while a rental is
   approved/paid). A dress with any open rental can't be deleted by anyone (database trigger).
+
+- Commitment to pay only through LiDress (commitments.sql): the owner ticks it before publishing, per dress; the
+  renter's sentence sits next to the rental terms. The wording is a DRAFT for the lawyer and is saved with
+  active = false: nothing is shown or required until `update public.commitment_texts set active = true
+  where version = 1;`. Run that only after Eden says the lawyer approved it, and only once real payments
+  work. Changes to the draft: edit commitments.sql and run it again. After activation: a new version.
+  Eden's decision (2026-12-22): breaking it means removal/suspension only, no payment; it covers only the
+  rental the renter contacted her about through the site (no 12 months); ticked for every dress; the renter commits too.
+  Lawyer's document: https://claude.ai/artifact/PCb3NtgyQxWCJzLqUDAqmC (keep its wording the same as the SQL).
 
 ## 9. Gotchas
 - `supabase.rpc(...)` / query builders are lazy: without `await` or `.then()` nothing is sent.

@@ -7,6 +7,7 @@ import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { ils, imgUrl, todayIL, addDays, daysBetween, fmtRange, priceFor, includedDays, maxDays, businessDays, CLEANING_FREE_DAYS, MAX_CALENDAR_DAYS } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
+import { fetchCommitment, acceptCommitment } from '../lib/commitments.js';
 
 export default function Book() {
   const { id } = useParams();
@@ -19,9 +20,10 @@ export default function Book() {
   const [agree, setAgree] = useState(false);
   const [err, setErr] = useState('');
   const [sending, setSending] = useState(false);
+  const [commit, setCommit] = useState(null);   // the active renter commitment, if there is one
 
   useEffect(() => {
-    Promise.all([fetchListing(id), fetchBusy(id)]).then(([a, b]) => { setL(a); setBusy(b); }).catch((e) => setErr(errorText(e)));
+    Promise.all([fetchListing(id), fetchBusy(id), fetchCommitment('renter')]).then(([a, b, c]) => { setL(a); setBusy(b); setCommit(c); }).catch((e) => setErr(errorText(e)));
   }, [id]);
 
   if (err && !l) return <><TopBar title={t("בקשת השכרה")} /><main className="page pad"><ErrorBox>{err}</ErrorBox></main></>;
@@ -46,6 +48,9 @@ export default function Book() {
 
   async function send() {
     setErr(''); setSending(true);
+    try {
+      if (commit) await acceptCommitment(commit, l.id);
+    } catch (e) { setSending(false); return setErr(errorText(e)); }
     const { data, error } = await supabase.rpc('request_rental', { p_listing: l.id, p_start: start, p_end: end, p_message: message });
     setSending(false);
     if (error) return setErr(errorText(error));
@@ -100,7 +105,7 @@ export default function Book() {
             </label>
             <label className="check">
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-              <span>{t("קראתי ואני מסכימה ל")}<Link to="/terms">{t("תנאי ההשכרה ומדיניות הביטול")}</Link></span>
+              <span>{t("קראתי ואני מסכימה ל")}<Link to="/terms">{t("תנאי ההשכרה ומדיניות הביטול")}</Link>{commit && <>. {commit.checkbox}</>}</span>
             </label>
           </>
         )}

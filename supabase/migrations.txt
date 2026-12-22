@@ -7,3 +7,4 @@ features.sql
 email.sql
 more.sql
 extras.sql
+commitments.sql

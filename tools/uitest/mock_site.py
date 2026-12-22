@@ -59,6 +59,16 @@ REPORTS = [{'id': 'rep1', 'target_type': 'listing', 'target_id': LISTINGS[0]['id
 REPORTS.append({**REPORTS[0], 'id': 'rep3', 'target_type': 'review', 'target_id': 'rv1', 'reason': 'inappropriate', 'details': 'מילים פוגעות'})
 DAILY = [{'day': f'2026-11-{d:02d}' if d <= 30 else f'2026-12-{d-30:02d}', 'requests': d % 4, 'gmv': (d * 7919) % 90000} for d in range(15, 45)]
 calls = []
+# The commitment texts come from the migration itself, so the test shows the real wording.
+import re
+def commitment_texts():
+    sql = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../supabase/commitments.sql'), encoding='utf8').read()
+    vals = re.findall(r"'((?:[^']|'')*)'", sql[sql.rindex("\nvalues ('owner', 1,"):sql.rindex('on conflict (kind, version)')])
+    cols = ['kind', 'title', 'body', 'checkbox', 'title_en', 'body_en', 'checkbox_en', 'title_fr', 'body_fr', 'checkbox_fr']
+    assert len(vals) == 2 * len(cols), len(vals)
+    return {row[0]: {**dict(zip(cols, [x.replace("''", "'") for x in row])), 'version': 1, 'active': True} for row in (vals[:10], vals[10:])}
+TEXTS = commitment_texts()
+COMMIT = {'active': True, 'accepted': None}   # active False = the texts are still drafts
 
 async def handle(route):
     req = route.request
@@ -81,6 +91,15 @@ async def handle(route):
         return await ok({'id': U, 'first_name': 'עדן', 'city': 'ירושלים', 'bio': None, 'avatar_url': None, 'created_at': '2026-12-01T00:00:00Z'})
     if path == '/rest/v1/profile_private':
         return await ok({'phone': '0501234567', 'marketing_opt_in': False, 'staff_role': ROLE['v'], 'suspended_at': None, 'suspended_reason': None, 'terms_accepted_at': '2026-12-01T00:00:00Z', 'email_off': ['chat'], 'push_off': []})
+    if path == '/rest/v1/commitment_texts':
+        return await ok([TEXTS[q['kind'][0][3:]]] if COMMIT['active'] else [])
+    if path == '/rest/v1/commitments':
+        return await ok([{'accepted_at': COMMIT['accepted']}] if COMMIT['accepted'] else [])
+    if path == '/rest/v1/listings' and req.method in ('POST', 'PATCH'):
+        calls.append(f'ACTION listing {req.method} status=' + json.loads(req.post_data)['status'])
+        return await ok({'id': LISTINGS[0]['id']}, 201)
+    if path == '/rest/v1/listing_images' or path.startswith('/storage/v1/object/listing-images/') and req.method == 'POST':
+        return await ok({'Key': 'x'})
     if path == '/rest/v1/listings':
         rows = pick(LISTINGS + [MINE] if 'id' in q else LISTINGS)
         if 'hidden_at' in q and q['hidden_at'][0] == 'not.is.null': rows = [x for x in rows if x['hidden_at']]
@@ -142,7 +161,12 @@ async def handle(route):
           {'id': 3, 'kind': 'listing_deleted', 'title': 'השמלה "שמלת מוקה" הוסרה מהאתר', 'body': 'התמונות לא שלך', 'link': '/closet', 'rental_id': None, 'created_at': '2026-12-19T10:00:00Z', 'read_at': '2026-12-19T11:00:00Z', 'meta': {'dress': 'שמלת מוקה', 'reason': 'התמונות לא שלך'}}])
     if path.startswith('/rest/v1/rpc/'):
         fn = path.split('/')[-1]
+        if fn == 'busy_ranges':
+            return await ok([])
 
+        if fn == 'accept_commitment':
+            calls.append('ACTION accept_commitment ' + (req.post_data or ''))
+            return await ok('2026-12-22T09:00:00Z')
         if fn == 'my_chats':
             return await ok([
               {'rental_id': 'r2', 'code': 'LD-10002', 'status': 'paid', 'title': 'שמלת פוקסיה', 'image': 'samples/d_pink.jpg', 'role': 'owner', 'other_id': R, 'other_name': 'מאיה', 'last_body': None, 'last_kind': 'user', 'last_image': True, 'last_mine': False, 'last_at': '2026-12-20T15:50:00Z', 'unread': 2},
@@ -216,6 +240,59 @@ SESSION = {'access_token': 'x', 'token_type': 'bearer', 'expires_in': 3600, 'exp
 async def shot(pg, name):
     await pg.screenshot(path=f'{OUT}/{name}.png')
 
+async def fill_dress(pg, base):
+    await pg.goto(base + '#/'); await pg.goto(base + '#/publish'); await pg.wait_for_timeout(800)
+    await pg.locator('input[type=file]').set_input_files(DIST + '/samples/d_pink.jpg')
+    nxt = pg.locator('.actionbar .btn-primary')
+    await nxt.click()
+    await pg.locator('main input').first.fill('שמלת בדיקה')
+    await pg.locator('main select').first.select_option('ערב')
+    await pg.locator('.pill', has_text='38').first.click(); await nxt.click()
+    await pg.locator('main input[inputmode=numeric]').first.fill('400')
+    await pg.locator('main select').first.select_option('חיפה'); await nxt.click(); await pg.wait_for_timeout(300)
+    return nxt
+
+async def commitment_checks(pg, base):
+    # drafts: nothing on the page, published at once
+    COMMIT['active'] = False; calls.clear()
+    pub = await fill_dress(pg, base)
+    print('commit draft: box', await pg.locator('.commit').count(), '(0)')
+    await pub.click(); await pg.wait_for_timeout(1200)
+    print('commit draft: saved', [c for c in calls if c.startswith('ACTION')])
+    # active: blocked until ticked, then draft -> accept -> active
+    COMMIT['active'] = True; calls.clear()
+    pub = await fill_dress(pg, base)
+    print('commit: ticked at first', await pg.locator('.commit-check input').is_checked(), '(False)')
+    await pg.locator('.commit').scroll_into_view_if_needed(); await shot(pg, 'he_commit')
+    await pub.click(); await pg.wait_for_timeout(400)
+    print('commit: error', await pg.locator('#commit-err').inner_text(), '| saved', [c for c in calls if c.startswith('ACTION')], '([])')
+    await pg.locator('#commit-err').scroll_into_view_if_needed(); await shot(pg, 'he_commit_err')
+    await pg.screenshot(path=f'{OUT}/he_commit_full.png', full_page=True)
+    await pg.locator('.commit-check input').check(); await pub.click(); await pg.wait_for_timeout(1500)
+    print('commit: saved', [c for c in calls if c.startswith('ACTION')], 'at', pg.url.split('#')[1])
+    # already accepted for this dress
+    COMMIT['accepted'] = '2026-12-22T09:00:00Z'; LISTINGS[0]['owner_id'] = U
+    await pg.goto(base + '#/publish/' + LISTINGS[0]['id']); await pg.wait_for_timeout(900)
+    for _ in range(3): await pg.locator('.actionbar .btn-primary').click()
+    await pg.wait_for_timeout(300)
+    print('commit accepted:', await pg.locator('.commit .okbox').inner_text(), '| checkbox', await pg.locator('.commit-check').count(), '(0)')
+    COMMIT['accepted'] = None; LISTINGS[0]['owner_id'] = O
+    # the renter's sentence next to the terms
+    await pg.goto(base + '#/d/' + LISTINGS[0]['id'] + '/book'); await pg.wait_for_timeout(900)
+    await pg.get_by_role('button', name='החודש הבא').click()
+    days = pg.locator('.cal-grid button:not([disabled])')
+    await days.nth(9).click(); await days.nth(10).click()
+    await pg.wait_for_timeout(300)
+    print('renter text:', await pg.locator('main label.check').inner_text())
+    await pg.locator('main label.check').scroll_into_view_if_needed(); await shot(pg, 'he_commit_renter')
+    await pg.set_viewport_size({'width': 1366, 'height': 860})
+    await fill_dress(pg, base); await pg.locator('.commit-check').scroll_into_view_if_needed(); await shot(pg, 'desk_commit')
+    await pg.set_viewport_size({'width': 390, 'height': 844})
+    for lg in ('en', 'fr', 'he'):
+        await pg.evaluate("l => localStorage.setItem('lidress_lang', l)", lg); await pg.reload()
+        await fill_dress(pg, base); await pg.screenshot(path=f'{OUT}/{lg}_commit_full.png', full_page=True)
+        print(lg, 'commit:', (await pg.locator('.commit').inner_text())[:60].replace('\n', ' / '))
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
@@ -231,6 +308,8 @@ async def main():
         await pg.evaluate("localStorage.setItem('lidress_access_code', '300100')")
         await pg.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
         await pg.goto(base + '#/'); await pg.reload(); await pg.wait_for_timeout(1500)
+        if os.environ.get('UITEST_ONLY') == 'commit':   # only the commitment checks (faster while working on them)
+            await commitment_checks(pg, base); print('ERRORS', errs[:10]); return await b.close()
         await shot(pg, 'he_home')
         print('home: how buttons', await pg.locator('a[href="#/how"]').count(), 'globe', await pg.locator('.langsw-btn').count(), 'chats badge', await pg.locator('.homebar a[href="#/chats"] .dot-count').inner_text())
         await pg.locator('.homebar .langsw-btn').click(); await pg.wait_for_timeout(200); await shot(pg, 'he_lang_menu')
@@ -259,6 +338,7 @@ async def main():
         await shot(pg, 'he_a11y')
         print('a11y classes', await pg.evaluate("document.documentElement.className"))
         await pg.get_by_role('button', name='איפוס הגדרות').click(); await pg.keyboard.press('Escape')
+        await commitment_checks(pg, base)
         # bookings: arranging a time, cancelling with a reason, reporting a problem, late return
         async def go(route_, name, wait=1100):
             await pg.goto(base + route_); await pg.wait_for_timeout(wait); await pg.screenshot(path=f'{OUT}/{name}.png', full_page=True)

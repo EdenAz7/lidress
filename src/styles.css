@@ -213,6 +213,10 @@ img { display: block; max-width: 100%; }
 .lg-booked { background: var(--gray); border: 1px solid var(--border); } .lg-prep { border: 1.5px dashed var(--text2); }
 
 /* summaries */
+.commit dl { margin: 0; display: flex; flex-direction: column; gap: 10px; line-height: 1.55; }
+.commit dt { font-weight: 700; }
+.commit dd { margin: 0; }
+.commit-check { border-top: 1px solid var(--line); padding-top: 12px; font-weight: 600; }
 .sumbox { border-radius: var(--r); background: var(--powder); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
 .sumbox p { margin: 0; }
 .sumrow { display: flex; justify-content: space-between; gap: 10px; }
