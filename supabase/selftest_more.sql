@@ -67,6 +67,10 @@ begin
   step := 'chat: list, unread and photos';
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
   insert into public.messages (rental_id, sender_id, body) values (rid, b, 'היי, השמלה מתאימה לגובה 165?');
+  -- the whole test is one transaction, so now() is the same for every message: make the text the older one
+  reset role;
+  update public.messages set created_at = created_at - interval '1 minute' where rental_id = rid and body is not null;
+  set local role authenticated;
   insert into public.messages (rental_id, sender_id, image_path) values (rid, b, rid || '/' || b || '/photo.jpg');
   begin
     insert into public.messages (rental_id, sender_id, image_path) values (rid, b, rid || '/' || a || '/photo.jpg');
