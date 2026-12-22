@@ -13,7 +13,7 @@ export const PLAY_STORE_URL = '';
 
 // Google Analytics: the measurement ID of the site ("G-…", not a secret). While empty, nothing is measured
 // and visitors are not asked about cookies. In Google's settings of the site "Enhanced measurement" must be off.
-export const GA_ID = '';
+export const GA_ID = 'G-L0JV4SM2RV';
 
 // Support and social links, shown in the footer, the profile and the support page.
 export const SUPPORT_EMAIL = 'support@li-dress.com';

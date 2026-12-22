@@ -131,8 +131,8 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - `pageData()` gives a page the dresses already written in its file, so there is no spinner on the first page.
 
 ## 5c. Visitor numbers (Google Analytics)
-- Eden chose Google Analytics on 2026-12-22. It is off until `GA_ID` in src/config.js holds the site's measurement ID
-  ("G-…", from Eden's own Google account): with no ID there is no question about cookies and nothing is loaded.
+- Eden chose Google Analytics on 2026-12-22 (account and property "LiDress" in Eden's own Google account). `GA_ID` in
+  src/config.js is its measurement ID, not a secret. Empty = off: no question about cookies and nothing is loaded.
 - `src/lib/analytics.js` loads Google's script only after she agrees (CookieNotice.jsx; the answer is kept on the
   device and can be changed in the footer). It counts page views only. Ids of orders and people, unsubscribe codes, the
   admin and searches are never sent: `cleanPath()` decides, so a new private address must be added there.
