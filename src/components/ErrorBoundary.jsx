@@ -2,6 +2,7 @@ import { Component } from 'react';
 import Icon from './Icon.jsx';
 import { SUPPORT_EMAIL } from '../config.js';
 import { t } from '../lib/i18n.js';
+import { reportError } from '../lib/errors.js';
 
 // Shown instead of a white page when something in a page breaks. `where` changes with the address,
 // so moving to another page clears it.
@@ -10,7 +11,7 @@ export default class ErrorBoundary extends Component {
 
   static getDerivedStateFromError() { return { broken: true }; }
 
-  componentDidCatch(error) { console.error(error); }
+  componentDidCatch(error) { console.error(error); reportError('page', error); }
 
   componentDidUpdate(prev) {
     if (this.state.broken && prev.where !== this.props.where) this.setState({ broken: false });

@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Chip } from '../../components/ui.jsx';
 import { supabase, errorText } from '../../lib/supabase.js';
-import { LISTING_STATUS, ils, imgUrl, sizeLabel } from '../../lib/format.js';
+import { coverOf, LISTING_STATUS, ils, imgUrl, sizeLabel } from '../../lib/format.js';
 import { PAGE, REPORT_REASONS, REPORT_STATUS, fmtDate, fmtDateTime } from '../../lib/admin.js';
 import { Head, SearchBox, Seg, Pager, ListState, Drawer, ReasonDialog, rowProps, useRole } from './kit.jsx';
 
-const FIELDS = 'id, title, description, category, size, sizes, color, length, condition, status, hidden_at, hidden_reason, is_sample, price_event, price_extra_day, deposit, cleaning, city, area_note, buffer_days, created_at, owner_id, listing_images(url, position), owner:profiles!listings_owner_id_fkey(first_name, city)';
+const FIELDS = 'id, title, description, category, size, sizes, color, length, condition, status, hidden_at, hidden_reason, is_sample, price_event, price_extra_day, deposit, cleaning, city, area_note, buffer_days, min_days, max_days, created_at, owner_id, listing_images(url, thumb_url, position), owner:profiles!listings_owner_id_fkey(first_name, city)';
 
 function ListingStatus({ l }) {
   if (l.hidden_at) return <Chip tone="err">מוסתרת ע״י הצוות</Chip>;
@@ -79,7 +79,7 @@ export function ListingDrawer({ id, onClose, onChanged }) {
             <dt>משכירה</dt><dd>{l.owner?.first_name} · {l.owner?.city}</dd>
             <dt>מחיר</dt><dd>{ils(l.price_event)} לאירוע · יום נוסף {ils(l.price_extra_day)} · פיקדון {ils(l.deposit)}</dd>
             <dt>פרטים</dt><dd>{[l.category, sizeLabel(l), l.color, l.length, l.condition].filter(Boolean).join(' · ')}</dd>
-            <dt>איסוף</dt><dd>{l.city}{l.area_note ? ` (${l.area_note})` : ''} · {l.cleaning === 'included' ? 'ניקוי כלול' : 'השוכרת מנקה'} · {l.buffer_days} ימי הכנה</dd>
+            <dt>איסוף</dt><dd>{l.city}{l.area_note ? ` (${l.area_note})` : ''} · {l.cleaning === 'included' ? 'ניקוי כלול' : 'השוכרת מנקה'} · {l.buffer_days} ימי הכנה{l.min_days ? ` · לפחות ${l.min_days} ימי עסקים` : ''}{l.max_days ? ` · עד ${l.max_days} ימי עסקים` : ''}</dd>
             <dt>פורסמה</dt><dd>{fmtDateTime(l.created_at)}</dd>
           </dl>
           {l.description && <p className="body small">{l.description}</p>}
@@ -144,7 +144,7 @@ export default function Listings() {
             <thead><tr><th></th><th>שמלה</th><th>משכירה</th><th>מחיר</th><th>עיר</th><th>פורסמה</th><th>סטטוס</th></tr></thead>
             <tbody>
               {rows.map((l) => {
-                const img = l.listing_images?.slice().sort((a, b) => a.position - b.position)[0]?.url;
+                const img = coverOf(l);
                 return (
                   <tr key={l.id} {...rowProps(() => setParams({ id: l.id }))}>
                     <td>{img ? <img className="tthumb" src={imgUrl(img)} alt="" /> : <span className="tthumb" style={{ display: 'block' }} />}</td>

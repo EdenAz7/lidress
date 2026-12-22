@@ -26,12 +26,14 @@ import Support from './pages/Support.jsx';
 import Faq from './pages/Faq.jsx';
 import Settings from './pages/Settings.jsx';
 import HowItWorks from './pages/HowItWorks.jsx';
+import Unsubscribe from './pages/Unsubscribe.jsx';
 import A11yMenu, { applyA11y } from './components/A11yMenu.jsx';
 import { Loader, TopNav } from './components/ui.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import Intro from './components/Intro.jsx';
 import { OfflineBar, RouteTitle, SkipLink } from './components/PageFrame.jsx';
 import { lazyPage } from './lib/lazyPage.js';
+import { watchErrors } from './lib/errors.js';
 import { registerServiceWorker } from './lib/install.js';
 import { Accessibility, Terms } from './pages/Static.jsx';
 import { t } from './lib/i18n.js';
@@ -95,6 +97,7 @@ function Site() {
         <Route path="/chats" element={<RequireAuth><Chats /></RequireAuth>} />
         <Route path="/support" element={<Support />} />
         <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
+        <Route path="/unsubscribe/:token" element={<Unsubscribe />} />
         <Route path="/faq" element={<Faq />} />
         <Route path="/how" element={<HowItWorks />} />
         <Route path="/accessibility" element={<Accessibility />} />
@@ -128,6 +131,7 @@ function App() {
 }
 
 export function start() {
+  watchErrors();
   registerServiceWorker();
   applyA11y();
   ReactDOM.createRoot(document.getElementById('root')).render(

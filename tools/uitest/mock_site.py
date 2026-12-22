@@ -59,6 +59,8 @@ REPORTS = [{'id': 'rep1', 'target_type': 'listing', 'target_id': LISTINGS[0]['id
             'assigned_to': U, 'reporter': {'first_name': 'נועה'}, 'assignee': {'first_name': 'עדן'}}]
 REPORTS.append({**REPORTS[0], 'id': 'rep3', 'target_type': 'review', 'target_id': 'rv1', 'reason': 'inappropriate', 'details': 'מילים פוגעות'})
 DAILY = [{'day': f'2026-11-{d:02d}' if d <= 30 else f'2026-12-{d-30:02d}', 'requests': d % 4, 'gmv': (d * 7919) % 90000} for d in range(15, 45)]
+ERRORS = [{'id': 1, 'fingerprint': 'x', 'kind': 'page', 'message': "Cannot read properties of undefined (reading 'title')", 'stack': 'at Book (assets/Book-abc.js:1:200)', 'page': '/d/:id/book', 'version': 'abc123',
+           'user_agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) Instagram 400', 'hits': 7, 'first_at': '2026-12-20T10:00:00Z', 'last_at': '2026-12-22T08:00:00Z', 'fixed_at': None}]
 calls = []
 # The commitment texts come from the migration itself, so the test shows the real wording.
 import re
@@ -69,6 +71,7 @@ def commitment_texts():
     assert len(vals) == 2 * len(cols), len(vals)
     return {row[0]: {**dict(zip(cols, [x.replace("''", "'") for x in row])), 'version': 1, 'active': True} for row in (vals[:10], vals[10:])}
 TEXTS = commitment_texts()
+SAVED = {}   # the last dress that was saved
 COMMIT = {'active': True, 'accepted': None}   # active False = the texts are still drafts
 
 async def handle(route):
@@ -97,9 +100,12 @@ async def handle(route):
     if path == '/rest/v1/commitments':
         return await ok([{'accepted_at': COMMIT['accepted']}] if COMMIT['accepted'] else [])
     if path == '/rest/v1/listings' and req.method in ('POST', 'PATCH'):
-        calls.append(f'ACTION listing {req.method} status=' + json.loads(req.post_data)['status'])
+        body = json.loads(req.post_data)
+        calls.append(f'ACTION listing {req.method} status=' + body['status'])
+        if 'min_days' in body: SAVED.update(body)
         return await ok({'id': LISTINGS[0]['id']}, 201)
-    if path == '/rest/v1/listing_images' or path.startswith('/storage/v1/object/listing-images/') and req.method == 'POST':
+    if path == '/rest/v1/listing_images' or path.startswith(('/storage/v1/object/listing-images/', '/storage/v1/object/support-images/')) and req.method == 'POST':
+        if path == '/rest/v1/listing_images' and req.method == 'POST': calls.append('ACTION image ' + (req.post_data or ''))
         return await ok({'Key': 'x'})
     if path == '/rest/v1/listings':
         rows = pick(LISTINGS + [MINE] if 'id' in q else LISTINGS)
@@ -149,6 +155,7 @@ async def handle(route):
         return await route.fulfill(status=200, content_type='image/jpeg', body=open(DIST + '/samples/chat1.jpg','rb').read(), headers={'access-control-allow-origin': '*'})
     if path.startswith('/storage/v1/object/sign/'):
         body = json.loads(req.post_data or '{}')
+        if 'paths' not in body: return await ok({'signedURL': path.replace('/storage/v1', '') + '?token=x'})
         return await ok([{'path': p_, 'signedURL': '/object/sign/chat-images/' + p_ + '?token=x', 'error': None} for p_ in body.get('paths', [])])
     if path.startswith('/storage/v1/object/sign') or path.startswith('/storage/v1/object/chat-images') or '/object/sign/chat-images/' in path:
         return await route.fulfill(status=200, content_type='image/jpeg', body=open(DIST + '/samples/chat1.jpg','rb').read(), headers={'access-control-allow-origin': '*'})
@@ -184,6 +191,16 @@ async def handle(route):
             return await ok([{'id': U, 'first_name': 'עדן'}])
         if fn == 'admin_stats_flow':
             return await ok({'answered': 7, 'avg_answer_minutes': 95, 'closed': 8, 'paid': 5})
+        if fn in ('attach_to_ticket', 'log_client_error', 'admin_error_fixed'):
+            calls.append('ACTION ' + fn + ' ' + (req.post_data or ''))
+            return await route.fulfill(status=204, headers={'access-control-allow-origin': '*'})
+        if fn == 'unsubscribe_marketing':
+            calls.append('ACTION unsubscribe_marketing ' + (req.post_data or ''))
+            return await ok(json.loads(req.post_data)['p_token'].startswith('aaaa'))
+        if fn == 'admin_errors':
+            return await ok(ERRORS if json.loads(req.post_data or '{}').get('p_open', True) else [])
+        if fn == 'admin_marketing_list':
+            return await ok([{'first_name': '=מאיה', 'email': 'maya@example.com', 'lang': 'he', 'agreed_at': '2026-12-03T10:00:00Z', 'unsubscribe': 'https://li-dress.com/#/unsubscribe/x'}])
         if fn == 'has_push':
             return await ok(False)
         if fn == 'submit_support_ticket':
@@ -192,7 +209,7 @@ async def handle(route):
         if fn == 'admin_tickets':
             return await ok([{'id': 1, 'code': 'S-1001', 'user_id': U, 'name': 'עדן', 'email': 'eden@example.com', 'category': 'technical', 'subject': 'לא מצליחה להעלות תמונות',
                               'body': 'ניסיתי מהאייפון ולא קרה כלום אחרי שבחרתי תמונה.', 'page': '/publish', 'user_agent': 'Mozilla/5.0 (iPhone)', 'lang': 'he', 'status': 'open',
-                              'priority': 'high', 'assigned_to': None, 'resolution': None, 'emailed_at': '2026-12-20T15:00:05Z', 'email_error': None, 'created_at': '2026-12-20T15:00:00Z',
+                              'priority': 'high', 'assigned_to': None, 'resolution': None, 'image_path': U + '/a.jpg', 'rental_id': 'r2', 'emailed_at': '2026-12-20T15:00:05Z', 'email_error': None, 'created_at': '2026-12-20T15:00:00Z',
                               'updated_at': '2026-12-20T15:00:00Z', 'closed_at': None}])
         if fn == 'admin_delete_listing':
             calls.append('ACTION admin_delete_listing ' + (req.post_data or ''))
@@ -252,7 +269,7 @@ async def fill_dress(pg, base):
     await pg.locator('main select').first.select_option('ערב')
     await pg.locator('.pill', has_text='38').first.click(); await nxt.click()
     await pg.locator('main input[inputmode=numeric]').first.fill('400')
-    await pg.locator('main select').first.select_option('חיפה'); await nxt.click(); await pg.wait_for_timeout(300)
+    await pg.locator('main select').filter(has=pg.locator('option', has_text='חיפה')).select_option('חיפה'); await nxt.click(); await pg.wait_for_timeout(300)
     return nxt
 
 async def commitment_checks(pg, base):
@@ -392,8 +409,8 @@ async def launch_checks(b, base):
     await p.goto(base + '#/r/r2'); await p.locator('.bubble').last.wait_for(); await p.wait_for_timeout(500)
     pos = await p.evaluate("[scrollY, document.querySelector('.msgs').scrollTop + document.querySelector('.msgs').clientHeight - document.querySelector('.msgs').scrollHeight]"); check('chat at its end, page at the top', pos[0] == 0 and abs(pos[1]) < 3, pos)
     # a photo that can't be opened
-    await p.goto(base + '#/publish'); await p.locator('main input[type=file][multiple]').wait_for(state='attached')
-    await p.locator('main input[type=file][multiple]').set_input_files([{'name': 'a.heic', 'mimeType': 'image/heic', 'buffer': b'x'}, {'name': 'b.jpg', 'mimeType': 'image/jpeg', 'buffer': open(DIST + '/samples/d_pink.jpg', 'rb').read()}]); await p.wait_for_timeout(500)
+    await p.goto(base + '#/publish'); await p.locator('.progress-bars').wait_for()   # the booking page has a photo button too
+    await p.locator('.photo.add input').set_input_files([{'name': 'a.heic', 'mimeType': 'image/heic', 'buffer': b'x'}, {'name': 'b.jpg', 'mimeType': 'image/jpeg', 'buffer': open(DIST + '/samples/d_pink.jpg', 'rb').read()}]); await p.wait_for_timeout(500)
     check('bad photo refused, good one kept', await p.locator('.photo img').count() == 1 and await p.locator('.errbox').count() == 1, await p.locator('.errbox').first.inner_text()); await shot(p, 'he_bad_photo')
     # leaving in the middle: the details and the photo wait on the device
     await p.locator('.actionbar .btn-primary').click(); await p.locator('main input').first.fill('שמלה באמצע')
@@ -403,22 +420,22 @@ async def launch_checks(b, base):
     await p.goto(base + '#/publish'); await p.reload(); await p.get_by_text('המשכנו מהמקום שבו עצרת').wait_for()
     title = await p.locator('main input').first.input_value(); await p.get_by_role('button', name='לשלב הקודם').click(); await p.wait_for_timeout(200)
     good = await p.evaluate("[...document.querySelectorAll('.photo img')].map((x) => x.naturalWidth)"); check('form continues', title == 'שמלה באמצע' and good == [600], f'{title} {good}'); await shot(p, 'he_resumed')
-    await p.get_by_role('button', name='להתחיל מחדש').click(); await p.wait_for_timeout(700); await p.reload(); await p.locator('main input[type=file][multiple]').wait_for(state='attached'); await p.wait_for_timeout(300)
+    await p.get_by_role('button', name='להתחיל מחדש').click(); await p.wait_for_timeout(700); await p.reload(); await p.locator('.photo.add input').wait_for(state='attached'); await p.wait_for_timeout(300)
     check('start over', await p.get_by_text('המשכנו מהמקום שבו עצרת').count() == 0 and await p.locator('.photo img').count() == 0)
     await c.close()
     # an upload that fails in the middle: the second try sends only what is missing, and the dress goes live last
     c, p = await fresh(signed=True); COMMIT['active'] = False; calls.clear(); fail = {'n': 1}
     async def flaky(route):
-        if route.request.method == 'POST' and fail['n'] and sum('/storage/v1/object/listing-images/' in x for x in calls) == 1:
+        if route.request.method == 'POST' and fail['n'] and sum('/storage/v1/object/listing-images/' in x for x in calls) == 2:   # the first photo went up with its small version
             fail['n'] = 0; return await route.fulfill(status=500, content_type='application/json', body='{"message":"boom"}', headers={'access-control-allow-origin': '*'})
         await handle(route)
     await c.route('**/storage/v1/object/listing-images/**', flaky)
     pub = await fill_dress(p, base); await p.get_by_role('button', name='לשלב הקודם').click(); await p.get_by_role('button', name='לשלב הקודם').click(); await p.get_by_role('button', name='לשלב הקודם').click()
-    await p.locator('main input[type=file][multiple]').set_input_files(DIST + '/samples/d_silver.jpg'); await p.wait_for_timeout(400)
+    await p.locator('.photo.add input').set_input_files(DIST + '/samples/d_silver.jpg'); await p.wait_for_timeout(400)
     for _ in range(3): await p.locator('.actionbar .btn-primary').click(); await p.wait_for_timeout(100)
     await pub.click(); await p.locator('.errbox').wait_for(); live = [x for x in calls if x.endswith('status=active')]
-    await pub.click(); await p.wait_for_url('**/#/d/**'); ups = [x for x in calls if x.startswith('POST /storage/v1/object/listing-images/')]; saves = [x for x in calls if x.startswith('ACTION listing')]
-    check('second try', not live and len(ups) == 2 and saves == ['ACTION listing POST status=draft', 'ACTION listing PATCH status=draft', 'ACTION listing PATCH status=active'], f'{len(ups)} uploads {saves}')
+    await pub.click(); await p.wait_for_url('**/#/d/**'); ups = [x for x in calls if x.startswith('POST /storage/v1/object/listing-images/')]; imgs = [x for x in calls if x.startswith('ACTION image')]; saves = [x for x in calls if x.startswith('ACTION listing')]
+    check('second try', not live and len(ups) == 4 and len(imgs) == 2 and all('_s.jpg' in x for x in imgs) and saves == ['ACTION listing POST status=draft', 'ACTION listing PATCH status=draft', 'ACTION listing PATCH status=active'], f'{len(ups)} uploads {saves}')
     COMMIT['active'] = True; await c.close()
     for path in ('404.html', 'robots.txt', 'brand/share.jpg'):
         r_ = await (await b.new_context()).request.get(base + path); check(path, r_.status == 200)
@@ -427,6 +444,61 @@ async def launch_checks(b, base):
     c = await b.new_context(viewport={'width': 1366, 'height': 860}); await c.route('https://test.supabase.co/**', handle); p = await c.new_page()
     await p.goto(base + 'robots.txt'); await p.evaluate("localStorage.setItem('lidress_access_code', '300100')"); await p.goto(base + '#/'); await p.locator('.intro').wait_for(); await shot(p, 'dt_intro')
     await p.goto(base + '404.html'); await shot(p, 'dt_404'); await c.close()
+
+# What came with launch.sql: rental length, support request with a photo, unsubscribe link, error log.
+async def launch_db_checks(b, base):
+    def check(name, ok, extra=''): print('launchdb', name, 'OK' if ok else 'FAIL', extra)
+    async def fresh(vp=(390, 844), lang='he', signed=True):
+        c = await b.new_context(viewport={'width': vp[0], 'height': vp[1]})
+        await c.route('https://test.supabase.co/**', handle); await c.route('wss://test.supabase.co/**', lambda r: r.abort())
+        p = await c.new_page(); await p.goto(base + 'robots.txt')
+        await p.evaluate(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_intro', '1'); localStorage.setItem('lidress_lang', '{lang}')")
+        if signed: await p.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        return c, p
+    # the owner chooses, wrongly first
+    c, p = await fresh(); COMMIT['active'] = False
+    pub = await fill_dress(p, base); await p.get_by_role('button', name='לשלב הקודם').click()
+    box = p.locator('fieldset', has_text='משך ההשכרה'); lo, hi = box.locator('select').nth(0), box.locator('select').nth(1)
+    await lo.select_option('4'); await hi.select_option('3'); await p.locator('.actionbar .btn-primary').click()
+    check('min above max is refused', await box.locator('.err-text').count() == 1); await box.scroll_into_view_if_needed(); await shot(p, 'he_length')
+    await lo.select_option('2'); await p.locator('.actionbar .btn-primary').click(); await pub.click(); await p.wait_for_url('**/#/d/**')
+    check('length saved', (SAVED['min_days'], SAVED['max_days']) == (2, 3)); COMMIT['active'] = True
+    # the renter sees it, and can't pick less or more
+    LISTINGS[0].update(min_days=2, max_days=3)
+    await p.goto(base + '#/d/' + LISTINGS[0]['id']); await p.get_by_text('ימי עסקים לפחות').wait_for(); await shot(p, 'he_length_dress')
+    for lang, vp in (('he', (390, 844)), ('en', (390, 844)), ('he', (1366, 860))):
+        c2, q = await fresh(vp, lang); await q.goto(base + '#/d/' + LISTINGS[0]['id'] + '/book'); await q.locator('.cal-grid').wait_for()
+        await q.get_by_role('button', name='החודש הבא' if lang == 'he' else 'Next month').click()
+        sunday = q.locator('.cal-grid button', has_text='10')   # 10 January 2027
+        await sunday.first.click(); await sunday.first.click(); short = await q.locator('.sumbox .err-text').inner_text()
+        await sunday.first.click(); await q.locator('.cal-grid button', has_text='14').first.click(); long = await q.locator('.sumbox .err-text').inner_text()
+        await shot(q, f'{lang}_{vp[0]}_length_book')
+        await sunday.first.click(); await q.locator('.cal-grid button', has_text='12').first.click()
+        check(f'booking {lang} {vp[0]}', await q.locator('.sumbox .total').count() == 1, f'{short} | {long}'); await c2.close()
+    LISTINGS[0].update(min_days=None, max_days=None)
+    # support: a photo and a booking
+    calls.clear(); await p.goto(base + '#/support'); await p.locator('main input[type=file]').wait_for(state='attached')
+    await p.locator('main input[type=file]').set_input_files({'name': 'x.heic', 'mimeType': 'image/heic', 'buffer': b'x'}); await p.locator('.errbox').wait_for()
+    await p.locator('main input[type=file]').set_input_files(DIST + '/samples/d_pink.jpg'); await p.locator('main img.thumb').wait_for()
+    await p.locator('main select').nth(1).select_option('r2'); await p.locator('main input:not([type])').nth(1).fill('בדיקה'); await p.locator('main textarea').fill('טקסט של בדיקה')
+    await p.screenshot(path=f'{OUT}/he_support.png', full_page=True)
+    await p.get_by_role('button', name='שליחת הפנייה').click(); await p.get_by_text('S-1001').wait_for()
+    sent = [x for x in calls if x.startswith('ACTION')]
+    check('support photo and booking', len(sent) == 2 and 'LD-10002' in sent[0] and '"p_rental":"r2"' in sent[1] and U + '/' in sent[1], sent[1])
+    # the unsubscribe link, also for somebody who isn't signed in
+    c2, q = await fresh(signed=False); await q.goto(base + '#/unsubscribe/aaaaaaaa-0000-4000-8000-000000000000'); await q.get_by_text('הוסרת מרשימת התפוצה').wait_for(); await shot(q, 'he_unsubscribe')
+    await q.goto(base + '#/unsubscribe/bbb'); await q.get_by_text('הקישור לא מוכר').wait_for(); check('unsubscribe', True)
+    # an error on the page reaches the log once, without the site's address in it; a lost connection doesn't
+    calls.clear(); await q.evaluate("setTimeout(() => { throw new Error('boom ' + location.origin + '/assets/x.js') })"); await q.evaluate("setTimeout(() => { throw new Error('boom ' + location.origin + '/assets/x.js') })")
+    await q.evaluate("Promise.reject(new Error('Failed to fetch')), 1"); await q.wait_for_timeout(500)
+    logged = [x for x in calls if 'log_client_error' in x and x.startswith('ACTION')]; check('error log', len(logged) == 1 and '"boom assets/x.js"' in logged[0], logged); await c2.close()
+    # the admin
+    c2, q = await fresh((1366, 860)); await q.goto(base + '#/admin/errors'); await q.locator('.tbl tbody tr').first.click(); await q.wait_for_timeout(300); await shot(q, 'adm_errors')
+    calls.clear(); await q.get_by_role('button', name='סימון כטופלה').click(); await q.wait_for_timeout(300); check('mark as fixed', any('admin_error_fixed' in x and '"p_fixed":true' in x for x in calls))
+    await q.goto(base + '#/admin/tickets?id=1'); await q.locator('.bubble-photo img').wait_for(); await shot(q, 'adm_ticket')
+    await q.goto(base + '#/admin/users')
+    async with q.expect_download() as d: await q.get_by_role('button', name='רשימת דיוור (CSV)').click()
+    csv = open(await (await d.value).path(), encoding='utf-8-sig').read(); check('marketing list', "'=מאיה" in csv and '/unsubscribe/x' in csv); await c2.close(); await c.close()
 
 async def main():
     async with async_playwright() as p:
@@ -443,6 +515,7 @@ async def main():
         await pg.evaluate("localStorage.setItem('lidress_access_code', '300100')")
         await pg.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
         await pg.goto(base + '#/'); await pg.reload(); await pg.wait_for_timeout(1500)
+        if ONLY == 'launchdb': await launch_db_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launch': await launch_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'commit':   # only the commitment checks (faster while working on them)
             await commitment_checks(pg, base); print('ERRORS', errs[:10]); return await b.close()
@@ -476,7 +549,7 @@ async def main():
         await shot(pg, 'he_a11y')
         print('a11y classes', await pg.evaluate("document.documentElement.className"))
         await pg.get_by_role('button', name='איפוס הגדרות').click(); await pg.keyboard.press('Escape')
-        if ONLY != 'pages': await commitment_checks(pg, base); await launch_checks(b, base)
+        if ONLY != 'pages': await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base)
         # bookings: arranging a time, cancelling with a reason, reporting a problem, late return
         async def go(route_, name, wait=1100):
             await pg.goto(base + route_); await pg.wait_for_timeout(wait); await pg.screenshot(path=f'{OUT}/{name}.png', full_page=True)

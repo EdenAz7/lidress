@@ -3,8 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Chip } from '../../components/ui.jsx';
 import { supabase, errorText } from '../../lib/supabase.js';
 import { STATUS, LISTING_STATUS, agorot, fmtRange } from '../../lib/format.js';
-import { ROLES, PAGE, fmtDate, fmtDateTime } from '../../lib/admin.js';
-import { Head, SearchBox, Seg, Pager, ListState, Drawer, ReasonDialog, rowProps } from './kit.jsx';
+import { ROLES, PAGE, downloadCsv, fmtDate, fmtDateTime } from '../../lib/admin.js';
+import { Head, SearchBox, Seg, Pager, ListState, Drawer, ReasonDialog, rowProps, useRole } from './kit.jsx';
 
 function UserStatus({ u }) {
   if (u.suspended_at) return <Chip tone="err">מושעית</Chip>;
@@ -76,6 +76,7 @@ function UserDrawer({ u, onClose, onChanged }) {
 }
 
 export default function Users() {
+  const role = useRole();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState(params.get('filter') || 'all');
@@ -93,12 +94,23 @@ export default function Users() {
   }, [q, filter, page]);
   useEffect(() => { load(); }, [load]);
 
+  // everyone who agreed to updates and offers, with the date and the personal unsubscribe link that must be in the message
+  async function exportMarketing() {
+    const { data, error } = await supabase.rpc('admin_marketing_list');
+    if (error) return setErr(errorText(error));
+    downloadCsv('lidress-marketing.csv', data, [
+      { label: 'שם', key: 'first_name' }, { label: 'מייל', key: 'email' }, { label: 'שפה', key: 'lang' },
+      { label: 'הסכימה בתאריך', get: (r) => fmtDateTime(r.agreed_at) }, { label: 'קישור הסרה אישי', key: 'unsubscribe' },
+    ]);
+  }
+
   const total = rows?.[0]?.total || 0;
   return (
     <>
       <Head title="משתמשות" text="חיפוש לפי שם, מייל או נייד. השעיה מחייבת סיבה ונרשמת ביומן.">
         <SearchBox value={q} onChange={(v) => { setQ(v); setPage(0); }} placeholder="חיפוש שם, מייל או נייד" />
         <Seg label="סינון" value={filter} onChange={(v) => { setFilter(v); setPage(0); setParams({}); }} options={[['all', 'הכל'], ['suspended', 'מושעות'], ['staff', 'צוות']]} />
+        {role === 'manager' && <button type="button" className="btn btn-sm btn-ghost" onClick={exportMarketing}>רשימת דיוור (CSV)</button>}
       </Head>
       <ListState loading={!rows} error={err} empty={rows?.length === 0} onRetry={load} emptyText="לא נמצאו משתמשות" />
       {rows?.length > 0 && (

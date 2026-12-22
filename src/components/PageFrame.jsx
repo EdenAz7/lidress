@@ -8,7 +8,7 @@ const TITLES = [
   ['/closet', t('הארון שלי')], ['/calendar', t('היומן שלי')], ['/publish', t('פרסום שמלה')], ['/publish/:id', t('עריכת שמלה')], ['/me', t('אישי')],
   ['/u/:id', t('פרופיל')], ['/notifications', t('התראות')], ['/app', t('הורדת האפליקציה')], ['/chats', t('הצ׳אטים שלי')], ['/support', t('פנייה לתמיכה')],
   ['/settings', t('הגדרות')], ['/faq', t('שאלות נפוצות')], ['/how', t('איך זה עובד')], ['/accessibility', t('הצהרת נגישות')], ['/terms', t('תנאי שימוש ופרטיות')],
-  ['/admin/*', 'ניהול'],
+  ['/unsubscribe/:token', t('הסרה מרשימת התפוצה')], ['/admin/*', 'ניהול'],
 ];
 const show = (title) => { document.title = title ? `${title} · LiDress` : 'LiDress Showroom'; };
 

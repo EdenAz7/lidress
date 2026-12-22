@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Chip } from '../../components/ui.jsx';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Chip, PhotoView } from '../../components/ui.jsx';
 import { supabase, errorText } from '../../lib/supabase.js';
 import { REPORT_STATUS, TICKET_CATEGORY, fmtDate, fmtDateTime } from '../../lib/admin.js';
 import { Head, SearchBox, Seg, ListState, Drawer, ReasonDialog, rowProps } from './kit.jsx';
@@ -12,6 +12,12 @@ const LANG = { he: 'עברית', en: 'אנגלית', fr: 'צרפתית' };
 function TicketDrawer({ t, staff, onClose, onChanged }) {
   const [ask, setAsk] = useState(false);
   const [err, setErr] = useState('');
+  const [img, setImg] = useState('');
+  const [big, setBig] = useState(false);
+  useEffect(() => {
+    setImg('');
+    if (t.image_path) supabase.storage.from('support-images').createSignedUrl(t.image_path, 3600).then(({ data }) => setImg(data?.signedUrl || ''));
+  }, [t.image_path]);
 
   async function setStatus(status, resolution) {
     setErr('');
@@ -58,6 +64,7 @@ function TicketDrawer({ t, staff, onClose, onChanged }) {
         <dt>מייל</dt><dd dir="ltr" style={{ textAlign: 'right' }}>{t.email}</dd>
         <dt>התקבלה</dt><dd>{fmtDateTime(t.created_at)}</dd>
         <dt>שפה</dt><dd>{LANG[t.lang] || t.lang}</dd>
+        {t.rental_id && <><dt>הזמנה</dt><dd><Link to={`/admin/rentals?id=${t.rental_id}`}>לפרטי ההזמנה</Link></dd></>}
         {t.page && <><dt>עמוד</dt><dd dir="ltr" style={{ textAlign: 'right' }}>{t.page}</dd></>}
         {t.user_agent && <><dt>מכשיר</dt><dd className="muted small" dir="ltr" style={{ textAlign: 'right' }}>{t.user_agent}</dd></>}
         <dt>מייל לצוות</dt><dd>{t.emailed_at ? `נשלח ${fmtDateTime(t.emailed_at)}` : t.email_error ? <span className="err">לא נשלח: {t.email_error}</span> : 'ממתין'}</dd>
@@ -65,6 +72,8 @@ function TicketDrawer({ t, staff, onClose, onChanged }) {
         {t.closed_at && <><dt>נסגרה</dt><dd>{fmtDateTime(t.closed_at)}</dd></>}
       </dl>
       <blockquote className="quote small" style={{ whiteSpace: 'pre-wrap' }}>{t.body}</blockquote>
+      {img && <button type="button" className="bubble-photo" onClick={() => setBig(true)} aria-label="הגדלת התמונה"><img src={img} alt="התמונה שצורפה לפנייה" /></button>}
+      {big && <PhotoView src={img} alt="התמונה שצורפה לפנייה" onClose={() => setBig(false)} />}
       <ReasonDialog open={ask} onClose={() => setAsk(false)} onSubmit={(r) => setStatus('closed', r)}
         title="לסגור את הפנייה?" text="הסיכום נשמר אצלנו בלבד. את התשובה לפונה שולחים במייל." label="איך הטיפול הסתיים" confirmLabel="סגירה" />
     </Drawer>

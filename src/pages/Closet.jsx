@@ -5,7 +5,7 @@ import { TopBar, Loader, ErrorBox, Empty, Chip, Confirm } from '../components/ui
 import { supabase, errorText } from '../lib/supabase.js';
 import { LISTING_FIELDS } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
-import { LISTING_STATUS, ils, imgUrl, sizeLabel } from '../lib/format.js';
+import { coverOf, LISTING_STATUS, ils, imgUrl, sizeLabel } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
 export default function Closet() {
@@ -51,7 +51,7 @@ export default function Closet() {
         )}
         {rows?.length > 0 && <Link to="/calendar" className="link-strong gap8"><Icon name="calendar" size={20} /> {t("היומן שלי: השכרות וחסימות של כל השמלות")}</Link>}
         {rows?.map((l) => {
-          const img = l.listing_images?.slice().sort((a, b) => a.position - b.position)[0]?.url;
+          const img = coverOf(l);
           const st = LISTING_STATUS[l.status];
           return (
             <article key={l.id} className="ocard">

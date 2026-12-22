@@ -16,6 +16,7 @@ import Staff from './Staff.jsx';
 import Content from './Content.jsx';
 import Emails from './Emails.jsx';
 import Tickets from './Tickets.jsx';
+import Errors from './Errors.jsx';
 
 function Denied({ signedIn }) {
   return (
@@ -49,7 +50,8 @@ export default function AdminShell() {
     Promise.all([
       supabase.from('reports').select('id', { count: 'exact', head: true }).neq('status', 'closed'),
       supabase.from('rentals').select('id', { count: 'exact', head: true }).eq('status', 'disputed'),
-    ]).then(([a, b]) => setCounts({ '/admin/reports': a.count || 0, '/admin/disputes': b.count || 0 }));
+      supabase.rpc('admin_errors'),
+    ]).then(([a, b, c]) => setCounts({ '/admin/reports': a.count || 0, '/admin/disputes': b.count || 0, '/admin/errors': c.data?.length || 0 }));
   }, [role, pathname]);
 
   if (!ready || (user && !profile)) return <Loader />;
@@ -91,6 +93,7 @@ export default function AdminShell() {
           {S('disputes', ['manager', 'service'], <Rentals disputes />)}
           {S('reports', ['manager', 'service'], <Reports />)}
           {S('tickets', ['manager', 'service'], <Tickets />)}
+          {S('errors', ['manager', 'service'], <Errors />)}
           {S('finance', ['manager', 'finance'], <Finance />)}
           {S('staff', ['manager'], <Staff />)}
           {S('content', ['manager', 'content'], <Content />)}

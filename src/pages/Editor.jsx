@@ -7,7 +7,7 @@ import { supabase, errorText } from '../lib/supabase.js';
 import { LISTING_FIELDS, openImage, uploadListingImage } from '../lib/api.js';
 import { clearDraft, readDraft, writeDraft } from '../lib/draft.js';
 import { useAuth } from '../lib/auth.jsx';
-import { CATEGORIES, SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, BASE_DAYS, fmtHeight } from '../lib/format.js';
+import { CATEGORIES, SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, BASE_DAYS, fmtHeight, maxDays } from '../lib/format.js';
 import { t, locale } from '../lib/i18n.js';
 import { fetchCommitment, acceptedAt, acceptCommitment } from '../lib/commitments.js';
 
@@ -16,6 +16,7 @@ const MEASURES = [['bust', t("חזה")], ['waist', t("מותן")], ['hips', t("�
 const BLANK = {
   title: '', description: '', category: '', sizes: [], color: '', length: '', sleeve: '', modest: false, brand: '', condition: 'כמו חדשה',
   price_event: '', price_extra_day: '', deposit: '', cleaning: 'included', city: '', area_note: '', buffer_days: 1, model_height: '', bust: '', waist: '', hips: '',
+  min_days: '', max_days: '',
 };
 
 // the whole form as text, to compare two moments
@@ -154,6 +155,7 @@ export default function Editor() {
       if (!p || p < 50 || p > 5000) e.price_event = t("מחיר בין 50 ל-5,000 ₪.");
       if (Number(f.price_extra_day) > 1000) e.price_extra_day = t("עד 1,000 ₪ ליום.");
       if (Number(f.deposit) > 10000) e.deposit = t("עד 10,000 ₪.");
+      if (f.min_days && f.max_days && Number(f.min_days) > Number(f.max_days)) e.days = t("המינימום גדול מהמקסימום.");
       if (!f.city) e.city = t("בחרי עיר לאיסוף.");
     }
     return e;
@@ -195,6 +197,7 @@ export default function Editor() {
         deposit: Number(f.deposit) || 0, cleaning: f.cleaning, city: f.city || profile?.city || 'לא צוין', area_note: f.area_note.trim() || null,
         buffer_days: Number(f.buffer_days), model_height: f.model_height === '' ? null : Number(f.model_height),
         ...Object.fromEntries(MEASURES.map(([k]) => [k, f[k] === '' ? null : Number(f[k])])),
+        min_days: Number(f.min_days) || null, max_days: Number(f.max_days) || null,
         status: goesLive ? status : target,
       };
       let listingId = id || createdId.current;
@@ -215,11 +218,11 @@ export default function Editor() {
         const im = images[i];
         if (im.file) {
           setSaving(t("מעלה תמונה {0} מתוך {1}…", [i + 1, images.length]));
-          const url = await uploadListingImage(user.id, listingId, im.file);
-          const { data, error } = await supabase.from('listing_images').insert({ listing_id: listingId, url, position: i }).select('id').single();
+          const up = await uploadListingImage(user.id, listingId, im.file);
+          const { data, error } = await supabase.from('listing_images').insert({ listing_id: listingId, ...up, position: i }).select('id').single();
           if (error) throw error;
           // if a later step fails, the next try doesn't upload this one again
-          setImages((xs) => xs.map((x) => (x === im ? { id: data.id, url, preview: im.preview } : x)));
+          setImages((xs) => xs.map((x) => (x === im ? { id: data.id, url: up.url, preview: im.preview } : x)));
         } else {
           const { error } = await supabase.from('listing_images').update({ position: i }).eq('id', im.id);
           if (error) throw error;
@@ -247,6 +250,7 @@ export default function Editor() {
     }
   }
 
+  const longest = maxDays({ cleaning: f.cleaning });
   const price = Number(f.price_event) || 0;
   const fee = Math.round(price * 100 * COMMISSION) / 100;
 
@@ -384,6 +388,19 @@ export default function Editor() {
               <div className="sumrow muted"><span>{t("עמלת LiDress (18%)")}</span><span>‎−{ils(fee)}</span></div>
               <div className="sumrow total"><span>{t("נטו משוער לך")}</span><span>{ils(price - fee)}</span></div>
             </section>
+            <fieldset className="field plain-fs">
+              <legend>{t("משך ההשכרה בימי עסקים (לא חובה)")}</legend>
+              <div className="grid2 gap10">
+                <label className="field small">{t("לפחות")}
+                  <select value={f.min_days} onChange={set('min_days')}><option value="">{t("בלי מינימום")}</option>{[2, 3, 4, 5].map((n) => <option key={n} value={n}>{t("{0} ימים", [n])}</option>)}</select>
+                </label>
+                <label className="field small">{t("לכל היותר")}
+                  <select value={f.max_days} onChange={set('max_days')}><option value="">{t("{0} ימים (הרגיל)", [longest])}</option>{Array.from({ length: longest - 2 }, (_, i) => i + 2).map((n) => <option key={n} value={n}>{t("{0} ימים", [n])}</option>)}</select>
+                </label>
+              </div>
+              <span className="hint">{t("שישי ושבת לא נספרים.")}</span>
+              {errs.days && <span className="err-text">{errs.days}</span>}
+            </fieldset>
             <label className="field">{t("פיקדון")}
               <span className="money"><input inputMode="numeric" value={f.deposit} onChange={num('deposit')} /><span>₪</span></span>
               <span className="hint">{t("נתפס כמסגרת באשראי של השוכרת לפני המסירה, ולא חיוב.")}</span>

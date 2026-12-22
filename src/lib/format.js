@@ -66,7 +66,10 @@ export const BASE_DAYS = 5;
 export const CLEANING_FREE_DAYS = 2;
 export const MAX_CALENDAR_DAYS = 14;
 export const includedDays = (l) => (l?.cleaning === 'renter' ? BASE_DAYS + CLEANING_FREE_DAYS : BASE_DAYS);
-export const maxDays = (l) => includedDays(l) + 5;
+export const maxDays = (l) => Math.min(includedDays(l) + 5, Number(l?.max_days) || 99);
+export const minDays = (l) => Number(l?.min_days) || 1;
+// what "for an event, up to N business days" says: never more than the longest rental the owner agrees to
+export const eventDays = (l) => Math.min(includedDays(l), maxDays(l));
 export function businessDays(start, end) {
   let n = 0;
   const d = parseDay(start), e = parseDay(end);
@@ -83,6 +86,12 @@ export function imgUrl(url) {
   if (!url) return '';
   if (/^https?:\/\//.test(url)) return url;
   return import.meta.env.BASE_URL + url;
+}
+
+// The cover photo of a dress in a list: the small version when there is one.
+export function coverOf(l) {
+  const im = l?.listing_images?.slice().sort((a, b) => a.position - b.position)[0];
+  return im ? im.thumb_url || im.url : null;
 }
 
 export const CATEGORIES = ['ערב', 'כלה', 'בת מצווה', 'שושבינה'];

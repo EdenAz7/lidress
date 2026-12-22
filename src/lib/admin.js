@@ -16,6 +16,7 @@ export const SECTIONS = [
   { to: '/admin/disputes', label: 'בירורים', icon: 'shield', roles: ['manager', 'service'] },
   { to: '/admin/reports', label: 'דיווחים', icon: 'info', roles: ['manager', 'service'] },
   { to: '/admin/tickets', label: 'פניות שירות', icon: 'chat', roles: ['manager', 'service'] },
+  { to: '/admin/errors', label: 'תקלות באתר', icon: 'info', roles: ['manager', 'service'] },
   { to: '/admin/finance', label: 'כספים ודוחות', icon: 'card', roles: ['manager', 'finance'] },
   { to: '/admin/content', label: 'באנר בעמוד הבית', icon: 'camera', roles: ['manager', 'content'] },
   { to: '/admin/emails', label: 'מיילים ללקוחות', icon: 'send', roles: ['manager', 'content'] },
@@ -37,6 +38,11 @@ export const REPORT_STATUS = {
   in_progress: { label: 'בטיפול', tone: 'brand' },
   closed: { label: 'סגור', tone: 'muted' },
 };
+export const ERROR_KIND = {
+  page: { label: 'עמוד לא נפתח', tone: 'err' },
+  script: { label: 'תקלה בעמוד', tone: 'warn' },
+  promise: { label: 'פעולה שנכשלה', tone: 'warn' },
+};
 export const TARGET_LABEL = { listing: 'שמלה', user: 'משתמשת', rental: 'הזמנה', review: 'דירוג' };
 export const TICKET_CATEGORY = { technical: 'תקלה טכנית', account: 'חשבון וכניסה', rental: 'הזמנה', payment: 'תשלום', other: 'אחר' };
 
@@ -55,6 +61,7 @@ export const ACTION_LABEL = {
   'report.closed': 'סגירת דיווח',
   'staff.role': 'שינוי תפקיד צוות',
   'export.rentals': 'ייצוא הזמנות',
+  'export.marketing': 'ייצוא רשימת הדיוור',
   'site.settings': 'שינוי מצב האתר',
   'listing.delete': 'מחיקת שמלה לצמיתות',
   'ticket.open': 'פתיחה מחדש של פנייה',
@@ -93,7 +100,8 @@ export function fmtDate(ts) {
 // CSV with a BOM so Excel opens Hebrew correctly.
 export function downloadCsv(filename, rows, columns) {
   const esc = (v) => {
-    const s = v == null ? '' : String(v);
+    let s = v == null ? '' : String(v);
+    if (/^[=+\-@\t]/.test(s)) s = `'${s}`;   // Excel would run it as a formula
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const lines = [columns.map((c) => esc(c.label)).join(',')];

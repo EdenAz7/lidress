@@ -54,6 +54,13 @@ in the masculine. The site speaks to its users in the feminine.
   admin_audit (append-only), commitment_texts (versioned wording, he/en/fr) + commitments (who accepted
   which version, for which dress, when), rental_meetings (one row per stage: handover / return; propose_meeting,
   confirm_meeting), rental_disputes (what was reported; open_dispute), rental_reminders (what was already sent).
+- launch.sql: client_errors (errors on the site, equal ones counted together, no user id; written by
+  log_client_error, read in the admin screen "תקלות באתר" → admin_errors / admin_error_fixed; src/lib/errors.js
+  sends them), marketing_consents (every yes/no with its time, written by a trigger on
+  profile_private.marketing_opt_in) and profile_private.marketing_token for the personal unsubscribe link
+  `/unsubscribe/<token>` (every marketing message must carry it; the manager exports the list in "משתמשות"),
+  listings.min_days / max_days (business days, checked by a trigger on rentals), listing_images.thumb_url (800px
+  copy for lists; null = use url), support_tickets.image_path / rental_id (attach_to_ticket, private bucket support-images).
 - Hourly job: pg_cron `lidress-hourly` runs `run_hourly()`: expires old requests, and between 9:00 and 21:00
   Israel time sends reminders (`send_reminders()`: reply, pay, pickup, return, late). Reminders are normal
   notifications, so they also go out by email and push. See `select * from cron.job_run_details`.
@@ -79,7 +86,7 @@ Use the Supabase dashboard in Eden's Chrome (Claude in Chrome):
    Self-tests show their OK message as an error – that is the pass.
 6. Leaving the editor with text in it triggers a "Leave site?" dialog: navigate with force.
 7. Run ALL self-tests on the live database after any migration (selftest.sql, selftest_admin.sql,
-   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, and newer ones). Note: the admin self-test's comment line also
+   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, and newer ones). Note: the admin self-test's comment line also
    contains its OK text; read the "Failed to run sql query" line.
 
 ## 4. Edge Functions (deployed from the dashboard)
@@ -121,7 +128,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 ## 7. Testing in the browser
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
-  the screenshots (UITEST_ONLY=signup | commit | launch | pages runs one part. Run the four side by side, each with
+  the screenshots (UITEST_ONLY=signup | commit | launch | launchdb | pages runs one part. Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.
@@ -139,6 +146,8 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Sign-in: email + password, and Google (Google Cloud project "LiDress" on edenaz31@gmail.com, app
   published to production). SMS login is on hold because of its price (WhatsApp chat, 12/2026). To build it later: choose a provider (Twilio is built into
   Supabase, about $0.26 per message to Israel; an Israeli provider needs the Send SMS hook) and open the account.
+- Launch (Eden, 2026-12-22): everyone enters together, no early access for owners; a new dress goes live at once,
+  no approval; no "tell me when you open" form on the renovation screen; dresses should appear in Google after the opening.
 - Support: form → support_tickets (S-1001…) → email to support@li-dress.com (Zoho mailbox) + confirmation;
   admin screen "פניות שירות". Instagram: instagram.com/lidress.showroom.
   TikTok and Facebook icons are shown (SocialLinks.jsx); Eden will send their addresses. No WhatsApp.

@@ -6,7 +6,7 @@ import LangSwitch from './LangSwitch.jsx';
 import Icon from './Icon.jsx';
 import { useFavorite } from '../lib/favorites.jsx';
 import { useDialog } from '../lib/dialog.js';
-import { ils, imgUrl, sizeLabel } from '../lib/format.js';
+import { coverOf, ils, imgUrl, sizeLabel } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
 export function BottomNav() {
@@ -89,7 +89,7 @@ export function Heart({ listingId, floating = true }) {
 }
 
 export function ListingCard({ l, note }) {
-  const img = l.listing_images?.slice().sort((a, b) => a.position - b.position)[0]?.url;
+  const img = coverOf(l);
   return (
     <div className="lcard">
       <Link to={`/d/${l.id}`} className="lcard-link">

@@ -568,3 +568,5 @@ html.a11y-gray { filter: grayscale(1); }
 .intro-dots span { width: 8px; height: 8px; border-radius: 4px; background: var(--smoky); opacity: .5; }
 .intro-dots .on { width: 24px; background: var(--bordeaux); opacity: 1; }
 .intro-foot { width: 100%; max-width: 420px; align-items: center; min-height: 100px; }
+.attach { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.attach:focus-within { outline: 2px solid var(--bordeaux); outline-offset: 2px; }

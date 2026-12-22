@@ -1,7 +1,7 @@
 import { supabase } from './supabase.js';
 import { t } from './i18n.js';
 
-export const LISTING_FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, area_note, buffer_days, model_height, bust, waist, hips, status, is_sample, hidden_at, hidden_reason, created_at, listing_images(id, url, position), owner:profiles!listings_owner_id_fkey(first_name, city, created_at, avatar_url)';
+export const LISTING_FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, area_note, buffer_days, model_height, bust, waist, hips, min_days, max_days, status, is_sample, hidden_at, hidden_reason, created_at, listing_images(id, url, thumb_url, position), owner:profiles!listings_owner_id_fkey(first_name, city, created_at, avatar_url)';
 
 const like = (v) => `%${String(v).replace(/[%,()*]/g, ' ').trim()}%`;
 
@@ -78,12 +78,25 @@ export async function compressImage(file, maxSide = 1400, quality = 0.82) {
   return new Promise((res) => canvas.toBlob((b) => res(b || file), 'image/jpeg', quality));
 }
 
+// Returns the addresses of the photo and of its small version.
 export async function uploadListingImage(userId, listingId, file) {
   const blob = await compressImage(file);
   const path = `${userId}/${listingId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-  const { error } = await supabase.storage.from('listing-images').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+  const bucket = supabase.storage.from('listing-images');
+  const { error } = await bucket.upload(path, blob, { contentType: 'image/jpeg', upsert: false });
   if (error) throw error;
-  return supabase.storage.from('listing-images').getPublicUrl(path).data.publicUrl;
+  // and a small one for the lists, so the catalog loads fast on a phone; without it the lists show the full photo
+  const small = path.replace('.jpg', '_s.jpg');
+  const res = await bucket.upload(small, await compressImage(blob, 800, 0.75), { contentType: 'image/jpeg', upsert: false });
+  return { url: bucket.getPublicUrl(path).data.publicUrl, thumb_url: res.error ? null : bucket.getPublicUrl(small).data.publicUrl };
+}
+
+// A photo for a support request: private, only the team opens it. Returns its path.
+export async function uploadSupportImage(userId, file) {
+  const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const { error } = await supabase.storage.from('support-images').upload(path, await compressImage(file), { contentType: 'image/jpeg', upsert: false });
+  if (error) throw error;
+  return path;
 }
 
 // The profile photo: a small public picture in the user's own folder. Returns its address.

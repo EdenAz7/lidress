@@ -6,7 +6,7 @@ import TermsLink from '../components/TermsLink.jsx';
 import { fetchListing, fetchBusy } from '../lib/api.js';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
-import { ils, imgUrl, todayIL, addDays, daysBetween, fmtRange, priceFor, includedDays, maxDays, businessDays, CLEANING_FREE_DAYS, MAX_CALENDAR_DAYS } from '../lib/format.js';
+import { coverOf, ils, imgUrl, todayIL, addDays, daysBetween, fmtRange, priceFor, includedDays, eventDays, maxDays, minDays, businessDays, CLEANING_FREE_DAYS, MAX_CALENDAR_DAYS } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 import { fetchCommitment, acceptCommitment } from '../lib/commitments.js';
 
@@ -43,9 +43,10 @@ export default function Book() {
   const inc = includedDays(l);
   const bd = start && end ? businessDays(start, end) : 0;
   const tooLong = days > MAX_CALENDAR_DAYS || bd > maxDays(l);
-  const valid = start && end && !clash && !tooLong;
+  const tooShort = start && end && !clash && bd < minDays(l);
+  const valid = start && end && !clash && !tooLong && !tooShort;
   const price = valid ? priceFor(l, start, end) : 0;
-  const img = l.listing_images?.slice().sort((a, b) => a.position - b.position)[0]?.url;
+  const img = coverOf(l);
 
   async function send() {
     setErr(''); setSending(true);
@@ -66,21 +67,26 @@ export default function Book() {
           {img && <img src={imgUrl(img)} alt="" className="thumb" />}
           <div className="stack2">
             <strong>{l.title}</strong>
-            <span className="muted small">{ils(l.price_event)} {t("לאירוע, עד")} {inc} {t("ימי עסקים")}{l.price_extra_day ? t(" · יום נוסף {0}", [ils(l.price_extra_day)]) : ''}</span>
+            <span className="muted small">{ils(l.price_event)} {t("לאירוע, עד")} {eventDays(l)} {t("ימי עסקים")}{l.price_extra_day && maxDays(l) > inc ? t(" · יום נוסף {0}", [ils(l.price_extra_day)]) : ''}</span>
           </div>
         </section>
 
+        {(l.min_days > 1 || l.max_days) && (
+          <p className="infobox small">{l.min_days > 1 && l.max_days ? t("המשכירה משכירה את השמלה ל-{0} עד {1} ימי עסקים.", [l.min_days, maxDays(l)])
+            : l.max_days ? t("המשכירה משכירה את השמלה לעד {0} ימי עסקים.", [maxDays(l)]) : t("המשכירה משכירה את השמלה ל-{0} ימי עסקים לפחות.", [l.min_days])}</p>
+        )}
         <Calendar busy={calBusy} start={start} end={end} minDate={minDate} onPick={(s, e) => setRange({ start: s, end: e })} />
 
         <section className="sumbox" aria-live="polite">
           {!start && <p className="muted">{t("בחרי את יום האיסוף.")}</p>}
           {start && !end && <p className="muted">{t("עכשיו בחרי את יום ההחזרה.")}</p>}
           {clash && <p className="err-text">{t("הטווח כולל ימים תפוסים. בחרי טווח אחר.")}</p>}
+          {tooShort && <p className="err-text">{t("הטווח קצר מדי. צריך לפחות {0} ימי עסקים, ושישי ושבת לא נספרים.", [minDays(l)])}</p>}
           {tooLong && <p className="err-text">{t("אפשר להשכיר עד")} {maxDays(l)} {t("ימי עסקים, ועד")} {MAX_CALENDAR_DAYS} {t("ימים בסך הכל.")}</p>}
           {valid && (
             <>
               <div className="sumrow"><strong>{fmtRange(start, end)}</strong><span>{bd} {t("ימי עסקים")}</span></div>
-              <div className="sumrow"><span>{t("דמי השכרה (עד")} {inc} {t("ימי עסקים)")}</span><span>{ils(l.price_event)}</span></div>
+              <div className="sumrow"><span>{t("דמי השכרה (עד")} {eventDays(l)} {t("ימי עסקים)")}</span><span>{ils(l.price_event)}</span></div>
               <div className="sumrow muted small"><span>{t("שישי ושבת לא נספרים")}{l.cleaning === 'renter' ? t(", וכלולים {0} ימים לניקוי יבש", [CLEANING_FREE_DAYS]) : ''}</span><span>✓</span></div>
               {bd > inc && <div className="sumrow"><span>{bd - inc} {t("ימי עסקים נוספים ×")} {ils(l.price_extra_day)}</span><span>{ils((bd - inc) * l.price_extra_day)}</span></div>}
               <div className="sumrow"><span>{t("דמי שירות")}</span><span>0 ₪</span></div>

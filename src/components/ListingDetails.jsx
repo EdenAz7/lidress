@@ -1,5 +1,5 @@
 import Icon from './Icon.jsx';
-import { ils, sizeLabel, includedDays, fmtHeight, CLEANING_FREE_DAYS, BASE_DAYS } from '../lib/format.js';
+import { eventDays, ils, sizeLabel, includedDays, maxDays, minDays, fmtHeight, CLEANING_FREE_DAYS, BASE_DAYS } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
 // The dress's details. The same on its page and in the preview before publishing.
@@ -10,7 +10,8 @@ export default function ListingDetails({ l, children }) {
       <div className="stack6">
         {children}
         <h1 className="h1">{l.title}</h1>
-        <p className="price-lg">{ils(l.price_event)} <small>{t("לאירוע, עד")} {includedDays(l)} {t("ימי עסקים")}{l.price_extra_day ? t(" · יום עסקים נוסף {0}", [ils(l.price_extra_day)]) : ''}</small></p>
+        <p className="price-lg">{ils(l.price_event)} <small>{t("לאירוע, עד")} {eventDays(l)} {t("ימי עסקים")}{l.price_extra_day && maxDays(l) > includedDays(l) ? t(" · יום עסקים נוסף {0}", [ils(l.price_extra_day)]) : ''}</small></p>
+        {minDays(l) > 1 && <p className="muted small">{t("ההשכרה היא ל-{0} ימי עסקים לפחות.", [minDays(l)])}</p>}
       </div>
       <div className="wrap8">
         <span className="tag">{sizeLabel(l)}</span>
