@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { Loader, ErrorBox } from '../components/ui.jsx';
@@ -6,7 +6,8 @@ import { supabase, errorText } from '../lib/supabase.js';
 import { LISTING_FIELDS, uploadListingImage } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { CATEGORIES, SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, BASE_DAYS, fmtHeight } from '../lib/format.js';
-import { t } from '../lib/i18n.js';
+import { t, locale } from '../lib/i18n.js';
+import { fetchCommitment, acceptedAt, acceptCommitment } from '../lib/commitments.js';
 
 const STEPS = [t("תמונות"), t("פרטים"), t("מחיר ותנאים"), t("זמינות ופרסום")];
 const BLANK = {
@@ -29,6 +30,18 @@ export default function Editor() {
   const [errs, setErrs] = useState({});
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState('');
+  const [commit, setCommit] = useState(null);       // the active owner commitment, if there is one
+  const [committed, setCommitted] = useState(null); // when she accepted it for this dress
+  const [agree, setAgree] = useState(false);
+  const createdId = useRef(null);                   // a retry after a failed save updates the same dress
+
+  useEffect(() => {
+    (async () => {
+      const c = await fetchCommitment('owner');
+      if (c && id) setCommitted(await acceptedAt(c, user.id, id));
+      setCommit(c);
+    })().catch((e) => setErr(errorText(e)));
+  }, [id, user.id]);
 
   useEffect(() => {
     if (!id) { setF({ ...BLANK, city: profile?.city && CITIES.includes(profile.city) ? profile.city : '' }); return; }
@@ -112,6 +125,8 @@ export default function Editor() {
       if (Object.keys(e).length) { setErrs(e); setStep(s); return; }
     }
     if (!f.title.trim()) { setErrs({ title: t("חסר שם לשמלה.") }); setStep(1); return; }
+    const mustCommit = publish && commit && !committed;
+    if (mustCommit && !agree) { setErrs({ agree: t("כדי לפרסם צריך לקרוא ולאשר את ההתחייבות.") }); setStep(3); return; }
     setErr(''); setSaving(publish ? t("מפרסמת…") : t("שומרת…"));
     try {
       const row = {
@@ -119,15 +134,22 @@ export default function Editor() {
         color: f.color.trim(), length: f.length || null, sleeve: f.sleeve || null, modest: !!f.modest, brand: f.brand.trim() || null,
         condition: f.condition, price_event: Number(f.price_event) || 50, price_extra_day: Number(f.price_extra_day) || 0,
         deposit: Number(f.deposit) || 0, cleaning: f.cleaning, city: f.city || profile?.city || 'לא צוין', area_note: f.area_note.trim() || null,
-        buffer_days: Number(f.buffer_days), model_height: f.model_height === '' ? null : Number(f.model_height), status: target,
+        buffer_days: Number(f.buffer_days), model_height: f.model_height === '' ? null : Number(f.model_height),
+        status: mustCommit ? status : target,   // published only after the commitment is recorded
       };
-      let listingId = id;
+      let listingId = id || createdId.current;
       if (!listingId) {
         const { data, error } = await supabase.from('listings').insert({ ...row, owner_id: user.id }).select('id').single();
         if (error) throw error;
         listingId = data.id;
+        createdId.current = data.id;
       } else {
         const { error } = await supabase.from('listings').update(row).eq('id', listingId);
+        if (error) throw error;
+      }
+      if (mustCommit) {
+        await acceptCommitment(commit, listingId);
+        const { error } = await supabase.from('listings').update({ status: target }).eq('id', listingId);
         if (error) throw error;
       }
       if (removedImgs.length) {
@@ -325,6 +347,22 @@ export default function Editor() {
               <span>{f.title || t("בלי שם")} · {sizeLabel(f)} · {ils(Number(f.price_event) || 0)} {t("לאירוע · פיקדון")} {ils(Number(f.deposit) || 0)}</span>
               <span>{images.length} {t("תמונות · איסוף ב")}{f.city || '?'}</span>
             </section>
+            {commit && (
+              <section className="infobox commit stack8 small" aria-labelledby="commit-title">
+                <strong className="fs16" id="commit-title">{commit.title}</strong>
+                <dl>{commit.clauses.map((c) => <div key={c.head}><dt>{c.head}</dt><dd>{c.text}</dd></div>)}</dl>
+                {committed
+                  ? <p className="okbox">{t("אישרת את ההתחייבות לשמלה הזו ב-{0}.", [new Date(committed).toLocaleDateString(locale)])}</p>
+                  : (
+                    <label className="check commit-check">
+                      <input type="checkbox" checked={agree} aria-invalid={!!errs.agree} aria-describedby={errs.agree ? 'commit-err' : undefined}
+                        onChange={(e) => { setAgree(e.target.checked); setErrs({}); }} />
+                      <span>{commit.checkbox}</span>
+                    </label>
+                  )}
+                {errs.agree && <span className="err-text" id="commit-err" role="alert">{errs.agree}</span>}
+              </section>
+            )}
           </>
         )}
         <ErrorBox>{err}</ErrorBox>
