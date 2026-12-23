@@ -1234,5 +1234,8 @@
 "אפשר לבטל באתר עד יום לפני תחילת ההשכרה.": "You can cancel on the site until the day before the rental starts.",
 "מיום תחילת ההשכרה אי אפשר לבטל באתר. אם משהו השתבש, אפשר לדווח על בעיה והצוות יטפל בזה": "From the day the rental starts it can't be cancelled on the site. If something went wrong, report a problem and the team will help",
 "לסמן שהשמלה נמסרה": "Mark the handover",
-"לאשר שקיבלת את השמלה": "Confirm you got the dress"
+"לאשר שקיבלת את השמלה": "Confirm you got the dress",
+"לתמונה הקודמת": "Previous photo",
+"לתמונה הבאה": "Next photo",
+"תמונה {0} מתוך {1}": "Photo {0} of {1}"
 }

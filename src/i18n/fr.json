@@ -1234,5 +1234,8 @@
 "אפשר לבטל באתר עד יום לפני תחילת ההשכרה.": "Vous pouvez annuler sur le site jusqu'à la veille du début de la location.",
 "מיום תחילת ההשכרה אי אפשר לבטל באתר. אם משהו השתבש, אפשר לדווח על בעיה והצוות יטפל בזה": "À partir du jour où la location commence, l'annulation n'est plus possible sur le site. En cas de souci, signalez un problème et l'équipe s'en occupera",
 "לסמן שהשמלה נמסרה": "Enregistrer la remise",
-"לאשר שקיבלת את השמלה": "Confirmer la réception de la robe"
+"לאשר שקיבלת את השמלה": "Confirmer la réception de la robe",
+"לתמונה הקודמת": "Photo précédente",
+"לתמונה הבאה": "Photo suivante",
+"תמונה {0} מתוך {1}": "Photo {0} sur {1}"
 }

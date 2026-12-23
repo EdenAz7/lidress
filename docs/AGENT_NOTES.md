@@ -20,7 +20,7 @@ in the masculine. The site speaks to its users in the feminine.
   Book, Rental, Editor, OwnerCalendar and the admin load on their own through `lazyPage()`, which reloads once if
   the file is gone after a new deploy.
 - Shared behavior to reuse: `useDialog(ref, onClose)` (focus, Tab, Escape) for every window, or simply `Sheet`,
-  `Confirm`, `PhotoView` from ui.jsx; `useTitle()` + the TITLES list in PageFrame.jsx (every new route needs a name
+  `Confirm`, `PhotoView` from ui.jsx; `Gallery` for the photos of a dress (dress page and the preview while publishing); `useTitle()` + the TITLES list in PageFrame.jsx (every new route needs a name
   there); `ErrorBoundary`; `openImage()` in api.js (refuses a file that isn't a readable photo); `lib/draft.js` (the
   new-dress form with its photos is kept on the device in IndexedDB until it is saved).
 - A new dress is saved as a draft first and becomes active only after its photos, blocks and commitment are in.
@@ -182,7 +182,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
   the screenshots (/tmp/mockdist_open is the site once it is open, from tools/uitest/open.json.
-  UITEST_ONLY=signup | commit | launch | launchdb | quality | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour). Run the parts side by side, each with
+  UITEST_ONLY=signup | commit | launch | launchdb | quality | gallery | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour). Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.
@@ -216,6 +216,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   TikTok and Facebook icons are shown (SocialLinks.jsx); Eden will send their addresses. No WhatsApp.
 - Footer (Eden, 2026-12-23, "looks a bit messy"): the links stand in two straight columns, four for help and three legal,
   each with an icon of its own, then the networks. A new link needs an icon too, and `.sitefoot-links` counts four rows.
+- Photos of a dress (Eden, 2026-12-23): arrows right and left only on a computer; on a phone a swipe, without arrows.
 - "Save draft" of a new dress that isn't complete keeps it on the device (lib/draft.js), and the closet leads back to it.
   A complete one is saved in the account as before.
 - Accessibility menu on every page; its button can be dragged (place kept in localStorage `lidress_a11y_pos`); statement at /accessibility still needs the coordinator's name and phone.

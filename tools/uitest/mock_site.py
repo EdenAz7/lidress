@@ -10,7 +10,7 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, quality, seo, cookies, tour or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, quality, gallery, seo, cookies, tour or pages. Empty = all of them
 # Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -459,6 +459,55 @@ async def launch_checks(b, base):
     c = await b.new_context(viewport={'width': 1366, 'height': 860}); p = await c.new_page()
     await p.goto(base + '404.html'); await shot(p, 'dt_404'); await c.close()
 
+# The photos of a dress: arrows and arrow keys on a computer, a swipe on a phone, in both directions of reading.
+async def gallery_checks(b, base):
+    def check(name, ok, extra=''): print('gallery', name, 'OK' if ok else 'FAIL', extra)
+    d = LISTINGS[0]; before = d['listing_images']
+    d['listing_images'] = [{'id': f'im{i}', 'url': f'samples/{n}.jpg', 'position': i} for i, n in enumerate(('d_pink', 'd_silver', 'd_champ'))]
+    # the photo that fills the frame (its place in the row), or -1 while between two photos
+    SEEN = """() => { const t = document.querySelector('.gallery-track'), r = t.getBoundingClientRect();
+        return [...t.children].findIndex((x) => Math.abs(x.getBoundingClientRect().left - r.left) < 3); }"""
+    async def fresh(vp, lang, **kw):
+        c = await b.new_context(viewport={'width': vp[0], 'height': vp[1]}, **kw)
+        await c.route('https://test.supabase.co/**', handle); await c.route('wss://test.supabase.co/**', lambda r: r.abort())
+        p = await c.new_page(); await p.goto(base + 'robots.txt')
+        await p.evaluate(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', '{lang}'); localStorage.setItem('lidress_tour', '1'); localStorage.setItem('lidress_cookies', 'no')")
+        await p.goto(base + 'd/' + d['id']); await p.locator('.gallery-track img').nth(2).wait_for(state='attached'); await p.wait_for_timeout(500)
+        return c, p
+    async def seen(p, want):
+        try: await p.wait_for_function(f"({SEEN})() === {want}", timeout=2500); return True
+        except Exception: return False
+    for lang in ('he', 'en'):
+        c, p = await fresh((1366, 860), lang); nxt, prv = p.locator('.gallery-arrow.next'), p.locator('.gallery-arrow.prev')
+        check(f'{lang} arrows on a computer', await nxt.count() == 1 and await nxt.is_visible())
+        if not await nxt.count(): await shot(p, f'{lang}_gallery'); await c.close(); continue
+        nb, pb = await nxt.bounding_box(), await prv.bounding_box()
+        check(f'{lang} next is on the reading side', (nb['x'] < pb['x']) == (lang == 'he'))
+        y = await p.evaluate('scrollY'); await shot(p, f'{lang}_gallery')
+        await nxt.click(); check(f'{lang} next', await seen(p, 1)); label = await p.locator('.gallery-count:visible').inner_text(); check(f'{lang} label', '2' in label and '3' in label, label); await shot(p, f'{lang}_gallery_2')
+        await prv.click(); check(f'{lang} previous', await seen(p, 0))
+        await nxt.click(); await nxt.click(); check(f'{lang} two fast clicks', await seen(p, 2)); await nxt.click(force=True); await p.wait_for_timeout(500); check(f'{lang} stops at the last', await seen(p, 2) and await nxt.get_attribute('aria-disabled') == 'true')
+        back, on = ('ArrowRight', 'ArrowLeft') if lang == 'he' else ('ArrowLeft', 'ArrowRight')
+        await p.keyboard.press(back); check(f'{lang} key back', await seen(p, 1)); await p.keyboard.press(on); check(f'{lang} key on', await seen(p, 2))
+        check(f'{lang} the page did not move', await p.evaluate('scrollY') == y); await c.close()
+    # the preview while publishing shows the photos the same way
+    c, p = await fresh((1366, 860), 'he'); await p.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+    await fill_dress(p, base)
+    for _ in range(3): await p.get_by_role('button', name='לשלב הקודם').click()
+    await p.locator('.photo.add input').set_input_files(DIST + '/samples/d_silver.jpg'); await p.wait_for_timeout(400)
+    for _ in range(3): await p.locator('.actionbar .btn-primary').click(); await p.wait_for_timeout(300)
+    await p.get_by_role('button', name='איך השמלה תיראה באתר').click(); await p.locator('.preview-gallery .gallery-arrow.next').click()
+    check('preview next', await seen(p, 1)); await shot(p, 'he_gallery_preview'); await c.close()
+    # a phone: as before, a swipe and no arrows
+    c, p = await fresh((390, 844), 'he', has_touch=True, is_mobile=True)
+    fine = await p.evaluate("matchMedia('(any-pointer: fine)').matches"); check('phone has no arrows', await p.locator('.gallery-arrow:visible').count() == 0, f'mouse: {fine}')
+    s_ = await c.new_cdp_session(p); at = lambda x: [{'x': x, 'y': 300}]
+    await s_.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': at(60)})
+    for x in range(80, 341, 20): await s_.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': at(x)}); await p.wait_for_timeout(16)
+    await s_.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    check('phone swipe', await seen(p, 1), str(await p.evaluate("[document.querySelector('.gallery-track').scrollLeft, document.querySelector('.gallery-track').clientWidth, scrollY]"))); await shot(p, 'phone_gallery'); await c.close()
+    d['listing_images'] = before
+
 # What came with launch.sql: rental length, support request with a photo, unsubscribe link, error log.
 async def launch_db_checks(b, base):
     def check(name, ok, extra=''): print('launchdb', name, 'OK' if ok else 'FAIL', extra)
@@ -825,6 +874,7 @@ async def main():
         if ONLY == 'seo': await seo_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launchdb': await launch_db_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'quality': await quality_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
+        if ONLY == 'gallery': await gallery_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launch': await launch_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'commit':   # only the commitment checks (faster while working on them)
             await commitment_checks(pg, base); print('ERRORS', errs[:10]); return await b.close()
@@ -858,7 +908,7 @@ async def main():
         await shot(pg, 'he_a11y')
         print('a11y classes', await pg.evaluate("document.documentElement.className"))
         await pg.get_by_role('button', name='איפוס הגדרות').click(); await pg.keyboard.press('Escape')
-        if ONLY != 'pages': await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await quality_checks(b, base); await seo_checks(b, base)
+        if ONLY != 'pages': await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await quality_checks(b, base); await gallery_checks(b, base); await seo_checks(b, base)
         # bookings: arranging a time, cancelling with a reason, reporting a problem, late return
         async def go(route_, name, wait=1100):
             await pg.goto(base + route_); await pg.wait_for_timeout(wait); await pg.screenshot(path=f'{OUT}/{name}.png', full_page=True)

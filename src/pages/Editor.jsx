@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import Gallery from '../components/Gallery.jsx';
 import ListingDetails from '../components/ListingDetails.jsx';
 import Icon from '../components/Icon.jsx';
 import { Loader, ErrorBox, Confirm, Sheet, TopBar } from '../components/ui.jsx';
@@ -504,9 +505,7 @@ export default function Editor() {
 
       <Sheet open={preview} title={t("תצוגה מקדימה")} onClose={() => setPreview(false)}
         footer={<button type="button" className="btn btn-primary grow" onClick={() => setPreview(false)}>{t("חזרה לעריכה")}</button>}>
-        <div className="gallery preview-gallery"><div className="gallery-track" tabIndex={0} aria-label={t("תמונות")}>
-          {images.length ? images.map((im, i) => <img key={im.id || im.preview} src={im.preview} alt={t("תמונה {0}", [i + 1])} />) : <div className="noimg tall"><Icon name="dress" size={56} /></div>}
-        </div></div>
+        <Gallery className="preview-gallery" photos={images.map((im, i) => ({ key: im.id || im.preview, src: im.preview, alt: t("תמונה {0}", [i + 1]) }))} />
         <ListingDetails l={{ ...f, title: f.title || t("בלי שם"), city: f.city || '?' }} />
       </Sheet>
       <Confirm open={leaving} title={id ? t("לצאת בלי לשמור?") : t("לצאת מהפרסום?")}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { Heart, Loader, ErrorBox, Empty, Chip, TopBar } from '../components/ui.jsx';
+import Gallery from '../components/Gallery.jsx';
 import ReportSheet from '../components/ReportSheet.jsx';
 import { fetchListing, fetchRating, REVIEW_FIELDS } from '../lib/api.js';
 import { supabase } from '../lib/supabase.js';
@@ -57,11 +58,7 @@ export default function Listing() {
   return (
     <>
       <main className="page wide has-footer listing-page">
-        <div className="gallery">
-          <div className="gallery-track">
-            {imgs.length ? imgs.map((im, i) => <img key={im.id} src={imgUrl(im.url)} alt={t("{0}, תמונה {1} מתוך {2}", [l.title, i + 1, imgs.length])} />)
-              : <div className="noimg tall"><Icon name="dress" size={56} /></div>}
-          </div>
+        <Gallery key={l.id} photos={imgs.map((im, i) => ({ key: im.id || im.url, src: imgUrl(im.url), alt: t("{0}, תמונה {1} מתוך {2}", [l.title, i + 1, imgs.length]) }))}>
           <div className="gallery-top">
             <button type="button" className="heart-btn static" aria-label={t("חזרה")} onClick={() => (window.history.length > 1 ? nav(-1) : nav('/catalog'))}><Icon name="back" /></button>
             <div className="row gap8">
@@ -69,9 +66,8 @@ export default function Listing() {
               <Heart listingId={l.id} />
             </div>
           </div>
-          {imgs.length > 1 && <span className="gallery-count">{imgs.length} {t("תמונות · החליקי לצפייה")}</span>}
           {copied && <span className="toast" role="status">{t("הקישור הועתק")}</span>}
-        </div>
+        </Gallery>
 
         <div className="pad stack18">
           <ListingDetails l={l}>

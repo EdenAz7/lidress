@@ -185,6 +185,20 @@ img { display: block; max-width: 100%; }
 .gallery-track img { flex: 0 0 100%; width: 100%; height: 460px; object-fit: cover; scroll-snap-align: center; }
 .gallery-top { position: absolute; top: 12px; right: 12px; left: 12px; display: flex; justify-content: space-between; }
 .gallery-count { position: absolute; bottom: 12px; inset-inline-start: 12px; background: rgba(255, 255, 255, .92); padding: 2px 10px; border-radius: 12px; font-size: 13px; }
+.gallery-arrow { display: none; position: absolute; top: 50%; margin-top: -22px; width: 44px; height: 44px; border-radius: 50%; border: none; background: rgba(255, 255, 255, .92); align-items: center; justify-content: center; cursor: pointer; color: var(--charcoal); box-shadow: 0 1px 6px rgba(36, 33, 39, .18); }
+.gallery-arrow.prev { inset-inline-start: 12px; }
+.gallery-arrow.next { inset-inline-end: 12px; }
+.gallery-arrow:hover { background: #fff; color: var(--bordeaux); }
+.gallery-arrow[aria-disabled="true"] { opacity: .4; cursor: default; }
+.gallery-count.by-arrows { display: none; }
+.gallery-track:focus-visible { outline-offset: -3px; }
+/* only on a computer (the wide view, or a narrow window worked with a mouse): arrows instead of a swipe. A phone, also one with a pen, stays without them */
+@media (min-width: 960px), (hover: hover) and (pointer: fine) {
+  .gallery-arrow { display: flex; }
+  .gallery-count.by-arrows { display: inline; }
+  .gallery-count.by-swipe { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) { .gallery-track { scroll-behavior: smooth; } }
 .price-lg { margin: 0; font-size: 22px; font-weight: 700; }
 .infobox { border: 1px solid var(--line); border-radius: var(--r); padding: 4px 16px; }
 .infobox.stack8, .infobox.stack4, .infobox.row { padding: 14px 16px; }
@@ -526,7 +540,7 @@ html.a11y-gray { filter: grayscale(1); }
 [dir="ltr"] .icon-btn[aria-label] svg path[d^="M9 6l6 6-6 6"], [dir="ltr"] .icon-btn[aria-label] svg path[d^="M15 6l-6 6 6 6"] { transform-origin: center; }
 [dir="ltr"] .topbar .icon-btn:first-child svg, [dir="ltr"] .menu svg:last-child { transform: scaleX(-1); }
 .swipe-actions { direction: rtl; }
-[dir="ltr"] .gallery-top > :first-child svg, [dir="ltr"] .go-on svg, [dir="ltr"] .owner-link > svg { transform: scaleX(-1); }
+[dir="ltr"] .gallery-top > :first-child svg, [dir="ltr"] .gallery-arrow svg, [dir="ltr"] .go-on svg, [dir="ltr"] .owner-link > svg { transform: scaleX(-1); }
 .chatrow .chip { white-space: nowrap; flex-shrink: 0; }
 
 /* profile photo, meetings, settings, questions, calendar of all dresses, home date search, photo order */
