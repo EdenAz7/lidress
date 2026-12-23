@@ -21,9 +21,15 @@ const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { sta
 
 type Lang = "he" | "en" | "fr";
 const FOOTER: Record<Lang, string> = {
-  he: "קיבלת את המייל הזה כי יש לך חשבון ב-LiDress. צריכה עזרה? אפשר להשיב למייל הזה או לכתוב ל-support@li-dress.com.",
-  en: "You received this email because you have a LiDress account. Need help? Reply to this email or write to support@li-dress.com.",
-  fr: "Vous recevez cet e-mail car vous avez un compte LiDress. Besoin d'aide ? Répondez à cet e-mail ou écrivez à support@li-dress.com.",
+  he: "קיבלת את המייל הזה כי יש לך חשבון ב-LiDress. אפשר גם להשיב למייל הזה, והתשובה תגיע לצוות.",
+  en: "You received this email because you have a LiDress account. You can also reply to this email and it will reach our team.",
+  fr: "Vous recevez cet e-mail car vous avez un compte LiDress. Vous pouvez aussi répondre à cet e-mail, votre réponse parviendra à l'équipe.",
+};
+// Shown in a box in every automatic email (Eden, 12/2026): whoever can't manage writes to support.
+const HELP: Record<Lang, string> = {
+  he: `לא מסתדרת? כתבי לנו ונעזור לך: ${SUPPORT}`,
+  en: `Having trouble? Write to us and we will help: ${SUPPORT}`,
+  fr: `Un souci ? Écrivez-nous et nous vous aiderons : ${SUPPORT}`,
 };
 const BUTTON: Record<Lang, string> = { he: "לאתר", en: "Go to the site", fr: "Aller sur le site" };
 
@@ -44,10 +50,12 @@ function dates(start?: string, end?: string) {
 }
 const fill = (t: string, v: Record<string, string>) => t.replace(/\{([^{}]+)\}/g, (m, k) => (k.trim() in v ? v[k.trim()] : m));
 
-function html(title: string, body: string, link: string, button: string, lang: Lang = "he", footer = FOOTER[lang]) {
+function html(title: string, body: string, link: string, button: string, lang: Lang = "he", footer = FOOTER[lang], help = "") {
   const dir = lang === "he" ? "rtl" : "ltr";
   const align = lang === "he" ? "right" : "left";
   const paras = esc(body).split(/\n+/).map((p) => `<p style="margin:0 0 12px;font-size:16px;line-height:1.6;color:#4A4450">${p}</p>`).join("");
+  const helpBox = help && `<p style="margin:20px 0 0;padding:12px 14px;background:#FAF0F1;border-radius:12px;font-size:15px;line-height:1.6;color:#242127">${
+    esc(help).replace(SUPPORT, `<a href="mailto:${SUPPORT}" dir="ltr" style="color:#782345;font-weight:bold;white-space:nowrap">${SUPPORT}</a>`)}</p>`;
   return `<!doctype html><html lang="${lang}" dir="${dir}"><body style="margin:0;background:#F6F1F3;font-family:Arial,Helvetica,sans-serif;color:#242127">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F1F3;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="${dir}" style="max-width:520px;background:#ffffff;border-radius:18px;overflow:hidden">
@@ -58,6 +66,7 @@ function html(title: string, body: string, link: string, button: string, lang: L
 <h1 style="margin:0 0 14px;font-size:21px;line-height:1.35;color:#242127">${esc(title)}</h1>
 ${paras}
 ${link ? `<p style="margin:18px 0 0"><a href="${link}" style="display:inline-block;background:#782345;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:13px 26px;border-radius:14px">${esc(button)}</a></p>` : ""}
+${helpBox}
 </td></tr>
 <tr><td style="padding:22px 26px 26px;text-align:${align};font-size:13px;line-height:1.6;color:#6B6470">
 ${esc(footer)}
@@ -218,8 +227,8 @@ Deno.serve(async (req) => {
 
   const err = await resend(key, {
     from: from(NO_REPLY), to: [to], reply_to: SUPPORT, subject,
-    html: html(subject, body, link, button, useLang),
-    text: `${body}\n\n${link}`,
+    html: html(subject, body, link, button, useLang, FOOTER[useLang], HELP[useLang]),
+    text: `${body}\n\n${link}\n\n${HELP[useLang]}`,
   });
   if (err) return fail(err);
   return json({ sent: true });

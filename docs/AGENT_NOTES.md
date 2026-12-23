@@ -209,6 +209,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   sign-in, reports, cancelling, accessibility). contact@ = everybody else (contact form, questions before signing up,
   collaborations, press, suppliers). no-reply@ = automatic emails (password reset, requests, approvals, reminders);
   an answer to one reaches support@. A new automatic email leaves from no-reply@ with reply-to support@.
+  Every automatic email has a box "לא מסתדרת? כתבי לנו ונעזור לך: support@…" under its text (HELP in send-email, and in recovery.html).
 - Support: two forms in Support.jsx, /support and /contact → support_tickets (S-1001…) → email to support@ or contact@
   by the kind + a confirmation from that same address;
   admin screen "פניות שירות". Instagram: instagram.com/lidress.showroom.
