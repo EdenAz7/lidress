@@ -5,7 +5,7 @@ import { BottomNav, Loader, ErrorBox, Empty, Chip } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { RENTAL_FIELDS } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
-import { STATUS, lateDays, lateLabel, fmtRange, imgUrl, agorot } from '../lib/format.js';
+import { STATUS, lateDays, notHandedOver, lateLabel, fmtRange, imgUrl, agorot } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
 const OPEN = ['pending', 'approved', 'paid', 'handed_over', 'returned', 'disputed'];
@@ -59,7 +59,7 @@ export default function Orders() {
           let next = '';
           if (r.status === 'pending') next = tab === 'lend' ? t("לאשר או לדחות") : t("מחכה לתשובה");
           if (r.status === 'approved') next = tab === 'rent' ? t("לתשלום") : t("מחכה לתשלום");
-          if (r.status === 'paid') next = t("לקבוע מסירה");
+          if (r.status === 'paid') next = !notHandedOver(r) ? t("לקבוע מסירה") : tab === 'lend' ? t("לסמן שהשמלה נמסרה") : t("לאשר שקיבלת את השמלה");
           const late = lateDays(r);
           return (
             <Link key={r.id} to={`/r/${r.id}`} className="ocard">

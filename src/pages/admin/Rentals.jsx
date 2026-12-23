@@ -2,12 +2,13 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Chip } from '../../components/ui.jsx';
 import { supabase, errorText } from '../../lib/supabase.js';
-import { STATUS, DISPUTE_KINDS, lateDays, lateLabel, agorot, fmtRange, imgUrl } from '../../lib/format.js';
+import { STATUS, DISPUTE_KINDS, lateDays, lateLabel, notHandedOver, todayIL, agorot, fmtRange, imgUrl } from '../../lib/format.js';
 import { fetchRentalPhotos, signChatPhotos } from '../../lib/api.js';
 import { PAGE, ACTOR_KIND, can, fmtDate, fmtDateTime } from '../../lib/admin.js';
 import { Head, SearchBox, Pager, ListState, Drawer, ReasonDialog, rowProps, useRole } from './kit.jsx';
 
 const FIELDS = '*, listing:listings(id, title), renter:profiles!rentals_renter_id_fkey(first_name), owner:profiles!rentals_owner_id_fkey(first_name)';
+const STUCK = 'לא סומנה כנמסרה';   // paid, and the rental has started
 const PAID_ALL = ['paid', 'handed_over', 'returned', 'completed', 'disputed'];
 
 const ACTIONS = {
@@ -76,11 +77,13 @@ function RentalDrawer({ id, onClose, onChanged }) {
             <div className="stack4">
               <Chip tone={STATUS[r.status]?.tone}>{STATUS[r.status]?.label}</Chip>
               {lateDays(r) > 0 && <Chip tone="err">{lateLabel(lateDays(r))}</Chip>}
+              {notHandedOver(r) && <Chip tone="err">{STUCK}</Chip>}
               <strong>{r.snapshot?.title}</strong>
               <span className="muted small">{fmtRange(r.start_date, r.end_date)} · {r.days} ימים</span>
               {r.listing && <Link to={`/admin/listings?id=${r.listing.id}`} className="small">לשמלה בניהול</Link>}
             </div>
           </div>
+          {notHandedOver(r) && <p className="errbox">ההשכרה התחילה, ואף אחת לא סימנה שהשמלה נמסרה. הצדדים כבר לא יכולים לבטל באתר. כדאי לכתוב לשתיהן, ולפי התשובה לפתוח בירור או לבטל.</p>}
           <dl className="dl">
             <dt>דמי השכרה</dt><dd className="num">{agorot(r.rent_amount)}</dd>
             <dt>עמלת LiDress</dt><dd className="num">{agorot(r.commission)}</dd>
@@ -181,6 +184,7 @@ export default function Rentals({ disputes }) {
     let query = supabase.from('rentals').select(FIELDS, { count: 'exact' }).order('created_at', { ascending: false }).range(page * PAGE, page * PAGE + PAGE - 1);
     if (q) query = query.ilike('code', `%${q.trim()}%`);
     if (status === 'paid_all') query = query.in('status', PAID_ALL);
+    else if (status === 'stuck') query = query.eq('status', 'paid').lte('start_date', todayIL());
     else if (status !== 'all') query = query.eq('status', status);
     if (from) query = query.gte('start_date', from);
     if (to) query = query.lte('start_date', to);
@@ -204,6 +208,7 @@ export default function Rentals({ disputes }) {
               <select className="adm-select" value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }}>
                 <option value="all">הכל</option>
                 <option value="paid_all">כל ששולמו</option>
+                <option value="stuck">התחילו ולא סומנו כנמסרו</option>
                 {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
               </select>
             </label>
@@ -227,7 +232,7 @@ export default function Rentals({ disputes }) {
                   <td className="nowrap">{fmtRange(r.start_date, r.end_date)}</td>
                   <td className="num">{agorot(r.rent_amount)}</td>
                   <td className="nowrap">{fmtDate(r.created_at)}</td>
-                  <td><Chip tone={STATUS[r.status]?.tone}>{STATUS[r.status]?.label}</Chip>{lateDays(r) > 0 && <span className="sub err">{lateLabel(lateDays(r))}</span>}</td>
+                  <td><Chip tone={STATUS[r.status]?.tone}>{STATUS[r.status]?.label}</Chip>{lateDays(r) > 0 && <span className="sub err">{lateLabel(lateDays(r))}</span>}{notHandedOver(r) && <span className="sub err">{STUCK}</span>}</td>
                 </tr>
               ))}
             </tbody>

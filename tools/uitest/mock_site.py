@@ -51,6 +51,8 @@ RENTALS = [rental('r1', 'LD-10003', 'disputed'), rental('r2', 'LD-10002', 'paid'
 # a booking where the signed-in user is the owner, still with the renter after the return date
 RENTALS.append({**rental('r4', 'LD-10004', 'handed_over'), 'owner_id': U, 'start_date': '2026-12-10', 'end_date': '2026-12-12', 'handed_over_at': '2026-12-10T10:00:00Z'})
 RENTALS.append({**rental('r5', 'LD-10005', 'cancelled'), 'cancelled_by': 'renter', 'cancel_reason': 'מצאתי שמלה אחרת'})
+# paid bookings that already started and nobody marked the handover: she is the owner in one and the renter in the other
+for id_, code_, side in (('r6', 'LD-10006', 'owner_id'), ('r7', 'LD-10007', 'renter_id')): RENTALS.append({**rental(id_, code_, 'paid'), side: U, 'start_date': '2026-12-20', 'end_date': '2026-12-22'})
 MEETINGS = {'r2': [{'stage': 'handover', 'at': '2027-01-21T16:30:00Z', 'place': 'דיזנגוף 50, תל אביב', 'proposed_by': O, 'confirmed_at': None, 'updated_at': '2026-12-20T10:00:00Z'}]}
 REVIEW = {'id': 'rv1', 'rental_id': 'r1', 'stars': 2, 'body': 'טקסט פוגעני לדוגמה', 'hidden_at': None, 'created_at': '2026-12-14T10:00:00Z', 'author': {'first_name': 'מאיה'}, 'target': {'first_name': 'נועה'}}
 USERS = [{'id': U, 'email': 'eden@example.com', 'first_name': 'עדן', 'city': 'ירושלים', 'phone': '0501234567', 'created_at': '2026-12-01T10:00:00Z',
@@ -565,6 +567,19 @@ async def quality_checks(b, base):
         check(f'unfinished draft {lang} {vp[0]}', not [x for x in calls if x.startswith('ACTION')]); await shot(p, f'{lang}_{vp[0]}_closet_draft')
         a = p.locator('.a11y-btn'); one = await a.bounding_box(); await p.mouse.move(one['x'] + 20, one['y'] + 20); await p.mouse.down(); await p.mouse.move(vp[0] - 60 if lang == 'he' else 60, 300, steps=5); await p.mouse.up(); await p.reload(); await p.wait_for_timeout(700); two = await a.bounding_box()
         check(f'accessibility button moved {lang} {vp[0]}', abs(two['x'] - one['x']) > 250 and abs(two['y'] + 21 - 300) < 15 and await p.locator('#a11y-panel').count() == 0, f'{one} {two}'); await c.close()
+    # from the day the rental starts a paid booking can't be cancelled, and the admin lists it
+    words = {'he': ('ביטול ההזמנה', 'ההשכרה התחילה', 'עד יום לפני'), 'en': ('Cancel the booking', 'The rental has started', 'until the day before'), 'fr': ('Annuler la réservation', 'La location a commencé', "jusqu'à la veille")}
+    for lang, vp in (('he', (390, 844)), ('en', (390, 844)), ('fr', (390, 844)), ('he', (1366, 860))):
+        c, p = await fresh(lang, signed=True, vp=vp); cancel, started, before = words[lang]
+        for id_, who in (('r6', 'owner'), ('r7', 'renter')):
+            await p.goto(base + 'r/' + id_); await p.locator('.statebox').wait_for(); text = await p.locator('.statebox').inner_text()
+            check(f'started {who} {lang} {vp[0]}', started in text and await p.get_by_role('button', name=cancel, exact=True).count() == 0 and await p.get_by_text(before).count() == 0 and await p.evaluate('document.documentElement.scrollWidth <= innerWidth'), text[:60]); await shot(p, f'{lang}_{vp[0]}_started_{who}')
+        await p.goto(base + 'r/r2'); await p.locator('.statebox').wait_for(); check(f'not started yet {lang} {vp[0]}', await p.get_by_role('button', name=cancel, exact=True).count() == 1 and await p.get_by_text(before).count() == 1); await shot(p, f'{lang}_{vp[0]}_not_started')
+        await p.goto(base + 'orders'); await p.locator('.ocard').first.wait_for(); await shot(p, f'{lang}_{vp[0]}_orders_started'); await c.close()
+    for vp in ((1366, 860), (390, 844)):
+        c, p = await fresh(signed=True, vp=vp); ROLE['v'] = 'service'; await p.goto(base + 'admin'); k = p.locator('.kpi.alert', has_text='התחילו ולא סומנו כנמסרו'); await k.wait_for(); check(f'admin counts {vp[0]}', await k.locator('.kpi-value').inner_text() == '2'); await shot(p, f'adm_{vp[0]}_stuck_kpi')
+        await k.click(); await p.locator('.tbl tbody tr').first.wait_for(); await p.wait_for_timeout(400); check(f'admin list {vp[0]}', await p.locator('.tbl tbody tr').count() == 2 and await p.locator('.tbl .sub.err', has_text='לא סומנה כנמסרה').count() == 2); await shot(p, f'adm_{vp[0]}_stuck')
+        await p.locator('.tbl tbody tr').first.click(); await p.locator('.errbox', has_text='אף אחת לא סימנה').wait_for(); await p.wait_for_timeout(400); check(f'admin booking {vp[0]}', await p.get_by_role('button', name='ביטול ההזמנה', exact=True).count() == 1); await shot(p, f'adm_{vp[0]}_stuck_one'); await c.close()
     # the admin sees that a text of an email was saved
     c, p = await fresh(signed=True, vp=(1366, 860)); ROLE['v'] = 'manager'; await p.goto(base + 'admin/emails'); card = p.locator('section.adm-card').first
     await card.locator('input.adm-input').first.fill('נושא אחר'); await card.locator('.btn-primary').last.click(); await p.wait_for_timeout(500); check('email text saved', await p.locator('.okbox').count() == 1); await c.close()

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase, errorText } from '../../lib/supabase.js';
-import { agorot } from '../../lib/format.js';
+import { agorot, todayIL } from '../../lib/format.js';
 import { rangePreset, can } from '../../lib/admin.js';
 import { Head, Seg, ListState, useRole } from './kit.jsx';
 
@@ -50,7 +50,9 @@ export default function Dashboard() {
     const { data, error } = await supabase.rpc('admin_stats', { p_from: range.from, p_to: range.to });
     if (error) return setErr(errorText(error));
     const { data: flow } = await supabase.rpc('admin_stats_flow', { p_from: range.from, p_to: range.to });
-    setS({ ...data, flow });
+    // now, whatever the range: paid, already started, and nobody marked the handover
+    const { count: stuck } = await supabase.from('rentals').select('id', { count: 'exact', head: true }).eq('status', 'paid').lte('start_date', todayIL());
+    setS({ ...data, flow, stuck: stuck || 0 });
   }, [range]);
   useEffect(() => { load(); }, [load]);
 
@@ -82,6 +84,7 @@ export default function Dashboard() {
             {s.flow && <Kpi label="בקשות שהפכו לעסקה" value={s.flow.closed ? `${Math.round((s.flow.paid / s.flow.closed) * 100)}%` : '—'} sub={`${s.flow.paid} מתוך ${s.flow.closed} שהסתיימו`} />}
             <Kpi label="מחזור (GMV)" value={agorot(s.gmv)} sub="דמי השכרה ששולמו" to={money ? '/admin/finance' : null} />
             <Kpi label="עמלת LiDress" value={agorot(s.commission)} sub="18% מהמחזור" to={money ? '/admin/finance' : null} />
+            {orders && <Kpi label="התחילו ולא סומנו כנמסרו" value={s.stuck} sub="הזמנות ששולמו" to="/admin/rentals?status=stuck" alert={s.stuck > 0} />}
             <Kpi label="בירורים פתוחים" value={s.disputes_open} to={people ? '/admin/disputes' : null} alert={s.disputes_open > 0} />
             <Kpi label="דיווחים פתוחים" value={s.reports_open} to={people ? '/admin/reports' : null} alert={s.reports_open > 0} />
             <Kpi label="משתמשות מושעות" value={s.users_suspended} to={people ? '/admin/users?filter=suspended' : null} />

@@ -1230,5 +1230,11 @@
 "שאלה לפני שנרשמות": "A question before signing up",
 "שיתוף פעולה או משפיענית": "Collaboration or influencer",
 "עיתונות": "Press",
-"הצעה של עסק או ספק": "An offer from a business or supplier"
+"הצעה של עסק או ספק": "An offer from a business or supplier",
+"ההשכרה התחילה, ועוד לא סומן שהשמלה נמסרה. אם מסרת אותה, הקלידי כאן את קוד המסירה. אם משהו השתבש, דווחי על בעיה והצוות יטפל. לבטל כבר אי אפשר.": "The rental has started, and the handover hasn't been marked yet. If you handed over the dress, enter the handover code here. If something went wrong, report a problem and the team will help. It can no longer be cancelled.",
+"ההשכרה התחילה, ועוד לא סומן שקיבלת את השמלה. אם קיבלת אותה, תני למשכירה את קוד המסירה או אשרי כאן שקיבלת. אם משהו השתבש, דווחי על בעיה והצוות יטפל. לבטל כבר אי אפשר.": "The rental has started, and it hasn't been marked that you got the dress. If you have it, give the owner the handover code or confirm here that you received it. If something went wrong, report a problem and the team will help. It can no longer be cancelled.",
+"אפשר לבטל באתר עד יום לפני תחילת ההשכרה.": "You can cancel on the site until the day before the rental starts.",
+"מיום תחילת ההשכרה אי אפשר לבטל באתר. אם משהו השתבש, אפשר לדווח על בעיה והצוות יטפל בזה": "From the day the rental starts it can't be cancelled on the site. If something went wrong, report a problem and the team will help",
+"לסמן שהשמלה נמסרה": "Mark the handover",
+"לאשר שקיבלת את השמלה": "Confirm you got the dress"
 }

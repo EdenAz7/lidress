@@ -87,6 +87,10 @@ in the masculine. The site speaks to its users in the feminine.
   banner_fr, admin_set_banner_texts; empty = the Hebrew words).
 - contact.sql: the kinds of the contact form (question, partner, press, supplier, general) in support_tickets.category
   and submit_support_ticket. The same list is in Support.jsx, lib/admin.js (CONTACT_KINDS) and send-email.
+- start_day.sql: from the first day of the rental (Israel time) the two sides can't cancel a paid booking (trigger
+  rentals_cancel_day); they mark the handover or report a problem, and the team can still cancel. `notHandedOver()` in
+  format.js is the same rule on the site. The admin counts these bookings on the dashboard and lists them in
+  "הזמנות" → "התחילו ולא סומנו כנמסרו" (/admin/rentals?status=stuck).
 - Storage buckets: listing-images (public), rental-photos (private), chat-images (private), site-assets.
 - Local test: `cd tools/dbtest && npm install && node run.mjs` (PGlite + tools/dbtest/stub.sql). Must print
   PASS for every self-test before anything goes live.
@@ -105,7 +109,7 @@ Use the Supabase dashboard in Eden's Chrome (Claude in Chrome):
    Self-tests show their OK message as an error – that is the pass.
 6. Leaving the editor with text in it triggers a "Leave site?" dialog: navigate with force.
 7. Run ALL self-tests on the live database after any migration (selftest.sql, selftest_admin.sql,
-   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, and newer ones). Note: the admin self-test's comment line also
+   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, selftest_start_day.sql, and newer ones). Note: the admin self-test's comment line also
    contains its OK text; read the "Failed to run sql query" line.
 
 ## 4. Edge Functions (deployed from the dashboard)
@@ -218,6 +222,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   confirms. The place is seen only by the two sides and the team.
 - Home page: no date and city search box. The spec (3.2, 06) asks for one, but Eden had it removed (2026-12-22).
   Dates and city are chosen in the catalog filters.
+- A paid booking can be cancelled on the site until the day before the rental starts (Eden, 2026-12-23); after that only the team cancels.
 - Cancelling needs a reason, which the other side sees. Account deletion is a support request, not automatic.
 - Admin: permanent dress deletion (manager only, reason sent to the owner; blocked while a rental is
   approved/paid). A dress with any open rental can't be deleted by anyone (database trigger).

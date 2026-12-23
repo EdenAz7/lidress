@@ -147,6 +147,9 @@ export const DISPUTE_KINDS = {
 export function lateDays(r) {
   return r?.status === 'handed_over' && r.end_date < todayIL() ? daysBetween(r.end_date, todayIL()) : 0;
 }
+// Paid, the rental has started, and nobody marked that the dress was handed over. From that day only the team can
+// cancel it (guard_cancel_day in the database), and the admin lists it.
+export const notHandedOver = (r) => r?.status === 'paid' && r.start_date <= todayIL();
 export const lateLabel = (n) => (n === 1 ? t("באיחור של יום") : t("באיחור של {0} ימים", [n]));
 
 export const LISTING_STATUS = {

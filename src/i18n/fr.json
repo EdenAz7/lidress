@@ -1230,5 +1230,11 @@
 "שאלה לפני שנרשמות": "Une question avant de m'inscrire",
 "שיתוף פעולה או משפיענית": "Collaboration ou influenceuse",
 "עיתונות": "Presse",
-"הצעה של עסק או ספק": "Offre d'une entreprise ou d'un fournisseur"
+"הצעה של עסק או ספק": "Offre d'une entreprise ou d'un fournisseur",
+"ההשכרה התחילה, ועוד לא סומן שהשמלה נמסרה. אם מסרת אותה, הקלידי כאן את קוד המסירה. אם משהו השתבש, דווחי על בעיה והצוות יטפל. לבטל כבר אי אפשר.": "La location a commencé, et la remise n'est pas encore enregistrée. Si vous avez remis la robe, saisissez ici le code de remise. En cas de souci, signalez un problème et l'équipe s'en occupera. L'annulation n'est plus possible.",
+"ההשכרה התחילה, ועוד לא סומן שקיבלת את השמלה. אם קיבלת אותה, תני למשכירה את קוד המסירה או אשרי כאן שקיבלת. אם משהו השתבש, דווחי על בעיה והצוות יטפל. לבטל כבר אי אפשר.": "La location a commencé, et la réception de la robe n'est pas encore enregistrée. Si vous l'avez, donnez le code de remise à la propriétaire ou confirmez ici que vous l'avez reçue. En cas de souci, signalez un problème et l'équipe s'en occupera. L'annulation n'est plus possible.",
+"אפשר לבטל באתר עד יום לפני תחילת ההשכרה.": "Vous pouvez annuler sur le site jusqu'à la veille du début de la location.",
+"מיום תחילת ההשכרה אי אפשר לבטל באתר. אם משהו השתבש, אפשר לדווח על בעיה והצוות יטפל בזה": "À partir du jour où la location commence, l'annulation n'est plus possible sur le site. En cas de souci, signalez un problème et l'équipe s'en occupera",
+"לסמן שהשמלה נמסרה": "Enregistrer la remise",
+"לאשר שקיבלת את השמלה": "Confirmer la réception de la robe"
 }

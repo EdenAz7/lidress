@@ -10,7 +10,7 @@ import Meetings from '../components/Meetings.jsx';
 import { CancelSheet, DisputeBox, DisputeSheet } from '../components/RentalProblems.jsx';
 import { useNotifications } from '../lib/notifications.jsx';
 import { useAuth } from '../lib/auth.jsx';
-import { STATUS, lateDays, lateLabel, agorot, fmtRange, fmtTime, imgUrl } from '../lib/format.js';
+import { STATUS, lateDays, notHandedOver, lateLabel, agorot, fmtRange, fmtTime, imgUrl } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
 const PAID = ['paid', 'handed_over', 'returned', 'completed', 'disputed'];
@@ -30,6 +30,11 @@ const ACTIONS = {
 
 function explain(r, isOwner) {
   const other = isOwner ? r.renter?.first_name : r.owner?.first_name;
+  if (notHandedOver(r)) {
+    return isOwner
+      ? t("ההשכרה התחילה, ועוד לא סומן שהשמלה נמסרה. אם מסרת אותה, הקלידי כאן את קוד המסירה. אם משהו השתבש, דווחי על בעיה והצוות יטפל. לבטל כבר אי אפשר.")
+      : t("ההשכרה התחילה, ועוד לא סומן שקיבלת את השמלה. אם קיבלת אותה, תני למשכירה את קוד המסירה או אשרי כאן שקיבלת. אם משהו השתבש, דווחי על בעיה והצוות יטפל. לבטל כבר אי אפשר.");
+  }
   switch (r.status) {
     case 'pending': return isOwner ? t("{0} מבקשת לשכור את השמלה. יש לך עד {1} לענות.", [other, fmtTime(r.respond_by)]) : t("הבקשה נשלחה. זו עוד לא הזמנה סופית, ולא חויבת. {0} תענה עד {1}.", [other, fmtTime(r.respond_by)]);
     case 'approved': return isOwner ? t("אישרת. ל{0} יש עד {1} לשלם.", [other, fmtTime(r.pay_by)]) : t("{0} אישרה! אפשר לשלם עד {1}, ואז ההזמנה סופית.", [other, fmtTime(r.pay_by)]);
@@ -148,7 +153,7 @@ export default function Rental() {
   if (!isOwner && r.status === 'approved') actions.push('pay');
   if (!isOwner && r.status === 'handed_over') actions.push('returned');
   if (isOwner && ['handed_over', 'returned'].includes(r.status)) actions.push('return_ok');
-  if ((!isOwner && ['pending', 'approved', 'paid'].includes(r.status)) || (isOwner && ['approved', 'paid'].includes(r.status))) actions.push('cancel');
+  if (['approved', 'paid'].includes(r.status) ? !notHandedOver(r) : !isOwner && r.status === 'pending') actions.push('cancel');
   if (['paid', 'handed_over', 'returned'].includes(r.status)) actions.push('dispute');
 
   async function run() {
@@ -233,6 +238,7 @@ export default function Rental() {
             {actions.map((a) => (
               <button key={a} type="button" className={`btn btn-block ${ACTIONS[a].outline ? 'btn-outline' : 'btn-primary'}`} onClick={() => setAsk(a)}>{ACTIONS[a].label}</button>
             ))}
+            {r.status === 'paid' && actions.includes('cancel') && <p className="muted small center" style={{ margin: 0 }}>{t("אפשר לבטל באתר עד יום לפני תחילת ההשכרה.")}</p>}
           </div>
         )}
         <ErrorBox>{err}</ErrorBox>
