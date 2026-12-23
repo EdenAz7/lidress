@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { measuring, readChoice, saveChoice } from '../lib/analytics.js';
+import Icon from './Icon.jsx';
 import { t } from '../lib/i18n.js';
 
 const OPEN = 'lidress-cookies';
@@ -33,5 +34,5 @@ export default function CookieNotice() {
 // In the footer: change the answer at any time.
 export function CookieLink() {
   if (!measuring) return null;
-  return <button type="button" className="sitefoot-btn" onClick={() => window.dispatchEvent(new Event(OPEN))}>{t('העדפות עוגיות')}</button>;
+  return <button type="button" className="sitefoot-btn" onClick={() => window.dispatchEvent(new Event(OPEN))}><Icon name="cookie" size={18} />{t('העדפות עוגיות')}</button>;
 }

@@ -503,6 +503,8 @@ async def launch_db_checks(b, base):
     for lang, vp in (('he', (390, 844)), ('en', (390, 844)), ('fr', (390, 844)), ('he', (1366, 860)), ('en', (1366, 860))):
         c2, q = await fresh(vp, lang, signed=False); calls.clear(); await q.goto(base + ''); await q.locator('.sitefoot').scroll_into_view_if_needed(); await shot(q, f'{lang}_{vp[0]}_footer')
         check('footer has no addresses', '@' not in await q.locator('.sitefoot').inner_text())
+        foot = await q.locator('.sitefoot-links > *').evaluate_all("(o) => o.map((e) => [Math.round(e.querySelector('svg').getBoundingClientRect().x), e.querySelector('path').getAttribute('d')])")
+        check('footer links in two straight columns, each with its own icon', len(foot) == 7 and len({x for x, _ in foot}) == 2 and len({d for _, d in foot}) == 7, sorted({x for x, _ in foot}))
         await q.locator('.sitefoot a[href="/contact"]').click(); await q.locator('main form').wait_for(); await q.screenshot(path=f'{OUT}/{lang}_{vp[0]}_contact.png', full_page=True)
         check('contact address on its page', await q.locator('main a[href="mailto:contact@li-dress.com"]').count() == 1)
         kinds = await q.locator('main select option').evaluate_all('o => o.map(x => x.value)'); wide = await q.evaluate('document.documentElement.scrollWidth - innerWidth')

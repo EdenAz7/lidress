@@ -45,7 +45,7 @@ export default function Profile() {
             <Link to="/support"><Icon name="mail" /><span className="grow">{t("פנייה לתמיכה")}</span></Link>
             <Link to="/contact"><Icon name="send" /><span className="grow">{t("יצירת קשר")}</span></Link>
             <Link to="/accessibility"><Icon name="access" /><span className="grow">{t("הצהרת נגישות")}</span></Link>
-            <Link to="/terms"><Icon name="info" /><span className="grow">{t("תנאי שימוש ופרטיות")}</span></Link>
+            <Link to="/terms"><Icon name="doc" /><span className="grow">{t("תנאי שימוש ופרטיות")}</span></Link>
           </nav>
         </main>
         <BottomNav />
@@ -90,7 +90,7 @@ export default function Profile() {
     ['/faq', 'info', t("שאלות נפוצות")],
     ['/support', 'mail', t("פנייה לתמיכה")],
     ['/accessibility', 'access', t("הצהרת נגישות")],
-    ['/terms', 'info', t("תנאי שימוש ופרטיות")],
+    ['/terms', 'doc', t("תנאי שימוש ופרטיות")],
   ];
 
   return (

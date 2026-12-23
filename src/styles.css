@@ -456,10 +456,11 @@ img { display: block; max-width: 100%; }
 .howstep-ic { flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; background: var(--powder); color: var(--bordeaux); display: flex; align-items: center; justify-content: center; }
 .howstep p { margin: 0; }
 
-.sitefoot { margin-top: 10px; padding: 18px 0 4px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
-.sitefoot-links { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-.sitefoot-links a, .sitefoot-btn { display: inline-flex; align-items: center; gap: 6px; color: var(--charcoal); text-decoration: none; font-size: 14px; }
-.sitefoot-btn { padding: 0; border: none; background: none; cursor: pointer; }
+.sitefoot { margin-top: 10px; padding: 12px 0 4px; border-top: 1px solid var(--line); display: grid; gap: 12px 20px; }
+.sitefoot-links { display: grid; grid-template: repeat(4, auto) / repeat(2, minmax(0, 1fr)); grid-auto-flow: column; column-gap: 12px; }
+.sitefoot-links a, .sitefoot-btn { display: flex; align-items: center; gap: 8px; min-height: 40px; color: var(--charcoal); text-decoration: none; font-size: 14px; line-height: 1.3; }
+.sitefoot-links svg { flex-shrink: 0; }
+.sitefoot-btn { padding: 0; border: none; background: none; text-align: start; cursor: pointer; }
 .sitefoot-links a:hover, .sitefoot-btn:hover { color: var(--bordeaux); text-decoration: underline; }
 .social-row { display: flex; flex-wrap: wrap; gap: 10px 20px; }
 .social-row > * { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; color: var(--charcoal); text-decoration: none; font-size: 14px; }
@@ -467,7 +468,16 @@ img { display: block; max-width: 100%; }
 .social-ic { flex-shrink: 0; }
 .social-soon { display: flex; flex-direction: column; line-height: 1.2; }
 .social-soon .muted { font-size: 12px; }
+.sitefoot .social-row { justify-content: space-between; gap: 8px 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sitefoot .social-row > * { gap: 6px; }
 .sitefoot p { margin: 0; }
+/* computers: four columns like the dresses above: the name, two of links, the networks */
+@media (min-width: 960px) {
+  .sitefoot { grid-template-columns: repeat(4, minmax(0, 1fr)); padding-top: 18px; }
+  .sitefoot p { order: -1; line-height: 40px; }
+  .sitefoot-links { grid-column: span 2; column-gap: 20px; }
+  .sitefoot .social-row { flex-direction: column; justify-content: flex-start; gap: 0; padding-top: 0; border-top: none; }
+}
 
 .langsw { position: relative; }
 .langsw-btn { width: auto; gap: 2px; padding-inline: 6px; }

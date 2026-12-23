@@ -214,6 +214,8 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   by the kind + a confirmation from that same address;
   admin screen "פניות שירות". Instagram: instagram.com/lidress.showroom.
   TikTok and Facebook icons are shown (SocialLinks.jsx); Eden will send their addresses. No WhatsApp.
+- Footer (Eden, 2026-12-23, "looks a bit messy"): the links stand in two straight columns, four for help and three legal,
+  each with an icon of its own, then the networks. A new link needs an icon too, and `.sitefoot-links` counts four rows.
 - "Save draft" of a new dress that isn't complete keeps it on the device (lib/draft.js), and the closet leads back to it.
   A complete one is saved in the account as before.
 - Accessibility menu on every page; its button can be dragged (place kept in localStorage `lidress_a11y_pos`); statement at /accessibility still needs the coordinator's name and phone.
