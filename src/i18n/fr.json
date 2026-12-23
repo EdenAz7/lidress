@@ -1200,7 +1200,6 @@
 "אפשר להשכיר עד {0} ימי עסקים.": "Location possible jusqu'à {0} jours ouvrés.",
 "משהו השתבש. אפשר לנסות שוב בעוד רגע.": "Un problème est survenu. Réessayez dans un instant.",
 "אי אפשר להזמין את השמלה הזו": "Cette robe ne peut pas être réservée",
-"הטווח כולל רק שישי ושבת, שלא נספרים. צריך לפחות יום עסקים אחד.": "Ces dates ne comprennent que vendredi et samedi, qui ne comptent pas. Il faut au moins un jour ouvré.",
 "השמלה והתמונות שלה יימחקו, ואי אפשר לשחזר אותן. הזמנות קודמות שלה יישארו ברשימת ההזמנות שלך.": "La robe et ses photos seront supprimées définitivement. Ses réservations passées restent dans votre liste.",
 "אי אפשר לכתוב כאן טלפון, מייל או קישור. אחרי התשלום כל צד רואה את הטלפון של השני.": "Vous ne pouvez pas écrire ici de téléphone, d'e-mail ou de lien. Après le paiement, chacune voit le téléphone de l'autre.",
 "הכניסה עם Google לא הושלמה. אפשר לנסות שוב.": "La connexion avec Google n'a pas abouti. Vous pouvez réessayer.",
@@ -1210,5 +1209,12 @@
 "להזמנות שלי": "Vers mes réservations",
 "הקישור לא עובד: הוא פג, כבר נוצל, או שנפתח במכשיר או בדפדפן אחר מזה שביקש אותו.": "Le lien ne fonctionne pas : il a expiré, a déjà été utilisé ou a été ouvert sur un autre appareil ou navigateur que celui de la demande.",
 "אפשר לבקש קישור חדש, ולפתוח אותו באותו מכשיר ובאותו דפדפן.": "Vous pouvez demander un nouveau lien et l'ouvrir sur le même appareil et dans le même navigateur.",
-"שליחת קישור חדש": "Envoyer un nouveau lien"
+"שליחת קישור חדש": "Envoyer un nouveau lien",
+"הכפתור מסתיר משהו? אפשר לגרור אותו למקום אחר.": "Le bouton cache quelque chose ? Vous pouvez le faire glisser ailleurs.",
+"סוף שבוע בלבד נספר כיום עסקים אחד": "Vendredi et samedi seuls comptent comme un jour ouvré",
+"הטיוטה נשמרה במכשיר הזה": "Le brouillon est enregistré sur cet appareil",
+"יש לך שמלה שהתחלת לפרסם": "Vous avez commencé à publier une robe",
+"השמלה תופיע בארון אחרי שיושלמו כל הפרטים.": "La robe apparaîtra dans votre dressing quand tous ses détails seront remplis.",
+"להמשיך מאיפה שעצרת": "Reprendre où vous en étiez",
+"בתאריכים האלה כבר יש השכרה שאושרה. החסימה לא מבטלת אותה.": "Une location est déjà acceptée à ces dates. Les bloquer ne l'annule pas."
 }

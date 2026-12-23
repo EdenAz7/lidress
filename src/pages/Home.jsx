@@ -13,7 +13,7 @@ import LangSwitch from '../components/LangSwitch.jsx';
 import SiteFooter from '../components/SiteFooter.jsx';
 import { LandingLinks } from './Landing.jsx';
 import { pageData } from '../lib/pageData.js';
-import { t } from '../lib/i18n.js';
+import { lang, t } from '../lib/i18n.js';
 
 export default function Home() {
   const { user, profile } = useAuth();
@@ -28,6 +28,8 @@ export default function Home() {
     supabase.rpc('site_banner').then(({ data }) => setBanner(data || {}));
   }, []);
 
+  // the banner's words in her language, when the team wrote them
+  const words = { title: banner?.[lang]?.title || banner?.title, button: banner?.[lang]?.button || banner?.button };
   return (
     <>
       <header className="homebar">
@@ -54,16 +56,16 @@ export default function Home() {
         {banner?.url ? (
           <section className="hero">
             <img src={banner.url} alt="" />
-            {(banner.title || banner.button) && (
+            {(words.title || words.button) && (
               <div className="hero-text">
-                {banner.title && <h2>{banner.title}</h2>}
+                {words.title && <h2>{words.title}</h2>}
                 <div className="row gap8 wrap">
-                  {banner.button && <Link to={banner.link || '/catalog'} className="btn btn-primary btn-sm">{banner.button}</Link>}
+                  {words.button && <Link to={banner.link || '/catalog'} className="btn btn-primary btn-sm">{words.button}</Link>}
                   <Link to="/how" className="btn btn-light btn-sm">{t("איך זה עובד?")}</Link>
                 </div>
               </div>
             )}
-            {!(banner.title || banner.button) && <Link to="/how" className="btn btn-light btn-sm hero-how">{t("איך זה עובד?")}</Link>}
+            {!(words.title || words.button) && <Link to="/how" className="btn btn-light btn-sm hero-how">{t("איך זה עובד?")}</Link>}
           </section>
         ) : (
           <section className="banner">

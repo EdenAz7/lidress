@@ -10,3 +10,4 @@ extras.sql
 commitments.sql
 launch.sql
 quality.sql
+polish.sql

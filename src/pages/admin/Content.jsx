@@ -4,6 +4,7 @@ import { supabase, errorText } from '../../lib/supabase.js';
 import { Head } from './kit.jsx';
 import { BANNER_SIZE } from '../../lib/format.js';
 
+const LANGS = [['en', 'אנגלית'], ['fr', 'צרפתית']];
 // Home banner: picture, headline and button. One fixed size for every banner.
 export default function Content() {
   const [b, setB] = useState(null);
@@ -17,7 +18,7 @@ export default function Content() {
   useEffect(() => {
     supabase.rpc('site_banner').then(({ data, error }) => {
       if (error) return setErr(errorText(error));
-      setB({ url: data?.url || '', title: data?.title || '', button: data?.button || '', link: data?.link || '/catalog' });
+      setB({ url: data?.url || '', title: data?.title || '', button: data?.button || '', link: data?.link || '/catalog', en: data?.en || {}, fr: data?.fr || {} });
       setPreview(data?.url || '');
     });
   }, []);
@@ -53,6 +54,8 @@ export default function Content() {
       }
       const { error } = await supabase.rpc('admin_set_banner', { p_url: url || null, p_title: b.title, p_button: b.button, p_link: b.link || null });
       if (error) throw error;
+      const tr = await supabase.rpc('admin_set_banner_texts', { p_en: b.en, p_fr: b.fr });
+      if (tr.error) throw tr.error;
       setB({ ...b, url }); setFile(null);
       setOk('הבאנר עודכן. הוא מופיע עכשיו בעמוד הבית.');
     } catch (e2) { setErr(errorText(e2)); }
@@ -62,9 +65,10 @@ export default function Content() {
   async function reset() {
     setBusy(true); setErr(''); setOk('');
     const { error } = await supabase.rpc('admin_set_banner', { p_url: null, p_title: null, p_button: null, p_link: null });
+    if (!error) await supabase.rpc('admin_set_banner_texts', { p_en: {}, p_fr: {} });
     setBusy(false);
     if (error) return setErr(errorText(error));
-    setB({ url: '', title: '', button: '', link: '/catalog' }); setPreview(''); setFile(null);
+    setB({ url: '', title: '', button: '', link: '/catalog', en: {}, fr: {} }); setPreview(''); setFile(null);
     setOk('חזרנו לבאנר המקורי.');
   }
 
@@ -113,6 +117,17 @@ export default function Content() {
               </select>
             </label>
           </div>
+          {LANGS.map(([k, name]) => (
+            <div key={k} className="row gap12 wrap">
+              <label className="adm-label grow">כותרת ב{name} (לא חובה)
+                <input className="adm-input" dir="ltr" value={b[k].title || ''} maxLength={90} onChange={(e) => setB({ ...b, [k]: { ...b[k], title: e.target.value } })} />
+              </label>
+              <label className="adm-label">כפתור ב{name}
+                <input className="adm-input" dir="ltr" value={b[k].button || ''} maxLength={30} onChange={(e) => setB({ ...b, [k]: { ...b[k], button: e.target.value } })} />
+              </label>
+            </div>
+          ))}
+          <p className="muted small">בלי תרגום, מי שגולשת באנגלית או בצרפתית תראה את הטקסט בעברית.</p>
           {err && <ErrorBox>{err}</ErrorBox>}
           {ok && <p className="okbox" role="status">{ok}</p>}
           <div className="row gap10">

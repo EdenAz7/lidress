@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from './Icon.jsx';
-import { t } from '../lib/i18n.js';
+import { dir, t } from '../lib/i18n.js';
 
 // Accessibility menu: bigger text, high contrast, highlighted links, a plain font and no motion.
 // The choices are kept on this device and applied as classes on <html>.
@@ -14,6 +14,16 @@ const OPTIONS = [
   ['gray', 'גווני אפור'],
 ];
 const SIZES = [1, 1.15, 1.3];
+
+// The button can be dragged up, down and to the other side, so it never hides what she needs. Kept on this device.
+const POS = 'lidress_a11y_pos';
+function readPos() {
+  try { const x = JSON.parse(localStorage.getItem(POS)); return x && x.b >= 0 && x.b <= 100 ? x : null; } catch { return null; }
+}
+const place = (x, y) => ({
+  b: Math.round(Math.min(Math.max((window.innerHeight - y - 21) / window.innerHeight, 0.12), 0.84) * 1000) / 10,
+  start: (x > window.innerWidth / 2) === (dir === 'rtl'),
+});
 
 function readPrefs() {
   try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
@@ -30,6 +40,8 @@ export default function A11yMenu() {
   const [p, setP] = useState(readPrefs);
   const panelRef = useRef(null);
   const btnRef = useRef(null);
+  const [pos, setPos] = useState(readPos);
+  const drag = useRef(null);
 
   useEffect(() => {
     applyA11y(p);
@@ -44,11 +56,29 @@ export default function A11yMenu() {
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
+  function down(e) { if (e.button === 0) { drag.current = { x: e.clientX, y: e.clientY, moved: false }; e.currentTarget.setPointerCapture?.(e.pointerId); } }
+  function move(e) {
+    const d = drag.current;
+    if (!d || d.done || (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8)) return;
+    d.moved = true;
+    d.pos = place(e.clientX, e.clientY);
+    setPos(d.pos);
+  }
+  function up() {
+    const d = drag.current;
+    if (!d) return;
+    if (!d.moved) { drag.current = null; return; }
+    d.done = true;   // the click that follows a drag doesn't open the menu
+    setTimeout(() => { drag.current = null; }, 0);
+    try { localStorage.setItem(POS, JSON.stringify(d.pos)); } catch { /* storage blocked */ }
+  }
+
   const active = OPTIONS.some(([k]) => p[k]) || p.size;
   return (
     <>
-      <button ref={btnRef} type="button" className={`a11y-btn ${active ? 'on' : ''}`} aria-expanded={open} aria-controls="a11y-panel"
-        aria-label={t('תפריט נגישות')} title={t('תפריט נגישות')} onClick={() => setOpen(!open)}>
+      <button ref={btnRef} type="button" className={`a11y-btn ${active ? 'on' : ''} ${pos?.start ? 'at-start' : ''}`} style={pos ? { bottom: `${pos.b}%` } : undefined}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} aria-expanded={open} aria-controls="a11y-panel"
+        aria-label={t('תפריט נגישות')} title={t('תפריט נגישות')} onClick={() => { if (!drag.current?.moved) setOpen(!open); }}>
         <Icon name="access" size={24} width={2} />
       </button>
       {open && (
@@ -76,8 +106,9 @@ export default function A11yMenu() {
               </button>
             ))}
           </div>
+          <p className="muted small">{t('הכפתור מסתיר משהו? אפשר לגרור אותו למקום אחר.')}</p>
           <div className="row between wrap gap8">
-            <button type="button" className="btn-link small" onClick={() => setP({})}>{t('איפוס הגדרות')}</button>
+            <button type="button" className="btn-link small" onClick={() => { setP({}); setPos(null); try { localStorage.removeItem(POS); } catch { /* storage blocked */ } }}>{t('איפוס הגדרות')}</button>
             <Link to="/accessibility" className="link-strong small" onClick={() => setOpen(false)}>{t('הצהרת נגישות')}</Link>
           </div>
         </section>

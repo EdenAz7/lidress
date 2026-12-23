@@ -4,7 +4,7 @@ import ListingDetails from '../components/ListingDetails.jsx';
 import Icon from '../components/Icon.jsx';
 import { Loader, ErrorBox, Confirm, Sheet, TopBar } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
-import { LISTING_FIELDS, openImage, removeListingFiles, uploadListingImage } from '../lib/api.js';
+import { LISTING_FIELDS, fetchBusy, openImage, removeListingFiles, uploadListingImage } from '../lib/api.js';
 import { clearDraft, readDraft, writeDraft } from '../lib/draft.js';
 import { useAuth } from '../lib/auth.jsx';
 import { CATEGORIES, SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, BASE_DAYS, fmtHeight, maxDays } from '../lib/format.js';
@@ -31,6 +31,7 @@ export default function Editor() {
   const [status, setStatus] = useState('draft');
   const [images, setImages] = useState([]);         // {id?, url?, file?, preview}
   const [removedImgs, setRemovedImgs] = useState([]);
+  const [booked, setBooked] = useState([]);         // approved rentals of this dress, to warn before blocking over them
   const [blocks, setBlocks] = useState([]);         // {id?, start_date, end_date}
   const [removedBlocks, setRemovedBlocks] = useState([]);
   const [nb, setNb] = useState({ start: '', end: '' });
@@ -69,6 +70,7 @@ export default function Editor() {
       setImages((listing_images || []).sort((a, b) => a.position - b.position).map((im) => ({ id: im.id, url: im.url, thumb_url: im.thumb_url, preview: imgUrl(im.url) })));
       const { data: bl } = await supabase.from('blocks').select('id, start_date, end_date').eq('listing_id', id).order('start_date');
       setBlocks(bl || []);
+      fetchBusy(id).then((b) => setBooked(b.filter((x) => x.kind === 'booked'))).catch(() => {});
       setF((x) => { opened.current = form(x, listing_images || [], bl || []); return x; });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -98,13 +100,13 @@ export default function Editor() {
     setF({ ...BLANK, city: profile?.city && CITIES.includes(profile.city) ? profile.city : '' });
   }
   const changed = !!f && opened.current !== '' && (form(f, images, blocks) !== opened.current || !!nb.start);
-  const keepCopy = () => (changed ? writeDraft(draftKey, { f, step, blocks, listingId: createdId.current, files: images.map((im) => im.file).filter(Boolean) }) : clearDraft(draftKey));
+  const keepCopy = () => (changed ? writeDraft(draftKey, { f, step, blocks: nb.start && nb.end >= nb.start ? [...blocks, { start_date: nb.start, end_date: nb.end }] : blocks, listingId: createdId.current, files: images.map((im) => im.file).filter(Boolean) }) : clearDraft(draftKey));
   useEffect(() => {
     if (id || !f || saving) return undefined;
     const wait = setTimeout(keepCopy, 500);
     return () => clearTimeout(wait);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [f, images, blocks, step, saving]);
+  }, [f, images, blocks, nb, step, saving]);
 
   if (err && !f) return <><TopBar title={t("עריכת שמלה")} to="/closet" /><main className="page pad"><ErrorBox>{err}</ErrorBox></main></>;
   if (!f) return <Loader />;
@@ -196,6 +198,8 @@ export default function Editor() {
     const target = publish ? 'active' : status === 'draft' ? 'draft' : status;
     for (let s = 0; s < 3; s++) {
       const e = validate(s, target === 'active');
+      // a new dress that isn't complete yet waits on this device, with its photos, and the closet leads back to it
+      if (Object.keys(e).length && !id && !publish && changed && await keepCopy() !== undefined) { nav('/closet', { replace: true, state: { kept: true } }); return; }
       if (Object.keys(e).length) { setErrs(e); setStep(s); return; }
     }
     if (!f.title.trim()) { setErrs({ title: t("חסר שם לשמלה.") }); setStep(1); return; }
@@ -270,6 +274,8 @@ export default function Editor() {
     }
   }
 
+  const overBooked = [...blocks.filter((b) => !b.id), ...(nb.start && nb.end ? [{ start_date: nb.start, end_date: nb.end }] : [])]
+    .some((b) => booked.some((r) => b.start_date <= r.end_date && b.end_date >= r.start_date));
   const longest = maxDays({ cleaning: f.cleaning });
   const price = Number(f.price_event) || 0;
   const fee = Math.round(price * 100 * COMMISSION) / 100;
@@ -466,6 +472,7 @@ export default function Editor() {
                 <label className="field">{t("עד תאריך")}<input type="date" min={nb.start || todayIL()} value={nb.end} onChange={(e) => setNb({ ...nb, end: e.target.value })} /></label>
               </div>
               <ErrorBox>{errs.block}</ErrorBox>
+              {overBooked && <p className="infobox small" role="status">{t("בתאריכים האלה כבר יש השכרה שאושרה. החסימה לא מבטלת אותה.")}</p>}
               <button type="button" className="btn btn-outline btn-sm" onClick={addBlock}>{t("חסימת התאריכים")}</button>
             </fieldset>
             <section className="infobox small stack4">

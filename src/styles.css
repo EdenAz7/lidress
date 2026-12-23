@@ -480,6 +480,8 @@ img { display: block; max-width: 100%; }
 .langsw-menu button:hover, .langsw-menu button.on { background: var(--powder); color: var(--bordeaux); font-weight: 600; }
 
 .a11y-btn { position: fixed; z-index: 49; inset-inline-end: max(8px, calc(50vw - var(--shell) / 2 + 8px)); bottom: 42%; width: 42px; height: 42px; border-radius: 50%; border: 2px solid #fff; background: #1F4E8C; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); cursor: pointer; }
+.a11y-btn { touch-action: none; }   /* it can be dragged */
+.a11y-btn.at-start { inset-inline-end: auto; inset-inline-start: max(8px, calc(50vw - var(--shell) / 2 + 8px)); }
 .a11y-btn.on { background: var(--bordeaux); }
 .a11y-panel { position: fixed; z-index: 56; inset-inline-end: max(12px, calc(50vw - var(--shell) / 2 + 12px)); top: 72px; width: min(320px, calc(100vw - 24px)); max-height: calc(100vh - 96px); overflow: auto; padding: 16px; border-radius: 18px; background: #fff; box-shadow: 0 10px 40px rgba(0, 0, 0, .25); display: flex; flex-direction: column; gap: 14px; }
 .a11y-size { display: flex; flex-direction: column; gap: 6px; }
@@ -493,6 +495,7 @@ img { display: block; max-width: 100%; }
 .a11y-row.on .a11y-switch::after { inset-inline-start: 19px; }
 @media (min-width: 960px) {
   .a11y-btn { bottom: 24px; inset-inline-end: 24px; }
+  .a11y-btn.at-start { inset-inline-end: auto; inset-inline-start: 24px; }
   .a11y-panel { top: auto; bottom: 80px; inset-inline-end: 24px; }
 }
 

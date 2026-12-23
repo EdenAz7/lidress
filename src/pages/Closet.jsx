@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { TopBar, Loader, ErrorBox, Empty, Chip, Confirm } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { LISTING_FIELDS, removeListingFiles } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
+import { readDraft } from '../lib/draft.js';
 import { coverOf, LISTING_STATUS, ils, imgUrl, sizeLabel } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
@@ -14,6 +15,8 @@ export default function Closet() {
   const [err, setErr] = useState('');
   const [del, setDel] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [waiting, setWaiting] = useState(null);   // a dress she started and didn't finish, on this device
+  const kept = !!useLocation().state?.kept;
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('listings').select(LISTING_FIELDS).eq('owner_id', user.id).neq('status', 'removed').order('created_at', { ascending: false });
@@ -21,6 +24,7 @@ export default function Closet() {
     setRows(data);
   }, [user.id]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { readDraft(`dress:${user.id}`).then((d) => setWaiting(d || null)); }, [user.id]);
 
   async function setStatus(l, status) {
     setErr('');
@@ -47,7 +51,14 @@ export default function Closet() {
       <main className="page wide pad stack12">
         <ErrorBox>{err}</ErrorBox>
         {!rows && !err && <Loader />}
-        {rows && rows.length === 0 && (
+        {waiting && (
+          <section className="infobox stack8" role={kept ? 'status' : undefined}>
+            <strong>{kept ? t("הטיוטה נשמרה במכשיר הזה") : t("יש לך שמלה שהתחלת לפרסם")}</strong>
+            <span className="small">{waiting.f?.title?.trim() || t("בלי שם")} · {t("השמלה תופיע בארון אחרי שיושלמו כל הפרטים.")}</span>
+            <Link to="/publish" className="btn btn-outline btn-sm" style={{ alignSelf: 'flex-start' }}>{t("להמשיך מאיפה שעצרת")}</Link>
+          </section>
+        )}
+        {rows && rows.length === 0 && !waiting && (
           <Empty icon="hanger" title={t("הארון שלך ריק")} text={t("פרסמי שמלה ותתחילי להרוויח ממנה.")} action={<Link to="/publish" className="btn btn-primary">{t("לפרסם שמלה")}</Link>} />
         )}
         {rows?.length > 0 && <Link to="/calendar" className="link-strong gap8"><Icon name="calendar" size={20} /> {t("היומן שלי: השכרות וחסימות של כל השמלות")}</Link>}

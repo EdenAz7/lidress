@@ -44,7 +44,8 @@ export default function Book() {
     { start_date: addDays(b.end_date, 1), end_date: addDays(b.end_date, buf), kind: 'prep' }]) : busy;
   const clash = start && end && rangeHasBusy(calBusy, start, end);
   const inc = includedDays(l);
-  const bd = start && end ? businessDays(start, end) : 0;
+  const weekend = !!(start && end) && businessDays(start, end) === 0;   // Friday to Saturday only: counted as one day
+  const bd = start && end ? Math.max(1, businessDays(start, end)) : 0;
   const tooLong = days > MAX_CALENDAR_DAYS || bd > maxDays(l);
   const tooShort = start && end && !clash && bd < minDays(l);
   const valid = start && end && !clash && !tooLong && !tooShort;
@@ -84,13 +85,13 @@ export default function Book() {
           {!start && <p className="muted">{t("בחרי את יום האיסוף.")}</p>}
           {start && !end && <p className="muted">{t("עכשיו בחרי את יום ההחזרה.")}</p>}
           {clash && <p className="err-text">{t("הטווח כולל ימים תפוסים. בחרי טווח אחר.")}</p>}
-          {tooShort && <p className="err-text">{minDays(l) === 1 ? t("הטווח כולל רק שישי ושבת, שלא נספרים. צריך לפחות יום עסקים אחד.") : t("הטווח קצר מדי. צריך לפחות {0} ימי עסקים, ושישי ושבת לא נספרים.", [minDays(l)])}</p>}
+          {tooShort && <p className="err-text">{t("הטווח קצר מדי. צריך לפחות {0} ימי עסקים, ושישי ושבת לא נספרים.", [minDays(l)])}</p>}
           {tooLong && <p className="err-text">{t("אפשר להשכיר עד")} {maxDays(l)} {t("ימי עסקים, ועד")} {MAX_CALENDAR_DAYS} {t("ימים בסך הכל.")}</p>}
           {valid && (
             <>
               <div className="sumrow"><strong>{fmtRange(start, end)}</strong><span>{bd} {t("ימי עסקים")}</span></div>
               <div className="sumrow"><span>{t("דמי השכרה (עד")} {eventDays(l)} {t("ימי עסקים)")}</span><span>{ils(l.price_event)}</span></div>
-              <div className="sumrow muted small"><span>{t("שישי ושבת לא נספרים")}{l.cleaning === 'renter' ? t(", וכלולים {0} ימים לניקוי יבש", [CLEANING_FREE_DAYS]) : ''}</span><span>✓</span></div>
+              <div className="sumrow muted small"><span>{weekend ? t("סוף שבוע בלבד נספר כיום עסקים אחד") : t("שישי ושבת לא נספרים")}{l.cleaning === 'renter' ? t(", וכלולים {0} ימים לניקוי יבש", [CLEANING_FREE_DAYS]) : ''}</span><span>✓</span></div>
               {bd > inc && <div className="sumrow"><span>{bd - inc} {t("ימי עסקים נוספים ×")} {ils(l.price_extra_day)}</span><span>{ils((bd - inc) * l.price_extra_day)}</span></div>}
               <div className="sumrow"><span>{t("דמי שירות")}</span><span>0 ₪</span></div>
               <div className="sumrow total"><span>{t("לתשלום אחרי אישור")}</span><span>{ils(price)}</span></div>

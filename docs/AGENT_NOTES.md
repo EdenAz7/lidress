@@ -82,6 +82,9 @@ in the masculine. The site speaks to its users in the feminine.
 - quality.sql: what the QA of 2026-12-23 found. Triggers listings_clean / profiles_clean (contact details, lengths,
   created_at can't be changed by an owner), storage policy "listing photos: owner reads" (without it a delete of a
   photo file silently did nothing), and admin_email_log (it always failed on an ambiguous column name).
+- polish.sql: a rental of Friday and Saturday only counts as one business day (guard_rental_length; business_days()
+  itself still says 0, and Book.jsx does the same), and the banner's words in English and French (site_settings.banner_en /
+  banner_fr, admin_set_banner_texts; empty = the Hebrew words).
 - Storage buckets: listing-images (public), rental-photos (private), chat-images (private), site-assets.
 - Local test: `cd tools/dbtest && npm install && node run.mjs` (PGlite + tools/dbtest/stub.sql). Must print
   PASS for every self-test before anything goes live.
@@ -100,7 +103,7 @@ Use the Supabase dashboard in Eden's Chrome (Claude in Chrome):
    Self-tests show their OK message as an error – that is the pass.
 6. Leaving the editor with text in it triggers a "Leave site?" dialog: navigate with force.
 7. Run ALL self-tests on the live database after any migration (selftest.sql, selftest_admin.sql,
-   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, and newer ones). Note: the admin self-test's comment line also
+   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, and newer ones). Note: the admin self-test's comment line also
    contains its OK text; read the "Failed to run sql query" line.
 
 ## 4. Edge Functions (deployed from the dashboard)
@@ -199,7 +202,9 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Support: form → support_tickets (S-1001…) → email to support@li-dress.com (Zoho mailbox) + confirmation;
   admin screen "פניות שירות". Instagram: instagram.com/lidress.showroom.
   TikTok and Facebook icons are shown (SocialLinks.jsx); Eden will send their addresses. No WhatsApp.
-- Accessibility menu on every page; statement at /accessibility still needs the coordinator's name and phone.
+- "Save draft" of a new dress that isn't complete keeps it on the device (lib/draft.js), and the closet leads back to it.
+  A complete one is saved in the account as before.
+- Accessibility menu on every page; its button can be dragged (place kept in localStorage `lidress_a11y_pos`); statement at /accessibility still needs the coordinator's name and phone.
 - Terms of use, rental terms, cancellation policy and privacy: to be decided with Eden in a dedicated
   sitting (with a lawyer). Don't write final legal text.
 - Handover and return are arranged on the booking page: one side suggests a date, time and place, the other

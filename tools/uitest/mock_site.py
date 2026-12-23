@@ -547,6 +547,13 @@ async def quality_checks(b, base):
     await p.goto(base + 'd/' + LISTINGS[0]['id'] + '/book'); await p.locator('.cal-grid').wait_for(); await p.get_by_role('button', name='החודש הבא').click()
     await p.locator('.cal-grid button', has_text='10').first.click(); last = p.locator('.cal-grid button', has_text='12').first; await last.click(); await p.wait_for_timeout(200)
     check('chosen day', await last.evaluate("(e) => getComputedStyle(e).backgroundColor") == await p.locator('.cal-grid button', has_text='10').first.evaluate("(e) => getComputedStyle(e).backgroundColor")); await shot(p, 'he_day'); await c.close()
+    # an unfinished dress is kept by "save draft", and the closet leads back to it; the accessibility button can be moved
+    for lang, vp, name in (('he', (390, 844), 'שמירת טיוטה'), ('en', (1366, 860), 'Save draft')):
+        c, p = await fresh(lang, signed=True, vp=vp); await p.goto(base + 'publish'); await p.locator('.photo.add input').set_input_files(DIST + '/samples/d_pink.jpg'); await p.wait_for_timeout(400)
+        await p.locator('.actionbar .btn-primary').click(); await p.locator('main input').first.fill('שמלה באמצע'); calls.clear(); await p.locator('.actionbar .btn-outline').click(); await p.wait_for_url('**/closet'); await p.locator('.infobox', has_text='שמלה באמצע').wait_for()
+        check(f'unfinished draft {lang} {vp[0]}', not [x for x in calls if x.startswith('ACTION')]); await shot(p, f'{lang}_{vp[0]}_closet_draft')
+        a = p.locator('.a11y-btn'); one = await a.bounding_box(); await p.mouse.move(one['x'] + 20, one['y'] + 20); await p.mouse.down(); await p.mouse.move(vp[0] - 60 if lang == 'he' else 60, 300, steps=5); await p.mouse.up(); await p.reload(); await p.wait_for_timeout(700); two = await a.bounding_box()
+        check(f'accessibility button moved {lang} {vp[0]}', abs(two['x'] - one['x']) > 250 and abs(two['y'] + 21 - 300) < 15 and await p.locator('#a11y-panel').count() == 0, f'{one} {two}'); await c.close()
     # the admin sees that a text of an email was saved
     c, p = await fresh(signed=True, vp=(1366, 860)); ROLE['v'] = 'manager'; await p.goto(base + 'admin/emails'); card = p.locator('section.adm-card').first
     await card.locator('input.adm-input').first.fill('נושא אחר'); await card.locator('.btn-primary').last.click(); await p.wait_for_timeout(500); check('email text saved', await p.locator('.okbox').count() == 1); await c.close()
