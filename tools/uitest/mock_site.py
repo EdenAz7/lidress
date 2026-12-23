@@ -98,7 +98,7 @@ async def handle(route):
     if req.method == 'OPTIONS':
         return await route.fulfill(status=200, headers={'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'content-range'})
     if path.startswith('/auth/v1/user'):
-        return await ok({'id': U, 'email': 'eden@example.com', 'aud': 'authenticated', 'role': 'authenticated'})
+        return await ok(SESSION['user'])
     def pick(rows):
         if 'id' in q and q['id'][0].startswith('eq.'): rows = [x for x in rows if x['id'] == q['id'][0][3:]]
         return rows
@@ -263,7 +263,7 @@ async def handle(route):
     return await ok({})
 
 SESSION = {'access_token': 'x', 'token_type': 'bearer', 'expires_in': 3600, 'expires_at': int(time.time()) + 3600, 'refresh_token': 'r',
-           'user': {'id': U, 'email': 'eden@example.com', 'aud': 'authenticated', 'role': 'authenticated', 'app_metadata': {}, 'user_metadata': {}}}
+           'user': {'id': U, 'email': 'eden@example.com', 'aud': 'authenticated', 'role': 'authenticated', 'app_metadata': {}, 'user_metadata': {'tour_seen': True}}}   # saw the guided tour; tour_checks has accounts that didn't
 
 
 
@@ -626,9 +626,14 @@ async def cookie_checks(new_context, base):
 async def tour_checks(new_context, base):
     def check(name, ok, extra=''): print('tour', name, 'OK' if ok else 'FAIL', extra)
     bad = []
-    async def fresh(vp=(390, 844), lang='he', signed=False, size=0, empty=False, cookies='no'):
+    sign_in = f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps({**SESSION, 'user': {**SESSION['user'], 'user_metadata': {}}}))})"   # the device doesn't know yet what the account remembers
+    async def fresh(vp=(390, 844), lang='he', signed=False, size=0, empty=False, cookies='no', account=None):
         c = await new_context(viewport={'width': vp[0], 'height': vp[1]}, reduced_motion='reduce')
+        account = {} if account is None else account   # what the server remembers about her; the same dict = the same woman on another device
         async def server(route):
+            if '/auth/v1/user' in route.request.url and route.request.method != 'OPTIONS':
+                if route.request.method == 'PUT': account.update(route.request.post_data_json['data']); account['saves'] = account.get('saves', 0) + 1
+                return await route.fulfill(status=200, content_type='application/json', body=json.dumps({**SESSION['user'], 'user_metadata': {k: v for k, v in account.items() if k != 'saves'}}), headers={'access-control-allow-origin': '*'})
             if empty and '/rest/v1/listings' in route.request.url and route.request.method == 'GET': return await route.fulfill(status=200, content_type='application/json', body='[]', headers={'access-control-allow-origin': '*'})
             await handle(route)
         await c.route('https://test.supabase.co/**', server); await c.route('wss://test.supabase.co/**', lambda r: r.abort())
@@ -636,7 +641,7 @@ async def tour_checks(new_context, base):
         p = await c.new_page(); p.set_default_timeout(8000); p.on('pageerror', lambda e: bad.append(str(e)))
         await p.goto(base + 'robots.txt')
         await p.evaluate(f"localStorage.setItem('lidress_lang', '{lang}'); localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_cookies', '{cookies}'); localStorage.setItem('lidress_a11y', JSON.stringify({{ size: {size} }}))")
-        if signed: await p.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        if signed: await p.evaluate(sign_in)
         await p.goto(base); return c, p
     LOOK = """() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), b = r('.tour-box'), h = r('.tour-hole'), tip = document.querySelector('.tour-tip');
         const under = document.elementsFromPoint(h.left + h.width / 2, h.top + h.height / 2).filter((x) => !x.closest('.tour'))[0];
@@ -686,6 +691,19 @@ async def tour_checks(new_context, base):
     c, p = await fresh(); await settled(p)
     while await p.locator('.tour-box .btn-primary').inner_text() != 'סיום': await p.locator('.tour-box .btn-primary').click(); await p.wait_for_timeout(80); await settled(p)
     await p.locator('.tour-box').get_by_role('button', name='להרשמה').click(); await p.locator('input[autocomplete=given-name]').wait_for(); check('leads to sign-up', 'login?mode=signup' in p.url and await p.locator('.tour').count() == 0); await c.close()
+    # once for each account, on any device; without an account once on each device
+    async def quiet(p): await p.locator('.searchlink').wait_for(); await p.wait_for_timeout(900); return await p.locator('.tour').count() == 0
+    her = {}
+    c, p = await fresh(signed=True, account=her); await settled(p); await p.wait_for_timeout(200); check('account: saved as soon as it is shown', her == {'tour_seen': True, 'saves': 1}, her)
+    await p.reload(); check('account: not again after a reload in the middle', await quiet(p) and her['saves'] == 1, her); await c.close()
+    c, p = await fresh((1366, 860), signed=True, account=her); check('account: not on her computer', await quiet(p))
+    await p.evaluate("localStorage.removeItem('sb-test-auth-token')"); await p.reload(); check('account: not after she signs out there', await quiet(p))
+    await p.evaluate(sign_in); await p.goto(base + 'me'); await p.locator('.tour-again').click(); await settled(p); check('account: by hand it still starts', await p.locator('.tour').count() == 1); await c.close()
+    new = {}
+    c, p = await fresh(account=new); await settled(p); await p.wait_for_timeout(200); check('visitor: nothing is sent', new == {}, new)
+    await p.reload(); check('visitor: not again after a reload in the middle', await quiet(p))
+    await p.evaluate(sign_in); await p.reload(); check('visitor who signed in: no tour, saved on the account', await quiet(p) and new == {'tour_seen': True, 'saves': 1}, new); await c.close()
+    c, p = await fresh((1366, 860), signed=True, account=new); check('and not on her next device', await quiet(p)); await c.close()
     # a link to a dress opens the dress; the tour waits for the home page
     c, p = await fresh(); await p.goto(base + 'd/' + LISTINGS[0]['id']); await p.locator('.listing-page').wait_for(); await p.wait_for_timeout(400); check('not over a dress page', await p.locator('.tour').count() == 0); await c.close()
     # visitor numbers and the question about cookies

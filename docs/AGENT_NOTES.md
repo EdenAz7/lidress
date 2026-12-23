@@ -25,14 +25,16 @@ in the masculine. The site speaks to its users in the feminine.
   new-dress form with its photos is kept on the device in IndexedDB until it is saved).
 - A new dress is saved as a draft first and becomes active only after its photos, blocks and commitment are in.
 - localStorage: lidress_gate_ok = the last gate check let her in, so the site opens at once and is checked again in
-  the background; lidress_tour = the guided tour was seen.
+  the background; lidress_tour = the guided tour was seen on this device (an account remembers it too, see below).
 - Addresses are clean (li-dress.com/how). The old `/#/how` form is in emails, push notices and saved links, and the
   Edge Functions still send it: App.jsx (OldLinks, start) opens the same page. Keep that forever.
 - Guided tour: `src/components/Tour.jsx`. STOPS lists every stop (page, CSS selector of the button to light, title,
   text). A stop whose button isn't on the page is passed over, so renaming a class or moving a button silently drops
   its stop: after changing the home page, catalog, Swipe, personal page or menus run `UITEST_ONLY=tour` and compare the
   number of stops (phone 16, signed in 17, desktop 15). `html.touring` is on meanwhile (page views aren't counted, the
-  cookie question waits).
+  cookie question waits). It starts by itself once: on the device without an account; with an account once in all, saved in
+  the user's own metadata (`auth.updateUser({ data: { tour_seen: true } })`, so no table or migration). Device and account
+  teach each other, and before showing it to a signed-in woman the server is asked, because her session may be an hour old.
 - Page files, Google and AI engines: see section 5b. `index.html` is only the mold; its `<!--page-->` part is rewritten.
 - `src/pages/*` public pages; `src/pages/admin/*` the admin (Hebrew only, `dir="rtl"`); `src/components/*`;
   `src/lib/*` (supabase, auth, api, format, notifications, push, install, i18n, admin).
@@ -188,6 +190,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   no approval; no "tell me when you open" form on the renovation screen; dresses should appear in Google after the opening.
 - Guided tour (Eden, 2026-12-22): it replaced the three opening slides; the page "איך זה עובד" stays. One continuous tour
   that moves by itself through all the screens, the same for renters and owners, on the first visit, also without an account.
+  It must not nag (2026-12-23): once for each account on all her devices, once for each device without an account.
 - Support: form → support_tickets (S-1001…) → email to support@li-dress.com (Zoho mailbox) + confirmation;
   admin screen "פניות שירות". Instagram: instagram.com/lidress.showroom.
   TikTok and Facebook icons are shown (SocialLinks.jsx); Eden will send their addresses. No WhatsApp.

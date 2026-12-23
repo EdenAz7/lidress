@@ -2,14 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth.jsx';
 import { useDialog } from '../lib/dialog.js';
+import { supabase } from '../lib/supabase.js';
 import { t } from '../lib/i18n.js';
 
 // The guided tour (Eden, 2026-12-22; it replaced the three opening slides): the page goes dark, one button at a time
 // is lit, and a bubble says what it is for. It moves by itself between home, the catalog, Swipe and the personal page.
-// Shown once on this device, to everyone, and again from the personal page (startTour).
+// It starts by itself once: a visitor without an account once on each device, and a woman with an account once in all, on
+// any device (Eden, 2026-12-23). The account remembers it in its user_metadata (tour_seen). Again only from the personal
+// page (startTour).
 const KEY = 'lidress_tour';
 const START = 'lidress-tour';
-const seen = () => { try { return !!localStorage.getItem(KEY); } catch { return true; } };
+const seen = () => { try { return !!localStorage.getItem(KEY); } catch { return null; } };   // null: storage blocked
 const markSeen = () => { try { localStorage.setItem(KEY, '1'); } catch { /* storage blocked */ } };
 export const startTour = () => window.dispatchEvent(new Event(START));
 
@@ -62,7 +65,7 @@ function measure(stop, el, dim, box) {
   return { visible: !!visible, off: ((y + b) / 2 - H / 2) * k, hole: [l, y, r - l, b - y].map(Math.round), box: [left, top].map(Math.round), side, tip: Math.round(Math.max(24, Math.min((l + r) / 2 - left, w - 24))) };
 }
 
-function Stops({ signed, onEnd }) {
+function Stops({ signed, onShown, onEnd }) {
   const nav = useNavigate();
   const { pathname } = useLocation();
   const [stops] = useState(() => STOPS.filter((s) => s.signed === undefined || s.signed === signed));
@@ -73,7 +76,6 @@ function Stops({ signed, onEnd }) {
   const root = useRef(null), dim = useRef(null), box = useRef(null);
 
   const end = useCallback((to = '/') => {
-    markSeen();
     here.current = to;
     nav(to, { replace: true });
     onEnd();
@@ -85,8 +87,11 @@ function Stops({ signed, onEnd }) {
     return () => document.documentElement.classList.remove('touring');
   }, []);
 
+  const there = !!at;
+  useEffect(() => { if (there) onShown(); }, [there, onShown]);
+
   // she left by herself, with the phone's back button
-  useEffect(() => { if (pathname !== here.current) { markSeen(); onEnd(); } }, [pathname, onEnd]);
+  useEffect(() => { if (pathname !== here.current) onEnd(); }, [pathname, onEnd]);
 
   useEffect(() => {
     const stop = stops[i];
@@ -127,7 +132,6 @@ function Stops({ signed, onEnd }) {
   const go = (by) => {
     if (!at || at.i !== i) return;   // still on the way to the next stop
     if (by > 0 && last) { end(); return; }
-    markSeen();
     step.current = by;
     setI(i + by);
   };
@@ -163,12 +167,37 @@ export default function Tour() {
   const { pathname } = useLocation();
   const [on, setOn] = useState(false);
   const known = ready && (!user || !!profile?.terms_accepted_at);   // after Google's sign-in, first the missing details
-  useEffect(() => { if (known && pathname === '/' && !seen()) setOn(true); }, [known, pathname]);
+  const id = user?.id;
+  const saved = !!user?.user_metadata?.tour_seen;
+  const sent = useRef('');   // the account it was already saved on, so it is sent once
+
+  const remember = useCallback(() => {
+    markSeen();
+    if (!id || saved || sent.current === id) return;
+    sent.current = id;
+    supabase.auth.updateUser({ data: { tour_seen: true } }).catch(() => {});   // no connection: the next visit tries again
+  }, [id, saved]);
+
+  useEffect(() => {
+    const device = seen();
+    if (!known || device === null) return undefined;
+    if (saved || (id && device)) { remember(); return undefined; }   // each one learns from the other
+    if (device || pathname !== '/') return undefined;
+    if (!id) { setOn(true); return undefined; }
+    // What this device knows about her account may be an hour old: ask, so a tour she just saw on her phone isn't shown on the computer.
+    let alive = true;
+    supabase.auth.getUser().then(({ data }) => {
+      if (!alive || !data?.user) return;
+      if (data.user.user_metadata?.tour_seen) markSeen(); else setOn(true);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [known, id, saved, pathname, remember]);
+
   useEffect(() => {
     const open = () => setOn(true);
     window.addEventListener(START, open);
     return () => window.removeEventListener(START, open);
   }, []);
   const end = useCallback(() => setOn(false), []);
-  return on ? <Stops signed={!!user} onEnd={end} /> : null;
+  return on ? <Stops signed={!!user} onShown={remember} onEnd={end} /> : null;
 }
