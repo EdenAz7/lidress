@@ -237,9 +237,12 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   Lawyer's document: https://claude.ai/artifact/PCb3NtgyQxWCJzLqUDAqmC (keep its wording the same as the SQL).
 
 ## 9. Gotchas
-- Auth uses PKCE: a "forgot password" link works only in the browser that asked for it. The email template should link to
-  `https://li-dress.com/reset?token_hash={{ .TokenHash }}&type=recovery`, which `Reset.jsx` accepts on any device.
-  The default template's link still works in the same browser, and elsewhere the page explains and offers a new link.
+- Sign-in emails ("forgot password") are sent by Supabase itself, not by send-email: Authentication → Emails → SMTP Settings
+  (Resend, from no-reply@li-dress.com, on since 2026-12-23) and Templates → Reset password. The template is kept in
+  `supabase/auth/recovery.html` (subject: איפוס הסיסמה שלך ב-LiDress): change it there and copy it to the dashboard.
+  Its link is `/reset?token_hash={{ .TokenHash }}&type=recovery`, which `Reset.jsx` accepts on any device. The default link
+  (`{{ .ConfirmationURL }}`) works only in the browser that asked, because Auth uses PKCE.
+  The Resend account with the domain is edenaz31@gmail.com's; its key "lidress" is the one send-email uses.
 - On a phone `:hover` stays after a tap, so a hover style must not hide the chosen state (it happened to the end day in the calendar).
 - `supabase.rpc(...)` / query builders are lazy: without `await` or `.then()` nothing is sent.
 - PostgREST embeds of profiles from listings must name the FK: `owner:profiles!listings_owner_id_fkey(...)`.
