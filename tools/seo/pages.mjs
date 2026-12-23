@@ -15,7 +15,7 @@ import fs from 'fs';
 import path from 'path';
 import { SITE, PAGES, APP_PATHS, fullTitle, dressTitle } from '../../src/lib/seo.js';
 import { LANDING, matches } from '../../src/lib/landing.js';
-import { SUPABASE_URL, SUPABASE_KEY, SUPPORT_EMAIL, INSTAGRAM_URL, TIKTOK_URL, FACEBOOK_URL } from '../../src/config.js';
+import { SUPABASE_URL, SUPABASE_KEY, SUPPORT_EMAIL, CONTACT_EMAIL, INSTAGRAM_URL, TIKTOK_URL, FACEBOOK_URL } from '../../src/config.js';
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1]; };
@@ -103,8 +103,9 @@ function dressBody(l) {
 const social = [INSTAGRAM_URL, TIKTOK_URL, FACEBOOK_URL].filter(Boolean);
 const ORG = {
   '@type': 'Organization', '@id': `${SITE}/#org`, name: 'LiDress Showroom', alternateName: 'LiDress', url: `${SITE}/`, logo: `${SITE}/brand/app-512.png`,
-  description: PAGES[0].desc, email: SUPPORT_EMAIL, areaServed: { '@type': 'Country', name: 'ישראל' }, sameAs: social,
-  contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: SUPPORT_EMAIL, availableLanguage: ['he', 'en', 'fr'] },
+  description: PAGES[0].desc, email: CONTACT_EMAIL, areaServed: { '@type': 'Country', name: 'ישראל' }, sameAs: social,
+  contactPoint: [['customer support', SUPPORT_EMAIL], ['general inquiries', CONTACT_EMAIL]].map(([contactType, email]) => (
+    { '@type': 'ContactPoint', contactType, email, availableLanguage: ['he', 'en', 'fr'] })),
 };
 const crumbs = (...steps) => ({
   '@type': 'BreadcrumbList',
@@ -200,7 +201,7 @@ if (open) {
     '# LiDress Showroom', '', `> ${PAGES[0].desc}`, '',
     '## עמודים', ...shown.map((p) => `- [${p.name || p.title}](${SITE}${p.path}): ${p.desc}`), '',
     '## שאלות ותשובות', ...questions['/faq'].map(([q, a]) => `- **${q}** ${a}`), '',
-    `יצירת קשר: ${SUPPORT_EMAIL}`, '',
+    `תמיכה: ${SUPPORT_EMAIL}`, `יצירת קשר: ${CONTACT_EMAIL}`, '',
   ].join('\n'));
 }
 files.set('robots.txt', ['User-agent: *', 'Disallow: /preview/', ...(open ? ['', `Sitemap: ${SITE}/sitemap.xml`] : []), ''].join('\n'));

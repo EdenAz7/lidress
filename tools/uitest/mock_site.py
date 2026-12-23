@@ -497,6 +497,17 @@ async def launch_db_checks(b, base):
     await p.get_by_role('button', name='שליחת הפנייה').click(); await p.get_by_text('S-1001').wait_for()
     sent = [x for x in calls if x.startswith('ACTION')]
     check('support photo and booking', len(sent) == 2 and 'LD-10002' in sent[0] and '"p_rental":"r2"' in sent[1] and U + '/' in sent[1], sent[1])
+    # the contact form: for visitors too, with its own kinds, no photo and no booking
+    for lang, vp in (('he', (390, 844)), ('en', (390, 844)), ('fr', (390, 844)), ('he', (1366, 860)), ('en', (1366, 860))):
+        c2, q = await fresh(vp, lang, signed=False); calls.clear(); await q.goto(base + ''); await q.locator('.sitefoot').scroll_into_view_if_needed(); await shot(q, f'{lang}_{vp[0]}_footer')
+        await q.locator('.sitefoot a[href="/contact"]').click(); await q.locator('main form').wait_for(); await q.screenshot(path=f'{OUT}/{lang}_{vp[0]}_contact.png', full_page=True)
+        kinds = await q.locator('main select option').evaluate_all('o => o.map(x => x.value)'); wide = await q.evaluate('document.documentElement.scrollWidth - innerWidth')
+        await q.locator('main select').select_option('partner'); await q.locator('main input').nth(0).fill('מאיה'); await q.locator('main input').nth(1).fill('maya@example.com'); await q.locator('main input').nth(2).fill('Instagram')
+        await q.locator('main form .btn-primary').click(); await q.locator('.errbox').wait_for(); refused = not any('submit_support_ticket' in x for x in calls if x.startswith('ACTION'))
+        await q.locator('main textarea').fill('אשמח לשיתוף פעולה'); await q.locator('main form .btn-primary').click(); await q.get_by_text('S-1001').wait_for()
+        sent = [x for x in calls if x.startswith('ACTION submit_support_ticket')]
+        check(f'contact form {lang} {vp[0]}', refused and len(sent) == 1 and '"p_category":"partner"' in sent[0] and kinds == ['question', 'partner', 'press', 'supplier', 'general'] and wide <= 0 and await q.locator('main input[type=file]').count() == 0, f'{kinds} wide {wide}')
+        await q.goto(base + 'support'); await q.locator('main form').wait_for(); check('support is apart', await q.locator('main select').input_value() == 'technical'); await c2.close()
     # the unsubscribe link, also for somebody who isn't signed in
     c2, q = await fresh(signed=False); await q.goto(base + 'unsubscribe/aaaaaaaa-0000-4000-8000-000000000000'); await q.get_by_text('הוסרת מרשימת התפוצה').wait_for(); await shot(q, 'he_unsubscribe')
     await q.goto(base + 'unsubscribe/bbb'); await q.get_by_text('הקישור לא מוכר').wait_for(); check('unsubscribe', True)
@@ -597,7 +608,7 @@ async def seo_checks(b, base):
     titles = []
     for f in [x[0] for x in re.findall(r'<loc>https://li-dress.com/([^<]*)(</loc>)', open(DIST + '_open/sitemap.xml', encoding='utf8').read())]:
         await p.goto(site + f); titles.append((await p.title(), await p.locator('meta[name=description]').get_attribute('content')))
-    check('every page has its own name and description', len(titles) == 18 and len({x[0] for x in titles}) == 18 and len({x[1] for x in titles}) == 18, len(titles))
+    check('every page has its own name and description', len(titles) == 19 and len({x[0] for x in titles}) == 19 and len({x[1] for x in titles}) == 19, len(titles))
     await c.close()
     # open: a new visitor is in at once, also when the check of the gate fails
     c, p = await fresh(code=False); await c.route('**/rpc/site_gate', lambda r: r.abort())

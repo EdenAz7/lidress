@@ -113,7 +113,8 @@ function Site() {
         <Route path="/reset" element={<Reset />} />
         <Route path="/app" element={<GetApp />} />
         <Route path="/chats" element={<RequireAuth><Chats /></RequireAuth>} />
-        <Route path="/support" element={<Support />} />
+        <Route path="/support" element={<Support key="support" />} />
+        <Route path="/contact" element={<Support key="contact" contact />} />
         <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
         <Route path="/unsubscribe/:token" element={<Unsubscribe />} />
         <Route path="/faq" element={<Faq />} />

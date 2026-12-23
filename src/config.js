@@ -15,8 +15,12 @@ export const PLAY_STORE_URL = '';
 // and visitors are not asked about cookies. In Google's settings of the site "Enhanced measurement" must be off.
 export const GA_ID = 'G-L0JV4SM2RV';
 
-// Support and social links, shown in the footer, the profile and the support page.
+// The addresses of the site. Support: help for women who already use the site. Contact: everybody else (the contact
+// form). Automatic emails leave from no-reply@li-dress.com (supabase/functions/send-email, and Supabase's own
+// sign-in emails).
 export const SUPPORT_EMAIL = 'support@li-dress.com';
+export const CONTACT_EMAIL = 'contact@li-dress.com';
+// Social links, shown in the footer, the profile and the support page.
 export const INSTAGRAM_URL = 'https://www.instagram.com/lidress.showroom';
 // Eden will send these two. While empty, the icon is shown with "soon" and no link.
 export const TIKTOK_URL = '';

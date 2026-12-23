@@ -15,7 +15,7 @@ in the masculine. The site speaks to its users in the feminine.
 ## 2. Stack and layout
 - React 18 + Vite 5 + react-router-dom 6 (BrowserRouter, base '/'), @supabase/supabase-js 2. No TypeScript.
 - `src/config.js`: SUPABASE_URL, SUPABASE_KEY (publishable key, not a secret), GOOGLE_LOGIN (true), GA_ID (see 5c),
-  SUPPORT_EMAIL, INSTAGRAM_URL, TIKTOK_URL, FACEBOOK_URL (empty = icon with "בקרוב", no link). tools/deploy.sh refuses to run if it doesn't point at the live project.
+  SUPPORT_EMAIL, CONTACT_EMAIL, INSTAGRAM_URL, TIKTOK_URL, FACEBOOK_URL (empty = icon with "בקרוב", no link). tools/deploy.sh refuses to run if it doesn't point at the live project.
 - `src/main.jsx` only starts: styles, `loadLang()` (downloads the one dictionary in use), then `src/App.jsx` (routes).
   Book, Rental, Editor, OwnerCalendar and the admin load on their own through `lazyPage()`, which reloads once if
   the file is gone after a new deploy.
@@ -85,6 +85,8 @@ in the masculine. The site speaks to its users in the feminine.
 - polish.sql: a rental of Friday and Saturday only counts as one business day (guard_rental_length; business_days()
   itself still says 0, and Book.jsx does the same), and the banner's words in English and French (site_settings.banner_en /
   banner_fr, admin_set_banner_texts; empty = the Hebrew words).
+- contact.sql: the kinds of the contact form (question, partner, press, supplier, general) in support_tickets.category
+  and submit_support_ticket. The same list is in Support.jsx, lib/admin.js (CONTACT_KINDS) and send-email.
 - Storage buckets: listing-images (public), rental-photos (private), chat-images (private), site-assets.
 - Local test: `cd tools/dbtest && npm install && node run.mjs` (PGlite + tools/dbtest/stub.sql). Must print
   PASS for every self-test before anything goes live.
@@ -103,11 +105,11 @@ Use the Supabase dashboard in Eden's Chrome (Claude in Chrome):
    Self-tests show their OK message as an error – that is the pass.
 6. Leaving the editor with text in it triggers a "Leave site?" dialog: navigate with force.
 7. Run ALL self-tests on the live database after any migration (selftest.sql, selftest_admin.sql,
-   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, and newer ones). Note: the admin self-test's comment line also
+   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, and newer ones). Note: the admin self-test's comment line also
    contains its OK text; read the "Failed to run sql query" line.
 
 ## 4. Edge Functions (deployed from the dashboard)
-- `send-email`: emails from support@li-dress.com through Resend. Secret RESEND_API_KEY (set in Supabase).
+- `send-email`: emails through Resend, each address with its own work (section 8). Secret RESEND_API_KEY (set in Supabase).
   Called by the database with {"id": notification id} (kinds that have an enabled email_templates row) or
   {"ticket": id}. Picks the template in the user's language (profile_private.lang). Verify JWT: OFF.
 - `send-push`: Web Push. {"action":"key"} returns the public VAPID key (creates the key pair on first use in
@@ -199,7 +201,12 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Guided tour (Eden, 2026-12-22): it replaced the three opening slides; the page "איך זה עובד" stays. One continuous tour
   that moves by itself through all the screens, the same for renters and owners, on the first visit, also without an account.
   It must not nag (2026-12-23): once for each account on all her devices, once for each device without an account.
-- Support: form → support_tickets (S-1001…) → email to support@li-dress.com (Zoho mailbox) + confirmation;
+- Email addresses (Eden, 2026-12-23): support@ = women who already use the site (support form, problems with a rental,
+  sign-in, reports, cancelling, accessibility). contact@ = everybody else (contact form, questions before signing up,
+  collaborations, press, suppliers). no-reply@ = automatic emails (password reset, requests, approvals, reminders);
+  an answer to one reaches support@. A new automatic email leaves from no-reply@ with reply-to support@.
+- Support: two forms in Support.jsx, /support and /contact → support_tickets (S-1001…) → email to support@ or contact@
+  by the kind + a confirmation from that same address;
   admin screen "פניות שירות". Instagram: instagram.com/lidress.showroom.
   TikTok and Facebook icons are shown (SocialLinks.jsx); Eden will send their addresses. No WhatsApp.
 - "Save draft" of a new dress that isn't complete keeps it on the device (lib/draft.js), and the closet leads back to it.

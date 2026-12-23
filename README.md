@@ -27,7 +27,7 @@
 - תצוגה מלאה למחשב, והתקנה כאפליקציה (PWA) עם עמוד ״הורדת האפליקציה״.
 - רשימת צ׳אטים עם הודעות שלא נקראו, ושליחת תמונות בצ׳אט (קבצים פרטיים לשני הצדדים ולצוות).
 - התראות דחיפה לטלפון ולמחשב (Web Push, דרך הפונקציה `send-push`). באייפון אחרי הוספה למסך הבית.
-- טופס פנייה לתמיכה עם מספר מעקב: נשלח ל-support@li-dress.com, אישור לפונה, ומסך ״פניות שירות״ בממשק הניהול.
+- טופס פנייה לתמיכה (`/support`, מגיע ל-support@li-dress.com) וטופס יצירת קשר (`/contact`, מגיע ל-contact@li-dress.com), עם מספר מעקב, אישור לפונה, ומסך ״פניות שירות״ בממשק הניהול.
 - עמוד ״איך זה עובד״ לשוכרות ולמשכירות, כפתור בבאנר, ואייקונים לאינסטגרם, לטיקטוק ולפייסבוק (הקישורים לטיקטוק ולפייסבוק עוד חסרים, ב-`src/config.js`).
 - תפריט נגישות בכל עמוד: גודל טקסט, ניגודיות גבוהה, הדגשת קישורים, גופן קריא, עצירת אנימציות וגווני אפור.
 - עברית, אנגלית וצרפתית (גלובוס בראש העמוד). הטקסטים כתובים בעברית בקוד, והתרגומים ב-`src/i18n/en.json` ו-`src/i18n/fr.json`. המיילים וההתראות לטלפון נשלחים בשפה שהמשתמשת בחרה. ממשק הניהול בעברית בלבד.
@@ -54,13 +54,13 @@
 `update public.profile_private set staff_role = 'manager' where id = (select id from auth.users where email = 'המייל@שלך');`
 
 ## הקמה
-1. פרויקט חדש ב-Supabase. ב-SQL Editor להריץ לפי הסדר: `supabase/schema.sql`, `supabase/admin.sql` (ממשק ניהול) `supabase/sizes.sql` (כמה מידות לשמלה ושלושה סוגי אירוע), `supabase/site.sql` (מצב שיפוצים עם קוד כניסה), `supabase/features.sql` (התראות, קוד מסירה, תמונות, דירוגים, ימי עסקים, שושבינה, באנר), `supabase/email.sql` (מיילים), `supabase/more.sql` (שפה, צ׳אטים ותמונות בצ׳אט, התראות דחיפה, פניות שירות, מחיקת שמלה), ואז `supabase/extras.sql` (תיאום מסירה והחזרה, תזכורות אוטומטיות, סיבת ביטול, דיווח על בעיה, הגדרות התראות, היקפים בס״מ, שמלות אהובות, עדיפות לפניות), ואחריו `supabase/commitments.sql` (התחייבות לתשלום דרך האתר), אחריו `supabase/launch.sql` (יומן תקלות, תיעוד הסכמה לדיוור וקישור הסרה, משך השכרה, תמונות קטנות, תמונה בפנייה), אחריו `supabase/quality.sql` (תיקוני ה-QA: הסתרת פרטי קשר גם בטקסט של שמלה, מחיקה אמיתית של תמונות, רשימת המיילים האחרונים בניהול), ולבסוף `supabase/polish.sql` (השכרה של שישי ושבת בלבד, תרגום הבאנר).
+1. פרויקט חדש ב-Supabase. ב-SQL Editor להריץ לפי הסדר: `supabase/schema.sql`, `supabase/admin.sql` (ממשק ניהול) `supabase/sizes.sql` (כמה מידות לשמלה ושלושה סוגי אירוע), `supabase/site.sql` (מצב שיפוצים עם קוד כניסה), `supabase/features.sql` (התראות, קוד מסירה, תמונות, דירוגים, ימי עסקים, שושבינה, באנר), `supabase/email.sql` (מיילים), `supabase/more.sql` (שפה, צ׳אטים ותמונות בצ׳אט, התראות דחיפה, פניות שירות, מחיקת שמלה), ואז `supabase/extras.sql` (תיאום מסירה והחזרה, תזכורות אוטומטיות, סיבת ביטול, דיווח על בעיה, הגדרות התראות, היקפים בס״מ, שמלות אהובות, עדיפות לפניות), ואחריו `supabase/commitments.sql` (התחייבות לתשלום דרך האתר), אחריו `supabase/launch.sql` (יומן תקלות, תיעוד הסכמה לדיוור וקישור הסרה, משך השכרה, תמונות קטנות, תמונה בפנייה), אחריו `supabase/quality.sql` (תיקוני ה-QA: הסתרת פרטי קשר גם בטקסט של שמלה, מחיקה אמיתית של תמונות, רשימת המיילים האחרונים בניהול), אחריו `supabase/polish.sql` (השכרה של שישי ושבת בלבד, תרגום הבאנר), ולבסוף `supabase/contact.sql` (סוגי הפניות של טופס יצירת הקשר).
 2. Authentication → Sign In / Providers → Email: לכבות "Confirm email" לתקופת הבדיקות.
 3. למלא ב-`src/config.js` את כתובת הפרויקט ואת ה-publishable key.
 4. `npm install` ואז `npm run dev` לפיתוח, או `npm run build` לבנייה לתיקייה `dist`.
 
 ## פונקציות בשרת (Edge Functions)
-- `send-email`: מיילים מ-support@li-dress.com דרך Resend (סוד: `RESEND_API_KEY`). Verify JWT כבוי.
+- `send-email`: מיילים דרך Resend (סוד: `RESEND_API_KEY`): התראות אוטומטיות מ-no-reply@li-dress.com, ואישורי פנייה מ-support@ או מ-contact@. Verify JWT כבוי.
 - `send-push`: התראות לטלפון. יוצרת לבד את זוג המפתחות (VAPID) בפעם הראשונה ושומרת אותו בטבלה `push_keys`. Verify JWT כבוי.
 
 ## כניסה עם Google
@@ -71,7 +71,7 @@
 4. ב-`src/config.js` לשנות `GOOGLE_LOGIN = true`.
 
 ## בדיקה עצמית של השרת
-ב-SQL Editor להריץ את `supabase/selftest.sql`. הוא מריץ את כל תהליך ההשכרה עם שלוש משתמשות מדומות ומבטל הכול בסוף. ההודעה `SELFTEST OK` (שמופיעה כשגיאה) אומרת שכל הבדיקות עברו. `supabase/selftest_admin.sql` בודק באותה דרך את ממשק הניהול, `supabase/selftest_features.sql` את מה שנוסף ב-`features.sql`, `supabase/selftest_more.sql` את מה שנוסף ב-`more.sql`, ו-`supabase/selftest_extras.sql` את מה שנוסף ב-`extras.sql`, `supabase/selftest_commitments.sql` את `commitments.sql`, `supabase/selftest_launch.sql` את `launch.sql`, `supabase/selftest_quality.sql` את `quality.sql`, ו-`supabase/selftest_polish.sql` את `polish.sql`.
+ב-SQL Editor להריץ את `supabase/selftest.sql`. הוא מריץ את כל תהליך ההשכרה עם שלוש משתמשות מדומות ומבטל הכול בסוף. ההודעה `SELFTEST OK` (שמופיעה כשגיאה) אומרת שכל הבדיקות עברו. `supabase/selftest_admin.sql` בודק באותה דרך את ממשק הניהול, `supabase/selftest_features.sql` את מה שנוסף ב-`features.sql`, `supabase/selftest_more.sql` את מה שנוסף ב-`more.sql`, ו-`supabase/selftest_extras.sql` את מה שנוסף ב-`extras.sql`, `supabase/selftest_commitments.sql` את `commitments.sql`, `supabase/selftest_launch.sql` את `launch.sql`, `supabase/selftest_quality.sql` את `quality.sql`, `supabase/selftest_polish.sql` את `polish.sql`, ו-`supabase/selftest_contact.sql` את `contact.sql`.
 
 ## פרסום
 האתר מתפרסם ב-GitHub Pages מהענף `gh-pages`, שמכיל את תוכן `dist`. גרסת תצוגה נמצאת בתיקייה `preview/` באותו ענף (li-dress.com/preview/).

@@ -5,7 +5,7 @@ import { TopBar, ErrorBox } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { SocialRow } from '../components/SocialLinks.jsx';
-import { SUPPORT_EMAIL } from '../config.js';
+import { SUPPORT_EMAIL, CONTACT_EMAIL } from '../config.js';
 import { t, lang } from '../lib/i18n.js';
 import { openImage, uploadSupportImage } from '../lib/api.js';
 import { previousPage } from '../lib/previousPage.js';
@@ -17,12 +17,23 @@ const CATS = [
   ['payment', 'תשלום'],
   ['other', 'אחר'],
 ];
+const CONTACT_CATS = [
+  ['question', 'שאלה לפני שנרשמות'],
+  ['partner', 'שיתוף פעולה או משפיענית'],
+  ['press', 'עיתונות'],
+  ['supplier', 'הצעה של עסק או ספק'],
+  ['general', 'אחר'],
+];
 
-// "Contact support": the request goes to support@li-dress.com and gets a tracking number.
-export default function Support() {
+// Two forms in one: "support" for women who already use the site (goes to support@li-dress.com), and with
+// `contact` the contact form for everybody else (contact@li-dress.com). Both get a tracking number. The kind
+// decides the mailbox, so the kinds here are the ones in supabase/contact.sql and in the Edge Function send-email.
+export default function Support({ contact = false }) {
+  const cats = contact ? CONTACT_CATS : CATS;
+  const title = contact ? t('יצירת קשר') : t('פנייה לתמיכה');
   const { user, profile } = useAuth();
   const [params] = useSearchParams();
-  const [f, setF] = useState({ name: '', email: '', category: params.get('cat') || 'technical', subject: '', body: '' });
+  const [f, setF] = useState({ name: '', email: '', category: cats.some(([k]) => k === params.get('cat')) ? params.get('cat') : cats[0][0], subject: '', body: '' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState('');
@@ -32,9 +43,9 @@ export default function Support() {
   const [missed, setMissed] = useState(false);     // the request was sent but the photo wasn't added
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || contact) return;
     supabase.from('rentals').select('id, code, snapshot').order('created_at', { ascending: false }).limit(20).then(({ data }) => setRentals(data || []));
-  }, [user]);
+  }, [user, contact]);
 
   async function pickPhoto(file) {
     if (!file) return;
@@ -52,7 +63,7 @@ export default function Support() {
     if (!f.name.trim()) return setErr(t('חסר שם.'));
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) return setErr(t('כתובת המייל לא תקינה.'));
     if (f.subject.trim().length < 2) return setErr(t('חסר נושא לפנייה.'));
-    if (f.body.trim().length < 5) return setErr(t('צריך לכתוב מה קרה.'));
+    if (f.body.trim().length < 5) return setErr(contact ? t('צריך לכתוב כמה מילים.') : t('צריך לכתוב מה קרה.'));
     setBusy(true);
     let path = null;
     if (photo) {
@@ -77,7 +88,7 @@ export default function Support() {
   if (code) {
     return (
       <>
-        <TopBar title={t('פנייה לתמיכה')} />
+        <TopBar title={title} />
         <main className="page pad stack14">
           <div className="empty">
             <span className="empty-icon"><Icon name="check" size={36} /></span>
@@ -93,10 +104,19 @@ export default function Support() {
 
   return (
     <>
-      <TopBar title={t('פנייה לתמיכה')} />
+      <TopBar title={title} />
       <main className="page pad stack14">
-        <p className="body">{t('נתקלת בתקלה או שיש לך שאלה? כתבי לנו כאן, והפנייה תגיע לצוות עם מספר מעקב. אפשר גם לכתוב ישירות ל-')}<a href={`mailto:${SUPPORT_EMAIL}`} dir="ltr" className="link-strong">{SUPPORT_EMAIL}</a>.</p>
-        <Link to="/faq" className="link-strong">{t('אולי התשובה כבר בשאלות הנפוצות')}</Link>
+        {contact ? (
+          <>
+            <p className="body">{t('שאלה לפני שנרשמות, שיתוף פעולה, עיתונות או הצעה לעסק? כתבי לנו כאן, ונחזור אלייך במייל. אפשר גם לכתוב ישירות ל-')}<a href={`mailto:${CONTACT_EMAIL}`} dir="ltr" className="link-strong">{CONTACT_EMAIL}</a>.</p>
+            <Link to="/support" className="link-strong">{t('כבר משתמשת באתר וצריכה עזרה? לפנייה לתמיכה')}</Link>
+          </>
+        ) : (
+          <>
+            <p className="body">{t('נתקלת בתקלה או שיש לך שאלה? כתבי לנו כאן, והפנייה תגיע לצוות עם מספר מעקב. אפשר גם לכתוב ישירות ל-')}<a href={`mailto:${SUPPORT_EMAIL}`} dir="ltr" className="link-strong">{SUPPORT_EMAIL}</a>.</p>
+            <Link to="/faq" className="link-strong">{t('אולי התשובה כבר בשאלות הנפוצות')}</Link>
+          </>
+        )}
         <form className="stack14" onSubmit={submit} noValidate>
           <div className="grid2 gap10">
             <label className="field">{t('שם')}<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={80} autoComplete="name" /></label>
@@ -104,13 +124,13 @@ export default function Support() {
           </div>
           <label className="field">{t('במה מדובר?')}
             <select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
-              {CATS.map(([k, label]) => <option key={k} value={k}>{t(label)}</option>)}
+              {cats.map(([k, label]) => <option key={k} value={k}>{t(label)}</option>)}
             </select>
           </label>
-          <label className="field">{t('נושא')}<input value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} maxLength={150} placeholder={t('למשל: לא מצליחה להעלות תמונות')} /></label>
-          <label className="field">{t('מה קרה?')}
+          <label className="field">{t('נושא')}<input value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} maxLength={150} placeholder={contact ? t('למשל: שיתוף פעולה באינסטגרם') : t('למשל: לא מצליחה להעלות תמונות')} /></label>
+          <label className="field">{contact ? t('מה תרצי לכתוב לנו?') : t('מה קרה?')}
             <textarea rows={6} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} maxLength={4000}
-              placeholder={t('כמה שיותר פרטים: באיזה עמוד, מה ניסית לעשות, ומה הופיע על המסך.')} />
+              placeholder={contact ? t('ספרי לנו בקצרה מי את ובמה מדובר.') : t('כמה שיותר פרטים: באיזה עמוד, מה ניסית לעשות, ומה הופיע על המסך.')} />
           </label>
           {rentals.length > 0 && (
             <label className="field">{t('על איזו הזמנה מדובר? (לא חובה)')}
@@ -120,7 +140,7 @@ export default function Support() {
               </select>
             </label>
           )}
-          {user && (photo
+          {user && !contact && (photo
             ? (
               <div className="row gap12">
                 <img src={photo.preview} alt={t('התמונה שצורפה')} className="thumb" />

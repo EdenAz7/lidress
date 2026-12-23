@@ -87,7 +87,7 @@ function Template({ t, saved, onSaved }) {   // saved = what the last save said;
               {sample(val('body') || (ltr ? t.body : '')).split(/\n+/).map((p, i) => <p key={i}>{p}</p>)}
               <span className="btn btn-primary btn-sm">{val('button') || (ltr ? t.button : '')}</span>
             </div>
-            <div className="email-mock-foot" dir="rtl">נשלח מ-support@li-dress.com · תשובה למייל מגיעה לצוות</div>
+            <div className="email-mock-foot" dir="rtl">נשלח מ-no-reply@li-dress.com · תשובה למייל מגיעה ל-support@li-dress.com</div>
           </div>
         </div>
       </div>
@@ -119,7 +119,7 @@ export default function Emails() {
 
   return (
     <>
-      <Head title="מיילים ללקוחות" text="המיילים שנשלחים אוטומטית מ-support@li-dress.com. בשדות בסוגריים המסולסלים המערכת שמה את הפרטים של כל הזמנה." />
+      <Head title="מיילים ללקוחות" text="המיילים שנשלחים אוטומטית מ-no-reply@li-dress.com. תשובה של לקוחה מגיעה ל-support@li-dress.com. בשדות בסוגריים המסולסלים המערכת שמה את הפרטים של כל הזמנה." />
       <ErrorBox>{err}</ErrorBox>
       {!list && !err && <p className="muted">טוען…</p>}
       <div className="stack16">

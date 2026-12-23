@@ -11,3 +11,4 @@ commitments.sql
 launch.sql
 quality.sql
 polish.sql
+contact.sql

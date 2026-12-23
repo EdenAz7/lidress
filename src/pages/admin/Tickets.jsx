@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Chip, PhotoView } from '../../components/ui.jsx';
 import { supabase, errorText } from '../../lib/supabase.js';
-import { REPORT_STATUS, TICKET_CATEGORY, fmtDate, fmtDateTime } from '../../lib/admin.js';
+import { REPORT_STATUS, TICKET_CATEGORY, CONTACT_KINDS, fmtDate, fmtDateTime } from '../../lib/admin.js';
+import { SUPPORT_EMAIL, CONTACT_EMAIL } from '../../config.js';
 import { Head, SearchBox, Seg, ListState, Drawer, ReasonDialog, rowProps } from './kit.jsx';
 
 const LANG = { he: 'עברית', en: 'אנגלית', fr: 'צרפתית' };
 
-// Support requests sent from the site's form. Each one also arrived by email to support@li-dress.com,
-// and an answer to that email goes straight to the sender.
+// Requests sent from the support form and the contact form. Each one also arrived by email, to support@ or to
+// contact@ by its kind, and an answer to that email goes straight to the sender.
 function TicketDrawer({ t, staff, onClose, onChanged }) {
   const [ask, setAsk] = useState(false);
   const [err, setErr] = useState('');
@@ -60,6 +61,7 @@ function TicketDrawer({ t, staff, onClose, onChanged }) {
       <dl className="dl">
         <dt>נושא</dt><dd><strong>{t.subject}</strong></dd>
         <dt>סוג</dt><dd>{TICKET_CATEGORY[t.category] || t.category}</dd>
+        <dt>הגיעה לתיבה</dt><dd dir="ltr" style={{ textAlign: 'right' }}>{CONTACT_KINDS.includes(t.category) ? CONTACT_EMAIL : SUPPORT_EMAIL}</dd>
         <dt>שם</dt><dd>{t.name}{t.user_id ? ' (משתמשת רשומה)' : ' (לא מחוברת)'}</dd>
         <dt>מייל</dt><dd dir="ltr" style={{ textAlign: 'right' }}>{t.email}</dd>
         <dt>התקבלה</dt><dd>{fmtDateTime(t.created_at)}</dd>
@@ -101,7 +103,7 @@ export default function Tickets() {
   const open = rows?.find((t) => String(t.id) === openId);
   return (
     <>
-      <Head title="פניות שירות" text="פניות מטופס ״פנייה לתמיכה״ באתר. כל פנייה מגיעה גם במייל ל-support@li-dress.com, ותשובה למייל מגיעה ישר לפונה.">
+      <Head title="פניות שירות" text="פניות מהטפסים ״פנייה לתמיכה״ ו״יצירת קשר״. פנייה לתמיכה מגיעה גם במייל ל-support@li-dress.com, ויצירת קשר ל-contact@li-dress.com. תשובה למייל מגיעה ישר לפונה.">
         <SearchBox value={q} onChange={setQ} placeholder="מספר פנייה, מייל, שם או נושא" />
         <Seg label="סינון" value={filter} onChange={setFilter} options={[['active', 'פתוחות ובטיפול'], ['closed', 'סגורות'], ['all', 'הכל']]} />
       </Head>

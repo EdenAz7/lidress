@@ -14,6 +14,7 @@ export const PAGES = [
   { path: '/faq', title: t('שאלות נפוצות על השכרת שמלות'), desc: t('תשובות קצרות על השכרת שמלה: כמה זמן היא אצלך, מתי משלמים, מי דואגת לניקוי, כמה עולה לפרסם ומה עושים אם יש בעיה.') },
   ...LANDING.map((p) => ({ path: p.path, title: t(p.title), desc: t(p.desc), name: t(p.name), landing: true })),
   { path: '/support', title: t('פנייה לתמיכה'), desc: t('שאלה, בעיה בהזמנה או רעיון? שולחות פנייה לצוות LiDress ומקבלות מספר מעקב ותשובה במייל.') },
+  { path: '/contact', title: t('יצירת קשר'), desc: t('שאלה לפני שנרשמות, שיתוף פעולה, עיתונות או הצעה לעסק? כותבות לצוות LiDress ומקבלות תשובה במייל.') },
   { path: '/app', title: t('הורדת האפליקציה'), desc: t('מוסיפות את LiDress למסך הבית בטלפון, ומקבלות עדכון כשמאשרות לך שמלה או כשיש הודעה חדשה.') },
   { path: '/accessibility', title: t('הצהרת נגישות'), noindex: true },
   { path: '/terms', title: t('תנאי שימוש ופרטיות'), noindex: true },

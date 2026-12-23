@@ -43,6 +43,7 @@ export default function Profile() {
             <TourAgain />
             <Link to="/faq"><Icon name="info" /><span className="grow">{t("שאלות נפוצות")}</span></Link>
             <Link to="/support"><Icon name="mail" /><span className="grow">{t("פנייה לתמיכה")}</span></Link>
+            <Link to="/contact"><Icon name="send" /><span className="grow">{t("יצירת קשר")}</span></Link>
             <Link to="/accessibility"><Icon name="access" /><span className="grow">{t("הצהרת נגישות")}</span></Link>
             <Link to="/terms"><Icon name="info" /><span className="grow">{t("תנאי שימוש ופרטיות")}</span></Link>
           </nav>

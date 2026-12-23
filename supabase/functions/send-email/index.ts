@@ -1,24 +1,29 @@
-// LiDress: sends emails from support@li-dress.com, through Resend.
+// LiDress: sends the site's emails, through Resend. Each address has its own work:
+//   no-reply@  sends every automatic notice (an answer to it reaches support@)
+//   support@   gets the support form, and confirms it
+//   contact@   gets the contact form, and confirms it
 // Called by the database with:
 //   {"id": <notification id>}  (email.sql)  a notice of a kind that has an active template. It claims the
 //                               notice once (emailed_at), fills in the template the team edits in the admin
 //                               (email_templates, in the user's language) and sends it to the user's email.
-//   {"ticket": <ticket id>}    (more.sql)   a support request: sent to support@li-dress.com (reply goes to
-//                               the sender) and a confirmation with the tracking number goes to the sender.
-// Secrets (Supabase → Edge Functions → Secrets): RESEND_API_KEY. Optional: EMAIL_FROM, SITE_URL, SUPPORT_EMAIL.
+//   {"ticket": <ticket id>}    (more.sql, contact.sql)   a request from the support or the contact form: sent to
+//                               its mailbox by its kind (reply goes to the sender), and a confirmation with the
+//                               tracking number goes to the sender from that same address.
+// Secrets (Supabase → Edge Functions → Secrets): RESEND_API_KEY. Optional: SITE_URL.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const SITE_URL = Deno.env.get("SITE_URL") ?? "https://li-dress.com/";
-const FROM = Deno.env.get("EMAIL_FROM") ?? "LiDress <support@li-dress.com>";
-const SUPPORT = Deno.env.get("SUPPORT_EMAIL") ?? "support@li-dress.com";
-const REPLY_TO = "support@li-dress.com";
+const NO_REPLY = "no-reply@li-dress.com";
+const SUPPORT = "support@li-dress.com";
+const CONTACT = "contact@li-dress.com";
+const from = (address: string) => `LiDress <${address}>`;
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
 
 type Lang = "he" | "en" | "fr";
 const FOOTER: Record<Lang, string> = {
-  he: "קיבלת את המייל הזה כי יש לך חשבון ב-LiDress. אפשר להשיב למייל הזה, והתשובה תגיע לצוות.",
-  en: "You received this email because you have a LiDress account. You can reply to this email and it will reach our team.",
-  fr: "Vous recevez cet e-mail car vous avez un compte LiDress. Vous pouvez répondre à cet e-mail, votre réponse parviendra à l'équipe.",
+  he: "קיבלת את המייל הזה כי יש לך חשבון ב-LiDress. צריכה עזרה? אפשר להשיב למייל הזה או לכתוב ל-support@li-dress.com.",
+  en: "You received this email because you have a LiDress account. Need help? Reply to this email or write to support@li-dress.com.",
+  fr: "Vous recevez cet e-mail car vous avez un compte LiDress. Besoin d'aide ? Répondez à cet e-mail ou écrivez à support@li-dress.com.",
 };
 const BUTTON: Record<Lang, string> = { he: "לאתר", en: "Go to the site", fr: "Aller sur le site" };
 
@@ -71,12 +76,14 @@ async function resend(key: string, msg: Record<string, unknown>) {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: FROM, ...msg }),
+    body: JSON.stringify(msg),
   });
   return res.ok ? "" : `resend ${res.status}: ${(await res.text()).slice(0, 300)}`;
 }
 
-const CATEGORY: Record<string, string> = { technical: "תקלה טכנית", account: "חשבון וכניסה", rental: "הזמנה", payment: "תשלום", other: "אחר" };
+const CATEGORY: Record<string, string> = { technical: "תקלה טכנית", account: "חשבון וכניסה", rental: "הזמנה", payment: "תשלום", other: "אחר",
+  question: "שאלה לפני הרשמה", partner: "שיתוף פעולה", press: "עיתונות", supplier: "הצעה מספק", general: "אחר (יצירת קשר)" };
+const CONTACT_KINDS = ["question", "partner", "press", "supplier", "general"];
 const CONFIRM: Record<Lang, { subject: (c: string) => string; title: string; body: (n: string, c: string) => string; footer: string }> = {
   he: {
     subject: (c) => `קיבלנו את הפנייה שלך (${c})`,
@@ -106,6 +113,8 @@ async function sendTicket(db: any, id: number, key: string) {
     .select("*").maybeSingle();
   if (!t) return json({ skipped: "already sent or too old" });
   const lang: Lang = ["he", "en", "fr"].includes(t.lang) ? t.lang : "he";
+  const contact = CONTACT_KINDS.includes(t.category);
+  const box = contact ? CONTACT : SUPPORT;
 
   const lines = [
     `מספר פנייה: ${t.code}`,
@@ -121,15 +130,15 @@ async function sendTicket(db: any, id: number, key: string) {
   ].filter((l, i) => l !== "" || i === 8);
   const subject = `[${t.code}] ${t.subject}`;
   let err = await resend(key, {
-    to: [SUPPORT], reply_to: t.email, subject,
-    html: html(t.subject, lines.join("\n"), SITE_URL + "#/admin/tickets", "לפניות בממשק הניהול", "he", "פנייה מטופס הפנייה באתר. אפשר להשיב ישירות למייל הזה, והתשובה תגיע לפונה."),
+    from: from(NO_REPLY), to: [box], reply_to: t.email, subject,
+    html: html(t.subject, lines.join("\n"), SITE_URL + "#/admin/tickets", "לפניות בממשק הניהול", "he", `${contact ? "פנייה מטופס יצירת הקשר באתר" : "פנייה מטופס הפנייה לתמיכה באתר"}. אפשר להשיב ישירות למייל הזה, והתשובה תגיע לפונה.`),
     text: lines.join("\n"),
   });
   if (!err) {
     const c = CONFIRM[lang];
     const body = c.body(t.name, t.code);
     err = await resend(key, {
-      to: [t.email], reply_to: REPLY_TO, subject: c.subject(t.code),
+      from: from(box), to: [t.email], reply_to: box, subject: c.subject(t.code),
       html: html(c.title, body, "", "", lang, c.footer),
       text: body,
     });
@@ -208,7 +217,7 @@ Deno.serve(async (req) => {
   const link = SITE_URL + "#" + (n.link || "/orders");
 
   const err = await resend(key, {
-    to: [to], reply_to: REPLY_TO, subject,
+    from: from(NO_REPLY), to: [to], reply_to: SUPPORT, subject,
     html: html(subject, body, link, button, useLang),
     text: `${body}\n\n${link}`,
   });
