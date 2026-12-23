@@ -2,10 +2,10 @@ import { Link } from 'react-router-dom';
 import Icon from './Icon.jsx';
 import { SocialRow } from './SocialLinks.jsx';
 import { CookieLink } from './CookieNotice.jsx';
-import { SUPPORT_EMAIL, CONTACT_EMAIL } from '../config.js';
 import { t } from '../lib/i18n.js';
 
 // Footer: how it works, support, contact, accessibility, terms and social networks.
+// No email addresses here (Eden, 2026-12-23): each one is shown on the page of its form.
 export default function SiteFooter() {
   return (
     <footer className="sitefoot">
@@ -19,7 +19,7 @@ export default function SiteFooter() {
         <CookieLink />
       </nav>
       <SocialRow />
-      <p className="muted small">LiDress Showroom · <span>{t('תמיכה:')} <a href={`mailto:${SUPPORT_EMAIL}`} dir="ltr">{SUPPORT_EMAIL}</a></span> · <span>{t('יצירת קשר:')} <a href={`mailto:${CONTACT_EMAIL}`} dir="ltr">{CONTACT_EMAIL}</a></span></p>
+      <p className="muted small">LiDress Showroom</p>
     </footer>
   );
 }

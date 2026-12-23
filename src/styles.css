@@ -468,8 +468,6 @@ img { display: block; max-width: 100%; }
 .social-soon { display: flex; flex-direction: column; line-height: 1.2; }
 .social-soon .muted { font-size: 12px; }
 .sitefoot p { margin: 0; }
-.sitefoot p span { white-space: nowrap; }
-.sitefoot p a { color: inherit; }
 
 .langsw { position: relative; }
 .langsw-btn { width: auto; gap: 2px; padding-inline: 6px; }
