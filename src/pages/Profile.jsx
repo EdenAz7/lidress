@@ -4,7 +4,7 @@ import Icon from '../components/Icon.jsx';
 import { BottomNav, ErrorBox, Empty } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
-import { CITIES, validPhone } from '../lib/format.js';
+import { CITIES, cleanPhone, validPhone } from '../lib/format.js';
 import { useNotifications } from '../lib/notifications.jsx';
 import Avatar, { ownPhoto } from '../components/Avatar.jsx';
 import { saveAvatar } from '../lib/api.js';
@@ -25,9 +25,10 @@ export default function Profile() {
   const [photoBusy, setPhotoBusy] = useState(false);
   const photoRef = useRef(null);
 
+  // not while she is typing: the profile also loads again when a photo is saved or she comes back to the tab
   useEffect(() => {
-    if (profile) setF({ first_name: profile.first_name || '', city: profile.city || '', phone: profile.phone || '', marketing_opt_in: !!profile.marketing_opt_in });
-  }, [profile]);
+    if (profile && !edit) setF({ first_name: profile.first_name || '', city: profile.city || '', phone: profile.phone || '', marketing_opt_in: !!profile.marketing_opt_in });
+  }, [profile, edit]);
 
   if (!ready) return null;
   if (!user) {
@@ -55,9 +56,10 @@ export default function Profile() {
     e.preventDefault();
     setErr(''); setOk('');
     if (!f.first_name.trim()) return setErr(t("חסר שם פרטי."));
-    if (f.phone && !validPhone(f.phone)) return setErr(t("מספר הנייד צריך להיות ישראלי, למשל 050-1234567."));
+    if (!f.city.trim()) return setErr(t("חסרה עיר."));
+    if (!validPhone(f.phone)) return setErr(t("מספר הנייד צריך להיות ישראלי, למשל 050-1234567."));
     const a = await supabase.from('profiles').update({ first_name: f.first_name.trim(), city: f.city.trim() }).eq('id', user.id);
-    const b = await supabase.from('profile_private').update({ phone: f.phone.replace(/[\s-]/g, '') || null, marketing_opt_in: f.marketing_opt_in }).eq('id', user.id);
+    const b = await supabase.from('profile_private').update({ phone: cleanPhone(f.phone), marketing_opt_in: f.marketing_opt_in }).eq('id', user.id);
     if (a.error || b.error) return setErr(errorText(a.error || b.error));
     await reloadProfile();
     setOk(t("נשמר.")); setEdit(false);
@@ -99,7 +101,7 @@ export default function Profile() {
             <h1 className="h1">{profile?.first_name || t("החשבון שלי")}</h1>
             <span className="muted small">{profile?.city}{user.email ? ` · ${user.email}` : ''}</span>
           </div>
-          <button type="button" className="btn-link" onClick={() => setEdit(!edit)}>{edit ? t("סגירה") : t("עריכה")}</button>
+          <button type="button" className="btn-link" onClick={() => { setEdit(!edit); setErr(''); setOk(''); }}>{edit ? t("סגירה") : t("עריכה")}</button>
         </section>
         {profile?.suspended_at && <p className="errbox" role="alert">{t("החשבון שלך מושעה:")} {profile.suspended_reason}{t(". בזמן ההשעיה אי אפשר לפרסם, להזמין או לכתוב בצ׳אט. לפרטים אפשר לפנות לשירות.")}</p>}
         {profile?.staff_role && (
@@ -117,9 +119,9 @@ export default function Profile() {
               {ownPhoto(profile?.avatar_url) && <button type="button" className="btn-link small" disabled={photoBusy} onClick={() => photo(null)}>{t("הסרת התמונה")}</button>}
             </div>
             <span className="hint">{t("התמונה מופיעה בפרופיל הציבורי ובעמודי השמלות שלך.")}</span>
-            <label className="field">{t("שם פרטי")}<input value={f.first_name} onChange={(e) => setF({ ...f, first_name: e.target.value })} /></label>
+            <label className="field">{t("שם פרטי")}<input value={f.first_name} maxLength={40} onChange={(e) => setF({ ...f, first_name: e.target.value })} /></label>
             <div className="grid2 gap10">
-              <label className="field">{t("עיר")}<input value={f.city} list="cities2" onChange={(e) => setF({ ...f, city: e.target.value })} /></label>
+              <label className="field">{t("עיר")}<input value={f.city} list="cities2" maxLength={40} onChange={(e) => setF({ ...f, city: e.target.value })} /></label>
               <label className="field">{t("נייד")}<input value={f.phone} dir="ltr" type="tel" onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
             </div>
             <datalist id="cities2">{CITIES.map((c) => <option key={c} value={c} />)}</datalist>

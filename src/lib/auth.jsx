@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { supabase } from './supabase.js';
+import { arrival, supabase } from './supabase.js';
 
 const AuthCtx = createContext(null);
 
@@ -25,6 +25,15 @@ export function AuthProvider({ children }) {
       if (!alive) return;
       setSession(data.session);
       loadProfile(data.session?.user?.id).finally(() => alive && setReady(true));
+      const { recovery, code, error } = arrival;
+      arrival.recovery = false; arrival.code = null; arrival.error = null;
+      if (recovery) nav('/reset', { replace: true });
+      // the link didn't sign her in: it was used, it expired, or it opened on another device or browser
+      else if (!data.session && (code || error)) {
+        let google = null;
+        try { google = sessionStorage.getItem('lidress_next'); sessionStorage.removeItem('lidress_next'); } catch { /* private mode */ }
+        nav(google === null ? '/reset' : `/login?failed=google&next=${encodeURIComponent(google)}`, { replace: true });
+      }
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);

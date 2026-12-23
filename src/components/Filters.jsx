@@ -4,7 +4,7 @@ import Icon from './Icon.jsx';
 import { ErrorBox, Sheet } from './ui.jsx';
 import { fetchListings } from '../lib/api.js';
 import { supabase } from '../lib/supabase.js';
-import { CATEGORIES, SIZES, CITIES, COLORS, LENGTHS, SLEEVES, CONDITIONS, MODEL_HEIGHT, CLEANING_FREE_DAYS, todayIL, addDays } from '../lib/format.js';
+import { CATEGORIES, SIZES, CITIES, COLORS, LENGTHS, SLEEVES, CONDITIONS, MODEL_HEIGHT, CLEANING_FREE_DAYS, todayIL, addDays, fmtDay } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
 // The same filters in the catalog and in Swipe: everything the owner fills in when she publishes.
@@ -16,9 +16,13 @@ export const EMPTY_FILTERS = { sizes: [], colors: [], city: '', min: '', max: ''
 function readParams(params) {
   const f = {};
   for (const k of KEYS) {
-    const v = params.get(k) || '';
+    let v = params.get(k) || '';
+    // the address can be typed or cut by hand: what isn't a number or a date is left out
+    if (['min', 'max', 'height'].includes(k)) v = v.replace(/\D/g, '').slice(0, 5);
+    if (['start', 'end'].includes(k) && !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v)) v = '';
     f[k] = LIST_KEYS.includes(k) ? (v ? v.split(',') : []) : v;
   }
+  if (!f.start || !f.end || f.end < f.start) f.start = f.end = '';
   return f;
 }
 function toParams(f) {
@@ -96,7 +100,8 @@ export function FilterSheet({ open, onClose, f, onApply, showCategory = false })
 
   const toggle = (k, v) => setD({ ...d, [k]: d[k].includes(v) ? d[k].filter((x) => x !== v) : [...d[k], v] });
   const minStart = addDays(todayIL(), 2);
-  const dateErr = d.start && d.end && d.end < d.start ? t("תאריך ההחזרה לפני תאריך האירוע.") : '';
+  const dateErr = d.start && d.end && d.end < d.start ? t("תאריך ההחזרה לפני תאריך האירוע.")
+    : d.start && d.start < minStart ? t("אפשר להזמין החל מ-{0}.", [fmtDay(minStart)]) : '';
   const priceErr = d.min && d.max && Number(d.max) < Number(d.min) ? t("המחיר המקסימלי נמוך מהמינימלי.") : '';
   const h = Number(d.height);
   const heightErr = d.height && (h < MODEL_HEIGHT.min || h > MODEL_HEIGHT.max) ? t("גובה בס״מ, בין {0} ל-{1}.", [MODEL_HEIGHT.min, MODEL_HEIGHT.max]) : '';
@@ -105,7 +110,7 @@ export function FilterSheet({ open, onClose, f, onApply, showCategory = false })
     <Sheet open={open} title={t("סינון")} onClose={onClose}
       footer={<>
         <button type="button" className="btn btn-outline" onClick={() => setD({ ...EMPTY_FILTERS, cat: showCategory ? '' : d.cat })}>{t("איפוס")}</button>
-        <button type="button" className="btn btn-primary grow" disabled={!!dateErr || !!priceErr || !!heightErr || (d.start && !d.end)}
+        <button type="button" className="btn btn-primary grow" disabled={!!dateErr || !!priceErr || !!heightErr || !d.start !== !d.end}
           onClick={() => { onApply(d); onClose(); }}>{t("הצגת תוצאות")}</button>
       </>}>
       {showCategory && (
@@ -129,8 +134,8 @@ export function FilterSheet({ open, onClose, f, onApply, showCategory = false })
       <fieldset className="fs">
         <legend>{t("תאריכי האירוע")}</legend>
         <div className="grid2 gap10">
-          <label className="field">{t("מתאריך")}<input type="date" min={minStart} value={d.start} onChange={(e) => setD({ ...d, start: e.target.value })} /></label>
-          <label className="field">{t("עד תאריך")}<input type="date" min={d.start || minStart} value={d.end} onChange={(e) => setD({ ...d, end: e.target.value })} /></label>
+          <label className="field">{t("מתאריך")}<input type="date" min={minStart} value={d.start} onChange={(e) => setD({ ...d, start: e.target.value, end: d.end || e.target.value })} /></label>
+          <label className="field">{t("עד תאריך")}<input type="date" min={d.start || minStart} value={d.end} onChange={(e) => setD({ ...d, end: e.target.value, start: d.start || e.target.value })} /></label>
         </div>
         <ErrorBox>{dateErr}</ErrorBox>
       </fieldset>

@@ -78,6 +78,9 @@ export async function compressImage(file, maxSide = 1400, quality = 0.82) {
   return new Promise((res) => canvas.toBlob((b) => res(b || file), 'image/jpeg', quality));
 }
 
+// The path of a file in the photos bucket, from its public address.
+const storagePath = (url) => decodeURIComponent((url || '').split('/listing-images/')[1] || '');
+
 // Returns the addresses of the photo and of its small version.
 export async function uploadListingImage(userId, listingId, file) {
   const blob = await compressImage(file);
@@ -99,8 +102,21 @@ export async function uploadSupportImage(userId, file) {
   return path;
 }
 
+// Removes the files of photos she deleted (the photo and its small version), as well as possible: the dress itself is
+// already updated, so a problem here is not shown. A photo that a booking shows is kept for that booking.
+export async function removeListingFiles(userId, urls) {
+  try {
+    const paths = [...new Set(urls.filter(Boolean).map(storagePath).filter((p) => p.startsWith(`${userId}/`)))];
+    if (!paths.length) return;
+    const { data, error } = await supabase.from('rentals').select('snapshot').eq('owner_id', userId);
+    if (error) return;
+    const kept = new Set(data.map((r) => storagePath(r.snapshot?.image)));
+    const gone = paths.filter((p) => !kept.has(p));
+    if (gone.length) await supabase.storage.from('listing-images').remove(gone);
+  } catch { /* the files stay */ }
+}
+
 // The profile photo: a small public picture in the user's own folder. Returns its address.
-const avatarPath = (url) => decodeURIComponent((url || '').split('/listing-images/')[1] || '');
 export async function saveAvatar(userId, file, oldUrl) {
   let url = null;
   if (file) {
@@ -111,7 +127,7 @@ export async function saveAvatar(userId, file, oldUrl) {
   }
   const { error } = await supabase.from('profiles').update({ avatar_url: url }).eq('id', userId);
   if (error) throw error;
-  const old = avatarPath(oldUrl);
+  const old = storagePath(oldUrl);
   if (old.startsWith(`${userId}/avatar/`)) await supabase.storage.from('listing-images').remove([old]);
 }
 

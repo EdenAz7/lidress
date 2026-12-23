@@ -156,9 +156,16 @@ export const LISTING_STATUS = {
   removed: { label: t("הוסרה"), tone: 'muted' },
 };
 
-export function validPhone(p) {
-  return /^0?5\d{8}$/.test((p || '').replace(/[\s-]/g, ''));
+// An Israeli mobile as it is saved, 05xxxxxxxx, also when it was typed or filled in with +972.
+export function cleanPhone(p) {
+  return (p || '').replace(/[^\d+]/g, '').replace(/^(\+|00)?9720?/, '0').replace(/^5/, '05');
 }
+export function validPhone(p) {
+  return /^05\d{8}$/.test(cleanPhone(p));
+}
+
+// Where to go after signing in: only a page of this site, never an address that somebody put in a link.
+export const safeNext = (next) => (/^\/(?![/\\])/.test(next || '') ? next : '/');
 
 // Stars as text, for places where an icon row is too much.
 export function stars(n) {

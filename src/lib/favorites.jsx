@@ -11,7 +11,7 @@ export function FavoritesProvider({ children }) {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    if (!user) { setIds(new Set()); return; }
+    if (!user) { setIds(new Set()); setLoaded(false); return; }
     supabase.from('favorites').select('listing_id').then(({ data }) => { setIds(new Set((data || []).map((r) => r.listing_id))); setLoaded(true); });
   }, [user]);
 

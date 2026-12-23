@@ -76,7 +76,12 @@ in the masculine. The site speaks to its users in the feminine.
 - Notification settings: profile_private.email_off / push_off hold groups (requests, rentals, chat, reminders,
   reviews). `notif_group(kind)` maps a kind to its group; a kind without a group is always sent (cancelled,
   late, disputed, staff, listing_deleted). A new kind needs a decision there too.
-- `mask_contact(text)` hides phones, emails, links and @names in chat and in the request note.
+- `mask_contact(text)` hides phones, emails, links and @names in chat, in the request note and (quality.sql) in the
+  public texts of a dress. Numbers with dots, brackets or spaces count; dates and body measurements don't.
+  `has_contact(text)` says yes/no, so the publish form can explain it before saving.
+- quality.sql: what the QA of 2026-12-23 found. Triggers listings_clean / profiles_clean (contact details, lengths,
+  created_at can't be changed by an owner), storage policy "listing photos: owner reads" (without it a delete of a
+  photo file silently did nothing), and admin_email_log (it always failed on an ambiguous column name).
 - Storage buckets: listing-images (public), rental-photos (private), chat-images (private), site-assets.
 - Local test: `cd tools/dbtest && npm install && node run.mjs` (PGlite + tools/dbtest/stub.sql). Must print
   PASS for every self-test before anything goes live.
@@ -95,7 +100,7 @@ Use the Supabase dashboard in Eden's Chrome (Claude in Chrome):
    Self-tests show their OK message as an error – that is the pass.
 6. Leaving the editor with text in it triggers a "Leave site?" dialog: navigate with force.
 7. Run ALL self-tests on the live database after any migration (selftest.sql, selftest_admin.sql,
-   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, and newer ones). Note: the admin self-test's comment line also
+   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, and newer ones). Note: the admin self-test's comment line also
    contains its OK text; read the "Failed to run sql query" line.
 
 ## 4. Edge Functions (deployed from the dashboard)
@@ -168,7 +173,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
   the screenshots (/tmp/mockdist_open is the site once it is open, from tools/uitest/open.json.
-  UITEST_ONLY=signup | commit | launch | launchdb | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour). Run the parts side by side, each with
+  UITEST_ONLY=signup | commit | launch | launchdb | quality | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour). Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.
@@ -215,6 +220,10 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   Lawyer's document: https://claude.ai/artifact/PCb3NtgyQxWCJzLqUDAqmC (keep its wording the same as the SQL).
 
 ## 9. Gotchas
+- Auth uses PKCE: a "forgot password" link works only in the browser that asked for it. The email template should link to
+  `https://li-dress.com/reset?token_hash={{ .TokenHash }}&type=recovery`, which `Reset.jsx` accepts on any device.
+  The default template's link still works in the same browser, and elsewhere the page explains and offers a new link.
+- On a phone `:hover` stays after a tap, so a hover style must not hide the chosen state (it happened to the end day in the calendar).
 - `supabase.rpc(...)` / query builders are lazy: without `await` or `.then()` nothing is sent.
 - PostgREST embeds of profiles from listings must name the FK: `owner:profiles!listings_owner_id_fkey(...)`.
 - In dashboard fields, select-all doesn't always clear text: click, End, Backspace × n, then type.

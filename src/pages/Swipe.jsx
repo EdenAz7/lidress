@@ -10,31 +10,44 @@ import { ils, imgUrl, sizeLabel } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
 const KEY = 'lidress.skipped';
+const BATCH = 80;
 const readSkipped = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
 
 export default function Swipe() {
-  const { user } = useAuth();
-  const { ids: favIds, toggle } = useFavActions();
+  const { user, ready } = useAuth();
+  const { ids: favIds, toggle, loaded } = useFavActions();
   const nav = useNavigate();
   const [deck, setDeck] = useState(null);
   const [i, setI] = useState(0);
   const [msg, setMsg] = useState(t("החליקי שמאלה, לכיוון הלב, כדי לשמור, וימינה כדי לדלג. אפשר גם בכפתורים."));
   const [err, setErr] = useState('');
   const [dx, setDx] = useState(0);
+  const [round, setRound] = useState(0);        // the batch is over: look for more
   const [open, setOpen] = useState(false);
   const drag = useRef(null);
+  const passed = useRef([]);                    // skipped in this visit, also when the device keeps nothing
   const { f, update, reset, active, key } = useFilters();
 
   useEffect(() => {
-    const skipped = new Set(readSkipped());
     setDeck(null); setI(0); setErr('');
-    fetchFiltered(f, { excludeOwner: user?.id, limit: 80 })
-      .then((d) => setDeck(d.filter((l) => !skipped.has(l.id) && !favIds.has(l.id))))
-      .catch((e) => setErr(errorText(e)));
+    if (!ready || (user && !loaded)) return undefined;   // first know what she already saved
+    let alive = true;
+    const skipped = new Set([...readSkipped(), ...passed.current]);
+    (async () => {
+      // page after page, until there is something she hasn't seen
+      for (let page = 0; ; page++) {
+        const d = await fetchFiltered(f, { excludeOwner: user?.id, limit: BATCH, page });
+        const left = d.filter((l) => !skipped.has(l.id) && !favIds.has(l.id));
+        if (left.length || d.length < BATCH) return left;
+      }
+    })().then((d) => alive && setDeck(d)).catch((e) => alive && setErr(errorText(e)));
+    return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, key]);
+  }, [ready, user?.id, loaded, key, round]);
 
   const card = deck?.[i];
+  const over = deck?.length > 0 && i >= deck.length;
+  useEffect(() => { if (over) setRound((n) => n + 1); }, [over]);
 
   async function save() {
     if (!card) return;
@@ -44,7 +57,8 @@ export default function Swipe() {
   }
   function skip() {
     if (!card) return;
-    localStorage.setItem(KEY, JSON.stringify([...readSkipped(), card.id].slice(-500)));
+    passed.current.push(card.id);
+    try { localStorage.setItem(KEY, JSON.stringify([...readSkipped(), card.id].slice(-500))); } catch { /* private mode */ }
     setMsg(t("דילגת. מה ששמרת נשאר במועדפים.")); setI(i + 1); setDx(0);
   }
   function restart() { localStorage.removeItem(KEY); window.location.reload(); }

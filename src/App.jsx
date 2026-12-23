@@ -37,6 +37,7 @@ import CookieNotice from './components/CookieNotice.jsx';
 import { OfflineBar, RouteTitle, SkipLink } from './components/PageFrame.jsx';
 import { lazyPage } from './lib/lazyPage.js';
 import { watchErrors } from './lib/errors.js';
+import { rememberPage } from './lib/previousPage.js';
 import { registerServiceWorker } from './lib/install.js';
 import { Accessibility, Terms } from './pages/Static.jsx';
 import { LANDING } from './lib/landing.js';
@@ -57,7 +58,7 @@ const AdminShell = lazyPage(() => import('./pages/admin/AdminShell.jsx'));
 
 function ScrollTop() {
   const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  useEffect(() => { window.scrollTo(0, 0); rememberPage(pathname); }, [pathname]);
   return null;
 }
 

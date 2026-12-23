@@ -9,3 +9,4 @@ more.sql
 extras.sql
 commitments.sql
 launch.sql
+quality.sql

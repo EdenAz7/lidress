@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import Calendar, { rangeHasBusy } from '../components/Calendar.jsx';
-import { TopBar, Loader, ErrorBox } from '../components/ui.jsx';
+import { TopBar, Loader, Empty, ErrorBox } from '../components/ui.jsx';
 import TermsLink from '../components/TermsLink.jsx';
 import { fetchListing, fetchBusy } from '../lib/api.js';
 import { supabase, errorText } from '../lib/supabase.js';
@@ -14,7 +14,7 @@ export default function Book() {
   const { id } = useParams();
   const { user } = useAuth();
   const nav = useNavigate();
-  const [l, setL] = useState(null);
+  const [l, setL] = useState(undefined);
   const [busy, setBusy] = useState([]);
   const [range, setRange] = useState({ start: null, end: null });
   const [message, setMessage] = useState('');
@@ -28,7 +28,10 @@ export default function Book() {
   }, [id]);
 
   if (err && !l) return <><TopBar title={t("בקשת השכרה")} /><main className="page pad"><ErrorBox>{err}</ErrorBox></main></>;
-  if (!l) return <Loader />;
+  if (l === undefined) return <Loader />;
+  if (!l || (l.owner_id !== user.id && (l.status !== 'active' || l.hidden_at || l.is_sample))) {
+    return <><TopBar title={t("בקשת השכרה")} /><main className="page pad"><Empty title={t("אי אפשר להזמין את השמלה הזו")} text={t("ייתכן שהפרסום הוסר או הושהה.")} action={<Link to="/catalog" className="btn btn-primary">{t("לקטלוג")}</Link>} /></main></>;
+  }
   if (l.owner_id === user.id) return <><TopBar title={t("בקשת השכרה")} /><main className="page pad"><p>{t("זו השמלה שלך.")}</p></main></>;
 
   const minDate = addDays(todayIL(), 2);
@@ -81,7 +84,7 @@ export default function Book() {
           {!start && <p className="muted">{t("בחרי את יום האיסוף.")}</p>}
           {start && !end && <p className="muted">{t("עכשיו בחרי את יום ההחזרה.")}</p>}
           {clash && <p className="err-text">{t("הטווח כולל ימים תפוסים. בחרי טווח אחר.")}</p>}
-          {tooShort && <p className="err-text">{t("הטווח קצר מדי. צריך לפחות {0} ימי עסקים, ושישי ושבת לא נספרים.", [minDays(l)])}</p>}
+          {tooShort && <p className="err-text">{minDays(l) === 1 ? t("הטווח כולל רק שישי ושבת, שלא נספרים. צריך לפחות יום עסקים אחד.") : t("הטווח קצר מדי. צריך לפחות {0} ימי עסקים, ושישי ושבת לא נספרים.", [minDays(l)])}</p>}
           {tooLong && <p className="err-text">{t("אפשר להשכיר עד")} {maxDays(l)} {t("ימי עסקים, ועד")} {MAX_CALENDAR_DAYS} {t("ימים בסך הכל.")}</p>}
           {valid && (
             <>

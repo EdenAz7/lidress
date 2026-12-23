@@ -4,14 +4,14 @@ import { ErrorBox } from '../components/ui.jsx';
 import TermsLink from '../components/TermsLink.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
-import { CITIES, validPhone } from '../lib/format.js';
+import { CITIES, cleanPhone, safeNext, validPhone } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
 // After the first sign-in with Google: the details the email sign-up asks for.
 export default function Welcome() {
   const { user, profile, ready, reloadProfile } = useAuth();
   const [params] = useSearchParams();
-  const next = params.get('next') || '/';
+  const next = safeNext(params.get('next'));
   const nav = useNavigate();
   const [f, setF] = useState({ first_name: '', city: '', phone: '', terms: false, marketing: false });
   const [err, setErr] = useState('');
@@ -31,7 +31,7 @@ export default function Welcome() {
     if (!validPhone(f.phone)) return setErr(t("מספר הנייד צריך להיות ישראלי, למשל 050-1234567."));
     if (!f.terms) return setErr(t("צריך לאשר את תנאי השימוש ומדיניות הפרטיות."));
     setBusy(true);
-    const { error } = await supabase.rpc('complete_profile', { p_first_name: f.first_name, p_city: f.city, p_phone: f.phone, p_marketing: f.marketing });
+    const { error } = await supabase.rpc('complete_profile', { p_first_name: f.first_name, p_city: f.city, p_phone: cleanPhone(f.phone), p_marketing: f.marketing });
     setBusy(false);
     if (error) return setErr(errorText(error));
     await reloadProfile();
@@ -45,9 +45,9 @@ export default function Welcome() {
         <p className="muted" style={{ margin: 0 }}>{t("עוד כמה פרטים וסיימנו.")}</p>
       </div>
       <form onSubmit={submit} className="stack14" noValidate>
-        <label className="field">{t("שם פרטי")}<input value={f.first_name} onChange={(e) => setF({ ...f, first_name: e.target.value })} autoComplete="given-name" /></label>
+        <label className="field">{t("שם פרטי")}<input value={f.first_name} onChange={(e) => setF({ ...f, first_name: e.target.value })} maxLength={40} autoComplete="given-name" /></label>
         <div className="grid2 gap10">
-          <label className="field">{t("עיר")}<input value={f.city} list="cities3" onChange={(e) => setF({ ...f, city: e.target.value })} autoComplete="address-level2" /></label>
+          <label className="field">{t("עיר")}<input value={f.city} list="cities3" onChange={(e) => setF({ ...f, city: e.target.value })} maxLength={40} autoComplete="address-level2" /></label>
           <label className="field">{t("נייד")}<input value={f.phone} type="tel" inputMode="tel" dir="ltr" placeholder="050-1234567" onChange={(e) => setF({ ...f, phone: e.target.value })} autoComplete="tel" /></label>
         </div>
         <datalist id="cities3">{CITIES.map((c) => <option key={c} value={c} />)}</datalist>

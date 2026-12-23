@@ -8,6 +8,7 @@ import { SocialRow } from '../components/SocialLinks.jsx';
 import { SUPPORT_EMAIL } from '../config.js';
 import { t, lang } from '../lib/i18n.js';
 import { openImage, uploadSupportImage } from '../lib/api.js';
+import { previousPage } from '../lib/previousPage.js';
 
 const CATS = [
   ['technical', 'תקלה טכנית באתר'],
@@ -62,7 +63,7 @@ export default function Support() {
     const extra = [about && `הזמנה ${about.code}`, path && 'צורפה תמונה, רואים אותה בממשק הניהול'].filter(Boolean).join(' · ');
     const { data, error } = await supabase.rpc('submit_support_ticket', {
       p_name: f.name.trim(), p_email: f.email.trim(), p_category: f.category, p_subject: f.subject.trim(), p_body: f.body.trim().slice(0, 3850) + (extra ? `\n\n[${extra}]` : ''),
-      p_page: params.get('from') || document.referrer.split('#')[1] || null, p_user_agent: navigator.userAgent.slice(0, 300), p_lang: lang,
+      p_page: params.get('from') || previousPage(), p_user_agent: navigator.userAgent.slice(0, 300), p_lang: lang,
     });
     if (error) { setBusy(false); return setErr(t(errorText(error))); }
     if (path || about) {

@@ -14,6 +14,7 @@ export default function Finance() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
+    if (!range.from || !range.to) return;   // a date is being changed
     setErr(''); setRows(null);
     const { data, error } = await supabase.rpc('admin_finance', { p_from: range.from, p_to: range.to });
     if (error) { setErr(errorText(error)); setRows([]); return; }

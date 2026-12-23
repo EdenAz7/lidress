@@ -69,7 +69,7 @@ export default function Orders() {
                 <strong>{r.snapshot?.title || r.listing?.title}</strong>
                 <span className="muted small">{fmtRange(r.start_date, r.end_date)} · {other}</span>
                 <span className="muted small">{tab === 'lend' ? t("נטו משוער {0}", [agorot(r.owner_net)]) : agorot(r.rent_amount)}</span>
-                {next && <span className="link-strong small row gap4">{next}<Icon name="forward" size={16} /></span>}
+                {next && <span className="link-strong small row gap4 go-on">{next}<Icon name="forward" size={16} /></span>}
               </div>
             </Link>
           );

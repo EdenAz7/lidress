@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { TopBar, Loader, ErrorBox, Empty, Chip, Confirm } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
-import { LISTING_FIELDS } from '../lib/api.js';
+import { LISTING_FIELDS, removeListingFiles } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { coverOf, LISTING_STATUS, ils, imgUrl, sizeLabel } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
@@ -31,6 +31,7 @@ export default function Closet() {
   async function remove() {
     setBusy(true); setErr('');
     const { error } = await supabase.from('listings').delete().eq('id', del.id);
+    if (!error) await removeListingFiles(user.id, (del.listing_images || []).flatMap((im) => [im.url, im.thumb_url]));
     setBusy(false); setDel(null);
     if (error) {
       // a dress with rental history cannot be deleted; hide it instead
@@ -75,7 +76,7 @@ export default function Closet() {
         })}
         {rows?.length > 0 && <p className="muted small center">{t("השהיה לא מבטלת הזמנות קיימות.")}</p>}
       </main>
-      <Confirm open={!!del} title={t("למחוק את השמלה?")} text={t("אם יש לשמלה היסטוריית הזמנות, היא תוסתר במקום להימחק.")} confirmLabel={t("מחיקה")}
+      <Confirm open={!!del} title={t("למחוק את השמלה?")} text={t("השמלה והתמונות שלה יימחקו, ואי אפשר לשחזר אותן. הזמנות קודמות שלה יישארו ברשימת ההזמנות שלך.")} confirmLabel={t("מחיקה")}
         busy={busy} onConfirm={remove} onCancel={() => setDel(null)} />
     </>
   );

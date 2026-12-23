@@ -96,6 +96,7 @@ export function RentalPhotos({ r, isOwner }) {
     ? (isOwner ? t("צלמי את השמלה לפני שהיא יוצאת: חזית, גב, ופרטים כמו רוכסן ותחרה.") : t("כשאת מקבלת את השמלה, צלמי אותה. אם יש פגם, צלמי אותו מקרוב וכתבי בצ׳אט."))
     : (isOwner ? t("כשהשמלה חוזרת, צלמי אותה. אם יש נזק, צלמי אותו ודווחי על בעיה תוך 48 שעות.") : t("לפני שאת מחזירה, צלמי את השמלה. זו ההגנה שלך אם תהיה טענה על נזק."));
 
+  if (!canAdd && !err && !photos?.length) return null;   // the rental is over and nobody took photos
   return (
     <section className="stack10" aria-label={t("תיעוד מצב השמלה")}>
       <div className="row between">
@@ -105,7 +106,7 @@ export function RentalPhotos({ r, isOwner }) {
       {canAdd && <p className="muted small" style={{ margin: 0 }}>{tip} {t("התמונות נשמרות עם התאריך והשעה, ורק את, הצד השני וצוות LiDress רואים אותן.")}</p>}
       {Object.entries(STAGES).map(([k, label]) => {
         const list = (photos || []).filter((p) => p.stage === k);
-        if (!list.length && k !== stage) return null;
+        if (!list.length && (k !== stage || !canAdd)) return null;
         return (
           <div key={k} className="stack6">
             <strong className="small">{label}</strong>
@@ -163,7 +164,7 @@ export function ReviewBox({ r, isOwner, other }) {
       <section className="okbox stack4" role="status">
         <span>{t("תודה! הדירוג שלך ל")}{other?.first_name}:</span>
         <Stars value={mine.stars} size={16} />
-        {mine.body && <span className="small">{t("״")}{mine.body}{t("״")}</span>}
+        {mine.body && <span className="small">{t("״{0}״", [mine.body])}</span>}
       </section>
     );
   }

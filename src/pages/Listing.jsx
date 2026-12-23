@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
-import { Heart, Loader, ErrorBox, Empty, Chip } from '../components/ui.jsx';
+import { Heart, Loader, ErrorBox, Empty, Chip, TopBar } from '../components/ui.jsx';
 import ReportSheet from '../components/ReportSheet.jsx';
 import { fetchListing, fetchRating, REVIEW_FIELDS } from '../lib/api.js';
 import { supabase } from '../lib/supabase.js';
@@ -41,9 +41,9 @@ export default function Listing() {
       .then(({ data }) => setReviews(data || []));
   }, [l?.id, l?.owner_id]);
 
-  if (err) return <main className="page pad"><ErrorBox>{err}</ErrorBox></main>;
+  if (err) return <><TopBar title={t("שמלה")} to="/catalog" /><main className="page pad"><ErrorBox>{err}</ErrorBox></main></>;
   if (l === undefined) return <Loader />;
-  if (!l) return <Empty title={t("השמלה לא נמצאה")} text={t("ייתכן שהפרסום הוסר או הושהה.")} action={<Link to="/catalog" className="btn btn-primary">{t("לקטלוג")}</Link>} />;
+  if (!l) return <><TopBar title={t("שמלה")} to="/catalog" /><main className="page pad"><Empty title={t("השמלה לא נמצאה")} text={t("ייתכן שהפרסום הוסר או הושהה.")} action={<Link to="/catalog" className="btn btn-primary">{t("לקטלוג")}</Link>} /></main></>;
 
   const imgs = (l.listing_images || []).slice().sort((a, b) => a.position - b.position);
   const mine = !!user && user.id === l.owner_id;

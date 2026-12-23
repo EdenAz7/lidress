@@ -45,6 +45,7 @@ export default function Dashboard() {
   const [err, setErr] = useState('');
 
   const load = useCallback(async () => {
+    if (!range.from || !range.to) return;   // a date is being changed
     setErr(''); setS(null);
     const { data, error } = await supabase.rpc('admin_stats', { p_from: range.from, p_to: range.to });
     if (error) return setErr(errorText(error));

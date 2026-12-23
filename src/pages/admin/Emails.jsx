@@ -19,11 +19,11 @@ const keys = (lang) => (lang === 'he' ? { subject: 'subject', body: 'body', butt
   : { subject: `subject_${lang}`, body: `body_${lang}`, button: `button_${lang}` });
 const sample = (t) => t.replace(/\{([^{}]+)\}/g, (m, k) => VARS.find(([v]) => v === k.trim())?.[1] ?? m);
 
-function Template({ t, onSaved }) {
-  const [lang, setLang] = useState('he');
+function Template({ t, saved, onSaved }) {   // saved = what the last save said; the card is built again after it
+  const [lang, setLang] = useState(saved?.lang || 'he');
   const [f, setF] = useState(t);
   const [err, setErr] = useState('');
-  const [ok, setOk] = useState('');
+  const [ok, setOk] = useState(saved?.text || '');
   const [busy, setBusy] = useState(false);
   const bodyRef = useRef(null);
   const k = keys(lang);
@@ -46,8 +46,9 @@ function Template({ t, onSaved }) {
       : await supabase.rpc('admin_set_email_template_lang', { p_kind: f.kind, p_lang: lang, p_subject: val('subject'), p_body: val('body'), p_button: val('button') });
     setBusy(false);
     if (error) return setErr(errorText(error));
-    setOk(lang === 'he' ? 'נשמר. המיילים הבאים יישלחו בנוסח הזה.' : 'נשמר. משתמשות שבחרו בשפה הזו יקבלו את הנוסח הזה.');
-    onSaved();
+    const text = lang === 'he' ? 'נשמר. המיילים הבאים יישלחו בנוסח הזה.' : 'נשמר. משתמשות שבחרו בשפה הזו יקבלו את הנוסח הזה.';
+    setOk(text);
+    onSaved({ kind: t.kind, lang, text });
   }
 
   const ltr = lang !== 'he';
@@ -104,6 +105,7 @@ function Template({ t, onSaved }) {
 export default function Emails() {
   const [list, setList] = useState(null);
   const [log, setLog] = useState([]);
+  const [saved, setSaved] = useState(null);
   const [err, setErr] = useState('');
 
   const load = useCallback(async () => {
@@ -121,7 +123,7 @@ export default function Emails() {
       <ErrorBox>{err}</ErrorBox>
       {!list && !err && <p className="muted">טוען…</p>}
       <div className="stack16">
-        {list?.map((t) => <Template key={t.kind + t.updated_at} t={t} onSaved={load} />)}
+        {list?.map((t) => <Template key={t.kind + t.updated_at} t={t} saved={saved?.kind === t.kind ? saved : null} onSaved={(x) => { setSaved(x); load(); }} />)}
         {list && (
           <section className="adm-card stack8">
             <h2>מיילים אחרונים</h2>

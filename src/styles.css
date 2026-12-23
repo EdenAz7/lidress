@@ -26,6 +26,8 @@ img { display: block; max-width: 100%; }
 .wrap { flex-wrap: wrap; }
 .grow { flex: 1 1 auto; }
 .minw0 { min-width: 0; }
+/* a name without spaces must not push the page wider than the phone */
+.h1, .lcard-title, .ocard strong, .owner-link strong, .deck-info strong, .infobox strong, .chatrow strong, .statebox { overflow-wrap: anywhere; }
 .gap4 { gap: 4px; } .gap8 { gap: 8px; } .gap10 { gap: 10px; } .gap12 { gap: 12px; } .gap14 { gap: 14px; }
 [class*="stack"] { display: flex; flex-direction: column; }
 .stack2 { gap: 2px; } .stack4 { gap: 4px; } .stack6 { gap: 6px; } .stack8 { gap: 8px; } .stack10 { gap: 10px; } .stack12 { gap: 12px; }
@@ -200,7 +202,7 @@ img { display: block; max-width: 100%; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; justify-items: center; }
 .cal-dow { font-size: 13px; color: var(--text2); text-decoration: none; height: 24px; display: flex; align-items: center; }
 .cal-day { width: 100%; max-width: 48px; height: 44px; border-radius: 12px; border: none; background: #fff; font-size: 15px; cursor: pointer; padding: 0; }
-.cal-day:hover:not(:disabled) { background: var(--powder); }
+.cal-day:hover:not(:disabled):not(.is-edge):not(.is-range) { background: var(--powder); }   /* a phone keeps the hover after a tap: the chosen day must stay readable */
 .cal-day.is-past { color: #B0A9B4; cursor: default; }
 .cal-day.is-booked { background: var(--gray); color: var(--text2); text-decoration: line-through; cursor: default; }
 .cal-day.is-prep { border: 1.5px dashed var(--text2); color: var(--text2); cursor: default; }
@@ -477,7 +479,7 @@ img { display: block; max-width: 100%; }
 .langsw-menu button > svg:not(.flag) { margin-inline-start: auto; }
 .langsw-menu button:hover, .langsw-menu button.on { background: var(--powder); color: var(--bordeaux); font-weight: 600; }
 
-.a11y-btn { position: fixed; z-index: 55; inset-inline-end: max(8px, calc(50vw - var(--shell) / 2 + 8px)); bottom: 42%; width: 42px; height: 42px; border-radius: 50%; border: 2px solid #fff; background: #1F4E8C; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); cursor: pointer; }
+.a11y-btn { position: fixed; z-index: 49; inset-inline-end: max(8px, calc(50vw - var(--shell) / 2 + 8px)); bottom: 42%; width: 42px; height: 42px; border-radius: 50%; border: 2px solid #fff; background: #1F4E8C; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); cursor: pointer; }
 .a11y-btn.on { background: var(--bordeaux); }
 .a11y-panel { position: fixed; z-index: 56; inset-inline-end: max(12px, calc(50vw - var(--shell) / 2 + 12px)); top: 72px; width: min(320px, calc(100vw - 24px)); max-height: calc(100vh - 96px); overflow: auto; padding: 16px; border-radius: 18px; background: #fff; box-shadow: 0 10px 40px rgba(0, 0, 0, .25); display: flex; flex-direction: column; gap: 14px; }
 .a11y-size { display: flex; flex-direction: column; gap: 6px; }
@@ -512,7 +514,7 @@ html.a11y-gray { filter: grayscale(1); }
 [dir="ltr"] .icon-btn[aria-label] svg path[d^="M9 6l6 6-6 6"], [dir="ltr"] .icon-btn[aria-label] svg path[d^="M15 6l-6 6 6 6"] { transform-origin: center; }
 [dir="ltr"] .topbar .icon-btn:first-child svg, [dir="ltr"] .menu svg:last-child { transform: scaleX(-1); }
 .swipe-actions { direction: rtl; }
-[dir="ltr"] .gallery-top > :first-child svg { transform: scaleX(-1); }
+[dir="ltr"] .gallery-top > :first-child svg, [dir="ltr"] .go-on svg, [dir="ltr"] .owner-link > svg { transform: scaleX(-1); }
 .chatrow .chip { white-space: nowrap; flex-shrink: 0; }
 
 /* profile photo, meetings, settings, questions, calendar of all dresses, home date search, photo order */

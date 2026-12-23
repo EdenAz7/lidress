@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { TopBar, ErrorBox } from '../components/ui.jsx';
 import TermsLink from '../components/TermsLink.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
-import { CITIES, validPhone } from '../lib/format.js';
+import { useAuth } from '../lib/auth.jsx';
+import { CITIES, cleanPhone, safeNext, validPhone } from '../lib/format.js';
 import { GOOGLE_LOGIN } from '../config.js';
 import { t } from '../lib/i18n.js';
 
@@ -23,11 +24,12 @@ function GoogleLogo() {
 
 export default function Login() {
   const [params] = useSearchParams();
-  const next = params.get('next') || '/';
+  const next = safeNext(params.get('next'));
+  const { user } = useAuth();
   const nav = useNavigate();
-  const [mode, setMode] = useState(params.get('mode') === 'signup' ? 'signup' : 'login');
+  const [mode, setMode] = useState(['signup', 'forgot'].includes(params.get('mode')) ? params.get('mode') : 'login');
   const [f, setF] = useState({ email: '', password: '', first_name: '', city: '', phone: '', terms: false, marketing: false });
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(params.get('failed') === 'google' ? t("הכניסה עם Google לא הושלמה. אפשר לנסות שוב.") : '');
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
@@ -41,8 +43,10 @@ export default function Login() {
       if (!validPhone(f.phone)) return setErr(t("מספר הנייד צריך להיות ישראלי, למשל 050-1234567."));
       if (!f.terms) return setErr(t("צריך לאשר את תנאי השימוש ומדיניות הפרטיות."));
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return setErr(t("צריך מייל תקין."));
+    if (mode === 'login' && !f.password) return setErr(t("חסרה סיסמה."));
+    if (mode === 'signup' && f.password.length < 6) return setErr(t("הסיסמה צריכה להיות באורך 6 תווים לפחות."));
     if (mode === 'forgot') {
-      if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) return setErr(t("צריך מייל תקין."));
       setBusy(true);
       const { error } = await supabase.auth.resetPasswordForEmail(f.email.trim(), { redirectTo: RETURN_URL });
       setBusy(false);
@@ -56,7 +60,7 @@ export default function Login() {
           email: f.email.trim(), password: f.password,
           options: {
             emailRedirectTo: RETURN_URL,
-            data: { first_name: f.first_name.trim(), city: f.city.trim(), phone: f.phone.replace(/[\s-]/g, ''), terms_accepted: true, marketing_opt_in: f.marketing },
+            data: { first_name: f.first_name.trim(), city: f.city.trim(), phone: cleanPhone(f.phone), terms_accepted: true, marketing_opt_in: f.marketing },
           },
         });
     setBusy(false);
@@ -64,6 +68,9 @@ export default function Login() {
     if (!res.data.session) return setInfo(t("נשלח אלייך מייל לאישור החשבון. אחרי האישור אפשר להתחבר."));
     nav(next, { replace: true });
   }
+
+  const change = (m) => { setMode(m); setErr(''); setInfo(''); };
+  if (user) return <Navigate to={next} replace />;
 
   return (
     <>
@@ -82,19 +89,19 @@ export default function Login() {
           </>
         )}
         {mode !== 'forgot' && <div role="tablist" className="seg">
-          <button type="button" role="tab" aria-selected={mode === 'login'} onClick={() => setMode('login')}>{t("כניסה")}</button>
-          <button type="button" role="tab" aria-selected={mode === 'signup'} onClick={() => setMode('signup')}>{t("הרשמה")}</button>
+          <button type="button" role="tab" aria-selected={mode === 'login'} onClick={() => change('login')}>{t("כניסה")}</button>
+          <button type="button" role="tab" aria-selected={mode === 'signup'} onClick={() => change('signup')}>{t("הרשמה")}</button>
         </div>}
         {mode === 'forgot' && <p className="muted" style={{ margin: 0 }}>{t("נשלח אלייך קישור במייל, ודרכו בוחרים סיסמה חדשה.")}</p>}
         <form onSubmit={submit} className="stack14" noValidate>
           {mode === 'signup' && (
             <>
               <label className="field">{t("שם פרטי")}
-                <input value={f.first_name} onChange={set('first_name')} autoComplete="given-name" required />
+                <input value={f.first_name} onChange={set('first_name')} maxLength={40} autoComplete="given-name" required />
               </label>
               <div className="grid2 gap10">
                 <label className="field">{t("עיר")}
-                  <input value={f.city} onChange={set('city')} list="cities" autoComplete="address-level2" required />
+                  <input value={f.city} onChange={set('city')} maxLength={40} list="cities" autoComplete="address-level2" required />
                 </label>
                 <label className="field">{t("נייד")}
                   <input value={f.phone} onChange={set('phone')} type="tel" inputMode="tel" dir="ltr" placeholder="050-1234567" autoComplete="tel" required />
@@ -104,7 +111,7 @@ export default function Login() {
             </>
           )}
           <label className="field">{t("מייל")}
-            <input value={f.email} onChange={set('email')} type="email" dir="ltr" autoComplete="email" required />
+            <input value={f.email} onChange={(e) => { setInfo(''); set('email')(e); }} type="email" dir="ltr" autoComplete="email" required />
           </label>
           {mode !== 'forgot' && <label className="field">{t("סיסמה")}
             <input value={f.password} onChange={set('password')} type="password" dir="ltr" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={6} required />
@@ -124,9 +131,10 @@ export default function Login() {
           )}
           <ErrorBox>{err}</ErrorBox>
           {info && <p className="okbox" role="status">{info}</p>}
-          <button className="btn btn-primary btn-block" disabled={busy}>{busy ? t("רגע…") : mode === 'login' ? t("כניסה") : mode === 'forgot' ? t("שליחת קישור") : t("יצירת חשבון")}</button>
-          {mode === 'login' && <button type="button" className="btn-link small" onClick={() => { setMode('forgot'); setErr(''); setInfo(''); }}>{t("שכחתי סיסמה")}</button>}
-          {mode === 'forgot' && <button type="button" className="btn-link small" onClick={() => { setMode('login'); setErr(''); setInfo(''); }}>{t("חזרה לכניסה")}</button>}
+          {/* asking twice would cancel the link that is already on its way */}
+          {!(mode === 'forgot' && info) && <button className="btn btn-primary btn-block" disabled={busy}>{busy ? t("רגע…") : mode === 'login' ? t("כניסה") : mode === 'forgot' ? t("שליחת קישור") : t("יצירת חשבון")}</button>}
+          {mode === 'login' && <button type="button" className="btn-link small" onClick={() => change('forgot')}>{t("שכחתי סיסמה")}</button>}
+          {mode === 'forgot' && <button type="button" className="btn-link small" onClick={() => change('login')}>{t("חזרה לכניסה")}</button>}
         </form>
         <p className="muted small center">{t("הטלפון שלך לא מוצג בפרופיל הציבורי. הוא נחשף רק לצד השני בהזמנה, אחרי תשלום.")}</p>
       </main>

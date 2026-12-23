@@ -89,8 +89,8 @@ export default function AdminShell() {
           <Route index element={<Dashboard />} />
           {S('users', ['manager', 'service'], <Users />)}
           {S('listings', ['manager', 'service', 'content'], <Listings />)}
-          {S('rentals', ['manager', 'service', 'finance'], <Rentals />)}
-          {S('disputes', ['manager', 'service'], <Rentals disputes />)}
+          {S('rentals', ['manager', 'service', 'finance'], <Rentals key="rentals" />)}
+          {S('disputes', ['manager', 'service'], <Rentals key="disputes" disputes />)}
           {S('reports', ['manager', 'service'], <Reports />)}
           {S('tickets', ['manager', 'service'], <Tickets />)}
           {S('errors', ['manager', 'service'], <Errors />)}

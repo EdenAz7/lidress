@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import ListingDetails from '../components/ListingDetails.jsx';
 import Icon from '../components/Icon.jsx';
-import { Loader, ErrorBox, Confirm, Sheet } from '../components/ui.jsx';
+import { Loader, ErrorBox, Confirm, Sheet, TopBar } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
-import { LISTING_FIELDS, openImage, uploadListingImage } from '../lib/api.js';
+import { LISTING_FIELDS, openImage, removeListingFiles, uploadListingImage } from '../lib/api.js';
 import { clearDraft, readDraft, writeDraft } from '../lib/draft.js';
 import { useAuth } from '../lib/auth.jsx';
 import { CATEGORIES, SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, BASE_DAYS, fmtHeight, maxDays } from '../lib/format.js';
@@ -37,6 +37,7 @@ export default function Editor() {
   const [errs, setErrs] = useState({});
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState('');
+  const [checking, setChecking] = useState(false);
   const [preview, setPreview] = useState(false);
   const [commit, setCommit] = useState(null);       // the active owner commitment, if there is one
   const [committed, setCommitted] = useState(null); // when she accepted it for this dress
@@ -65,7 +66,7 @@ export default function Editor() {
       const { listing_images, owner, size, sizes, ...rest } = data;
       setF({ ...BLANK, ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v ?? ''])), sizes: sizes?.length ? sizes : size ? [size] : [] });
       setStatus(data.status);
-      setImages((listing_images || []).sort((a, b) => a.position - b.position).map((im) => ({ id: im.id, url: im.url, preview: imgUrl(im.url) })));
+      setImages((listing_images || []).sort((a, b) => a.position - b.position).map((im) => ({ id: im.id, url: im.url, thumb_url: im.thumb_url, preview: imgUrl(im.url) })));
       const { data: bl } = await supabase.from('blocks').select('id, start_date, end_date').eq('listing_id', id).order('start_date');
       setBlocks(bl || []);
       setF((x) => { opened.current = form(x, listing_images || [], bl || []); return x; });
@@ -81,9 +82,9 @@ export default function Editor() {
     if (d) {
       let up = [];
       if (d.listingId) {   // a save that stopped in the middle: go on with the same dress and its uploaded photos
-        const { data } = await supabase.from('listings').select('id, listing_images(id, url, position)').eq('id', d.listingId).eq('owner_id', user.id).maybeSingle();
+        const { data } = await supabase.from('listings').select('id, listing_images(id, url, thumb_url, position)').eq('id', d.listingId).eq('owner_id', user.id).maybeSingle();
         createdId.current = data?.id || null;
-        up = (data?.listing_images || []).sort((a, b) => a.position - b.position).map((im) => ({ id: im.id, url: im.url, preview: imgUrl(im.url) }));
+        up = (data?.listing_images || []).sort((a, b) => a.position - b.position).map((im) => ({ id: im.id, url: im.url, thumb_url: im.thumb_url, preview: imgUrl(im.url) }));
       }
       setImages([...up, ...d.files.map((file) => ({ file, preview: URL.createObjectURL(file) }))]);
       setBlocks(d.blocks); setStep(d.step); setResumed(true);
@@ -96,7 +97,7 @@ export default function Editor() {
     setImages([]); setBlocks([]); setStep(0); setErrs({}); setErr(''); setResumed(false);
     setF({ ...BLANK, city: profile?.city && CITIES.includes(profile.city) ? profile.city : '' });
   }
-  const changed = !!f && opened.current !== '' && form(f, images, blocks) !== opened.current;
+  const changed = !!f && opened.current !== '' && (form(f, images, blocks) !== opened.current || !!nb.start);
   const keepCopy = () => (changed ? writeDraft(draftKey, { f, step, blocks, listingId: createdId.current, files: images.map((im) => im.file).filter(Boolean) }) : clearDraft(draftKey));
   useEffect(() => {
     if (id || !f || saving) return undefined;
@@ -105,7 +106,7 @@ export default function Editor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [f, images, blocks, step, saving]);
 
-  if (err && !f) return <main className="page pad"><ErrorBox>{err}</ErrorBox></main>;
+  if (err && !f) return <><TopBar title={t("עריכת שמלה")} to="/closet" /><main className="page pad"><ErrorBox>{err}</ErrorBox></main></>;
   if (!f) return <Loader />;
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
@@ -125,7 +126,7 @@ export default function Editor() {
   }
   function removeImg(i) {
     const im = images[i];
-    if (im.id) setRemovedImgs([...removedImgs, im.id]);
+    if (im.id) setRemovedImgs([...removedImgs, im]);
     setImages(images.filter((_, j) => j !== i));
   }
   function moveImg(i, by) {
@@ -160,8 +161,21 @@ export default function Editor() {
     }
     return e;
   }
-  function next() {
+  // The texts of a dress are public, so the server hides contact details in them. Say so before that happens.
+  async function hasContact() {
+    const text = [f.title, f.description, f.color, f.brand, f.area_note].join('\n');
+    const late = new Promise((res) => { setTimeout(() => res({}), 3000); });   // a slow network doesn't hold her
+    const { data } = await Promise.race([supabase.rpc('has_contact', { p_text: text }), late]);
+    return data === true;
+  }
+  const CONTACT = t("אי אפשר לכתוב כאן טלפון, מייל או קישור. אחרי התשלום כל צד רואה את הטלפון של השני.");
+  async function next() {
     const e = validate(step, false);
+    if (step === 1 && !Object.keys(e).length) {
+      setChecking(true);
+      if (await hasContact()) e.contact = CONTACT;
+      setChecking(false);
+    }
     setErrs(e);
     if (Object.keys(e).length === 0) setStep(step + 1);
   }
@@ -185,11 +199,15 @@ export default function Editor() {
       if (Object.keys(e).length) { setErrs(e); setStep(s); return; }
     }
     if (!f.title.trim()) { setErrs({ title: t("חסר שם לשמלה.") }); setStep(1); return; }
+    // dates she chose without pressing "block the dates" are blocked too
+    if ((nb.start || nb.end) && (!nb.start || !nb.end || nb.end < nb.start)) { setErrs({ block: t("בחרי תאריך התחלה וסיום תקינים.") }); setStep(3); return; }
+    const allBlocks = nb.start ? [...blocks, { start_date: nb.start, end_date: nb.end }] : blocks;
     const mustCommit = publish && commit && !committed;
     const goesLive = target === 'active' && status !== 'active';   // appears in the catalog only once everything is saved
     if (mustCommit && !agree) { setErrs({ agree: t("כדי לפרסם צריך לקרוא ולאשר את ההתחייבות.") }); setStep(3); return; }
     setErr(''); setSaving(publish ? t("מפרסמת…") : t("שומרת…"));
     try {
+      if (await hasContact()) { setErrs({ contact: CONTACT }); setStep(1); setSaving(''); return; }
       const row = {
         title: f.title.trim(), description: f.description.trim(), category: f.category || 'ערב', sizes: f.sizes.length ? f.sizes : ['מידה אחת'],
         color: f.color.trim(), length: f.length || null, sleeve: f.sleeve || null, modest: !!f.modest, brand: f.brand.trim() || null,
@@ -211,8 +229,10 @@ export default function Editor() {
         if (error) throw error;
       }
       if (removedImgs.length) {
-        const { error } = await supabase.from('listing_images').delete().in('id', removedImgs);
+        const { error } = await supabase.from('listing_images').delete().in('id', removedImgs.map((im) => im.id));
         if (error) throw error;
+        await removeListingFiles(user.id, removedImgs.flatMap((im) => [im.url, im.thumb_url]));
+        setRemovedImgs([]);
       }
       for (let i = 0; i < images.length; i++) {
         const im = images[i];
@@ -222,7 +242,7 @@ export default function Editor() {
           const { data, error } = await supabase.from('listing_images').insert({ listing_id: listingId, ...up, position: i }).select('id').single();
           if (error) throw error;
           // if a later step fails, the next try doesn't upload this one again
-          setImages((xs) => xs.map((x) => (x === im ? { id: data.id, url: up.url, preview: im.preview } : x)));
+          setImages((xs) => xs.map((x) => (x === im ? { id: data.id, ...up, preview: im.preview } : x)));
         } else {
           const { error } = await supabase.from('listing_images').update({ position: i }).eq('id', im.id);
           if (error) throw error;
@@ -232,7 +252,7 @@ export default function Editor() {
         const { error } = await supabase.from('blocks').delete().in('id', removedBlocks);
         if (error) throw error;
       }
-      const fresh = blocks.filter((b) => !b.id).map((b) => ({ ...b, listing_id: listingId }));
+      const fresh = allBlocks.filter((b) => !b.id).map((b) => ({ ...b, listing_id: listingId }));
       if (fresh.length) {
         const { error } = await supabase.from('blocks').insert(fresh);
         if (error) throw error;
@@ -318,6 +338,7 @@ export default function Editor() {
             </label>
             <label className="field">{t("תיאור")}
               <textarea rows={4} value={f.description} onChange={set('description')} maxLength={1500} placeholder={t("בד, גזרה, איך היא יושבת, כמה פעמים נלבשה")} />
+              {errs.contact && <span className="err-text" role="alert">{errs.contact}</span>}
             </label>
             <div className="grid2 gap10">
               <label className="field">{t("סוג אירוע")}
@@ -410,7 +431,7 @@ export default function Editor() {
               <legend>{t("ניקוי")}</legend>
               {[['included', t("ניקוי כלול, אני דואגת לו")], ['renter', t("השוכרת מחזירה אחרי ניקוי יבש (מקבלת {0} ימי עסקים נוספים בלי תשלום)", [CLEANING_FREE_DAYS])]].map(([v, t]) => (
                 <label key={v} className={`radio ${f.cleaning === v ? 'on' : ''}`}>
-                  <input type="radio" name="clean" checked={f.cleaning === v} onChange={() => setF({ ...f, cleaning: v })} />{t}
+                  <input type="radio" name="clean" checked={f.cleaning === v} onChange={() => setF({ ...f, cleaning: v, max_days: Number(f.max_days) < maxDays({ cleaning: v }) ? f.max_days : '' })} />{t}
                 </label>
               ))}
             </fieldset>
@@ -487,7 +508,7 @@ export default function Editor() {
       <footer className="actionbar">
         <button type="button" className="btn btn-outline" disabled={!!saving} onClick={() => save(false)}>{status === 'draft' ? t("שמירת טיוטה") : t("שמירה")}</button>
         {step < STEPS.length - 1
-          ? <button type="button" className="btn btn-primary grow" onClick={next}>{t("המשך:")} {STEPS[step + 1]}</button>
+          ? <button type="button" className="btn btn-primary grow" disabled={checking} onClick={next}>{t("המשך:")} {STEPS[step + 1]}</button>
           : <button type="button" className="btn btn-primary grow" disabled={!!saving} onClick={() => save(true)}>{saving || (status === 'active' ? t("שמירה ופרסום") : t("פרסום"))}</button>}
       </footer>
     </>

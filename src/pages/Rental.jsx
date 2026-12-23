@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
-import { TopBar, Loader, ErrorBox, Chip, Confirm, PhotoView } from '../components/ui.jsx';
+import { TopBar, Loader, ErrorBox, Empty, Chip, Confirm, PhotoView } from '../components/ui.jsx';
 import ReportSheet from '../components/ReportSheet.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { RENTAL_FIELDS, sendChatPhoto, signChatPhotos } from '../lib/api.js';
@@ -48,7 +48,8 @@ function explain(r, isOwner) {
     case 'completed': return t("ההשכרה הסתיימה. תודה!");
     case 'declined': return r.cancelled_by === 'system' ? t("התאריכים נתפסו בהזמנה אחרת. אפשר לבחור תאריכים אחרים או שמלה אחרת.") : t("הבקשה נדחתה. אפשר לחפש שמלה אחרת.");
     case 'expired': return t("הבקשה פקעה כי לא נענתה או לא שולמה בזמן.");
-    case 'cancelled': return r.cancelled_by === 'admin' ? t("ההזמנה בוטלה על ידי צוות LiDress. ההסבר מופיע בצ׳אט.") : r.cancelled_by === 'owner' ? t("המשכירה ביטלה את ההזמנה.") : t("השוכרת ביטלה את ההזמנה.");
+    case 'cancelled': return r.cancelled_by === 'admin' ? t("ההזמנה בוטלה על ידי צוות LiDress. ההסבר מופיע בצ׳אט.") : r.cancelled_by === (isOwner ? 'owner' : 'renter') ? t("ביטלת את ההזמנה.")
+      : r.cancelled_by === 'owner' ? t("המשכירה ביטלה את ההזמנה.") : t("השוכרת ביטלה את ההזמנה.");
     case 'disputed': return t("נפתח בירור. צוות LiDress יחזור לשני הצדדים.");
     default: return '';
   }
@@ -58,7 +59,7 @@ export default function Rental() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const { user } = useAuth();
-  const [r, setR] = useState(null);
+  const [r, setR] = useState(undefined);   // null = there is no such booking, or it isn't hers
   const [msgs, setMsgs] = useState([]);
   const [contact, setContact] = useState(null);
   const [err, setErr] = useState('');
@@ -124,6 +125,15 @@ export default function Rental() {
   useEffect(() => { atEnd.current = true; toEnd(); }, [msgs.length, ready]);
 
   if (err && !r) return <><TopBar title={t("הזמנה")} to="/orders" /><main className="page pad"><ErrorBox>{err}</ErrorBox></main></>;
+  if (r === null) {
+    return (
+      <>
+        <TopBar title={t("הזמנה")} to="/orders" />
+        <main className="page pad"><Empty icon="calendar" title={t("ההזמנה לא נמצאה")} text={t("ייתכן שהקישור שגוי, או שההזמנה שייכת לחשבון אחר.")}
+          action={<Link to="/orders" className="btn btn-primary">{t("להזמנות שלי")}</Link>} /></main>
+      </>
+    );
+  }
   if (!r) return <Loader />;
 
   const isOwner = r.owner_id === user.id;
@@ -131,6 +141,7 @@ export default function Rental() {
   const other = isOwner ? r.renter : r.owner;
   const img = r.snapshot?.image;
   const late = lateDays(r);
+  const free = !OPEN.includes(r.status) && !r.paid_at;   // closed before any payment: nothing is owed
 
   const actions = [];
   if (isOwner && r.status === 'pending') actions.push('approve', 'decline');
@@ -203,14 +214,14 @@ export default function Rental() {
 
         <section className="sumbox">
           <div className="sumrow"><span>{t("דמי השכרה")}</span><span>{agorot(r.rent_amount)}</span></div>
-          {isOwner && <div className="sumrow muted"><span>{t("עמלת LiDress (18%)")}</span><span>‎−{agorot(r.commission)}</span></div>}
-          {isOwner && <div className="sumrow total"><span>{t("נטו משוער לך")}</span><span>{agorot(r.owner_net)}</span></div>}
-          {!isOwner && <div className="sumrow total"><span>{PAID.includes(r.status) ? t("שולם") : t("לתשלום אחרי אישור")}</span><span>{agorot(r.rent_amount)}</span></div>}
-          <div className="sumrow muted"><span>{t("פיקדון (תפיסת מסגרת)")}</span><span>{agorot(r.deposit)}</span></div>
+          {isOwner && !free && <div className="sumrow muted"><span>{t("עמלת LiDress (18%)")}</span><span>‎−{agorot(r.commission)}</span></div>}
+          {isOwner && <div className="sumrow total"><span>{t("נטו משוער לך")}</span><span>{agorot(free ? 0 : r.owner_net)}</span></div>}
+          {!isOwner && <div className="sumrow total"><span>{r.paid_at ? t("שולם") : free ? t("לתשלום") : t("לתשלום אחרי אישור")}</span><span>{agorot(free ? 0 : r.rent_amount)}</span></div>}
+          {!free && <div className="sumrow muted"><span>{t("פיקדון (תפיסת מסגרת)")}</span><span>{agorot(r.deposit)}</span></div>}
           <div className="sumrow muted small"><span>{r.snapshot?.cleaning === 'included' ? t("ניקוי כלול") : t("השוכרת מחזירה אחרי ניקוי")}</span><span>{t("איסוף ב")}{r.snapshot?.city}</span></div>
         </section>
 
-        {r.message && <blockquote className="quote">{t("״")}{r.message}{t("״")}</blockquote>}
+        {r.message && <blockquote className="quote">{t("״{0}״", [r.message])}</blockquote>}
 
         {['paid', 'handed_over'].includes(r.status) && <Meetings r={r} other={other} />}
         {r.status === 'paid' && <Handover r={r} isOwner={isOwner} onDone={load} onReceived={() => setAsk('received')} />}

@@ -10,7 +10,7 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, seo, cookies, tour or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, quality, seo, cookies, tour or pages. Empty = all of them
 # Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -99,6 +99,7 @@ async def handle(route):
         return await route.fulfill(status=200, headers={'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'content-range'})
     if path.startswith('/auth/v1/user'):
         return await ok(SESSION['user'])
+    def none(): return ok({'code': 'PGRST116', 'message': 'JSON object requested, multiple (or no) rows returned'}, 406)   # as the real server answers
     def pick(rows):
         if 'id' in q and q['id'][0].startswith('eq.'): rows = [x for x in rows if x['id'] == q['id'][0][3:]]
         return rows
@@ -121,12 +122,14 @@ async def handle(route):
     if path == '/rest/v1/listings':
         rows = pick(LISTINGS + [MINE] + OPEN if 'id' in q else LISTINGS)
         if 'hidden_at' in q and q['hidden_at'][0] == 'not.is.null': rows = [x for x in rows if x['hidden_at']]
+        if single and not rows: return await none()
         return await ok(rows[0] if single and rows else rows, n=len(rows))
     if path == '/rest/v1/rentals':
         rows = pick(RENTALS)
         if 'status' in q and q['status'][0].startswith('eq.'): rows = [x for x in rows if x['status'] == q['status'][0][3:]]
         if 'status' in q and q['status'][0].startswith('in.('): rows = [x for x in rows if x['status'] in q['status'][0][4:-1].replace('"', '').split(',')]
         if 'start_date' in q: rows = [x for x in rows if x['start_date'] <= q['start_date'][0].split('.', 1)[1]]
+        if single and not rows: return await none()
         return await ok(rows[0] if single and rows else rows, n=len(rows))
     if path == '/rest/v1/rental_meetings':
         return await ok(MEETINGS.get(q['rental_id'][0][3:], []))
@@ -180,6 +183,8 @@ async def handle(route):
           {'id': 3, 'kind': 'listing_deleted', 'title': 'השמלה "שמלת מוקה" הוסרה מהאתר', 'body': 'התמונות לא שלך', 'link': '/closet', 'rental_id': None, 'created_at': '2026-12-19T10:00:00Z', 'read_at': '2026-12-19T11:00:00Z', 'meta': {'dress': 'שמלת מוקה', 'reason': 'התמונות לא שלך'}}])
     if path.startswith('/rest/v1/rpc/'):
         fn = path.split('/')[-1]
+        if fn == 'has_contact':
+            return await ok('050' in (req.post_data or ''))
         if fn == 'busy_ranges':
             return await ok([])
         if fn == 'available_listing_ids':
@@ -281,6 +286,7 @@ async def fill_dress(pg, base):
     await pg.locator('main input').first.fill('שמלת בדיקה')
     await pg.locator('main select').first.select_option('ערב')
     await pg.locator('.pill', has_text='38').first.click(); await nxt.click()
+    await pg.locator('.progress-bars .on').nth(2).wait_for()   # the server first checks the texts for contact details
     await pg.locator('main input[inputmode=numeric]').first.fill('400')
     await pg.locator('main select').filter(has=pg.locator('option', has_text='חיפה')).select_option('חיפה'); await nxt.click(); await pg.wait_for_timeout(300)
     return nxt
@@ -425,6 +431,10 @@ async def launch_checks(b, base):
     await p.goto(base + 'publish'); await p.reload(); await p.get_by_text('המשכנו מהמקום שבו עצרת').wait_for()
     title = await p.locator('main input').first.input_value(); await p.get_by_role('button', name='לשלב הקודם').click(); await p.wait_for_timeout(200)
     good = await p.evaluate("[...document.querySelectorAll('.photo img')].map((x) => x.naturalWidth)"); check('form continues', title == 'שמלה באמצע' and good == [600], f'{title} {good}'); await shot(p, 'he_resumed')
+    # a phone number in the dress's own text is stopped before the next step
+    await p.locator('.actionbar .btn-primary').click(); await p.locator('main input').first.fill('שמלה 0501234567')
+    await p.locator('.pill', has_text='38').first.click(); await p.locator('main select').first.select_option('ערב'); await p.locator('.actionbar .btn-primary').click()
+    await p.locator('.err-text').first.wait_for(); check('no phone in the text', await p.get_by_text('שלב 2 מתוך 4').count() == 1 and 'טלפון' in await p.locator('.err-text').first.inner_text(), await p.locator('.err-text').first.inner_text()); await shot(p, 'he_contact')
     await p.get_by_role('button', name='להתחיל מחדש').click(); await p.wait_for_timeout(700); await p.reload(); await p.locator('.photo.add input').wait_for(state='attached'); await p.wait_for_timeout(300)
     check('start over', await p.get_by_text('המשכנו מהמקום שבו עצרת').count() == 0 and await p.locator('.photo img').count() == 0)
     await c.close()
@@ -501,6 +511,45 @@ async def launch_db_checks(b, base):
     await q.goto(base + 'admin/users')
     async with q.expect_download() as d: await q.get_by_role('button', name='רשימת דיוור (CSV)').click()
     csv = open(await (await d.value).path(), encoding='utf-8-sig').read(); check('marketing list', "'=מאיה" in csv and '/unsubscribe/x' in csv); await c2.close(); await c.close()
+
+# What the QA of 2026-12-23 found: links that lead nowhere, a chosen day that couldn't be read, a lost "saved" message.
+async def quality_checks(b, base):
+    def check(name, ok, extra=''): print('quality', name, 'OK' if ok else 'FAIL', extra)
+    async def fresh(lang='he', signed=False, code=True, vp=(390, 844)):
+        c = await b.new_context(viewport={'width': vp[0], 'height': vp[1]})
+        await c.route('https://test.supabase.co/**', handle); await c.route('wss://test.supabase.co/**', lambda r: r.abort())
+        p = await c.new_page(); await p.goto(base + 'robots.txt'); await p.evaluate(f"localStorage.setItem('lidress_lang', '{lang}'); localStorage.setItem('lidress_cookies', 'no')")
+        if code: await p.evaluate("localStorage.setItem('lidress_access_code', '300100')")
+        if signed: await p.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        return c, p
+    # the link from the "forgot password" email: dead, opened on another device, and good (also behind the renovation screen)
+    for lang, vp in (('he', (390, 844)), ('en', (390, 844)), ('he', (1366, 860))):
+        c, p = await fresh(lang, vp=vp); await p.goto(base + '?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid'); await p.locator('.errbox').wait_for()
+        check(f'dead reset link {lang} {vp[0]}', urllib.parse.urlparse(p.url).path == '/reset' and await p.locator('main a.btn-primary').count() == 1, await p.locator('.errbox').inner_text()); await shot(p, f'{lang}_{vp[0]}_reset_dead')
+        await p.locator('main a.btn-primary').click(); await p.wait_for_timeout(300); check('ask for a new link', await p.locator('input[type=password]').count() == 0 and await p.locator('input[type=email]').count() == 1); await c.close()
+    async def verify(route):
+        if route.request.method == 'OPTIONS': return await handle(route)
+        good = 'good' in (route.request.post_data or '')
+        await route.fulfill(status=200 if good else 403, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(SESSION if good else {'code': 403, 'error_code': 'otp_expired', 'msg': 'Email link is invalid or has expired'}))
+    for code in (True, False):
+        c, p = await fresh(code=code); await c.route('**/auth/v1/verify**', verify); await p.goto(base + 'reset?token_hash=good&type=recovery')
+        if not code: await p.locator('.gate-link').click(); await p.locator('.gate-form input').fill('300100'); await p.keyboard.press('Enter')
+        await p.locator('input[type=password]').first.wait_for(); check(f'reset link on another device (site code {"known" if code else "asked"})', 'token_hash' not in p.url); await c.close()
+    c, p = await fresh(); await c.route('**/auth/v1/verify**', verify); await p.goto(base + 'reset?token_hash=bad&type=recovery'); await p.locator('.errbox').wait_for(); check('used reset link', await p.locator('input[type=password]').count() == 0)
+    await p.evaluate("sessionStorage.setItem('lidress_next', '/favorites')"); await p.goto(base + '?error=server_error&error_description=x'); await p.wait_for_timeout(900); check('failed Google sign-in', urllib.parse.urlparse(p.url).path == '/login' and await p.locator('.errbox').count() == 1, p.url.split('/')[-1])
+    await p.goto(base + 'login?next=https://example.com/x'); await p.wait_for_timeout(300)
+    await p.locator('form button.btn-primary').click(); check('empty sign-in is explained', await p.locator('.errbox, .err-text').count() >= 1, await p.locator('.errbox, .err-text').first.inner_text()); await c.close()
+    # an address that doesn't exist has a way back
+    c, p = await fresh(signed=True)
+    for path in ('d/abc', 'r/abc', 'd/abc/book', 'publish/abc'):
+        await p.goto(base + path); await p.wait_for_timeout(700); check(path, await p.locator('header a, header button').count() >= 1 and await p.locator('.loader').count() == 0, (await p.locator('main').first.inner_text())[:60].replace('\n', ' '))
+    # the day chosen last stays dark under the finger
+    await p.goto(base + 'd/' + LISTINGS[0]['id'] + '/book'); await p.locator('.cal-grid').wait_for(); await p.get_by_role('button', name='החודש הבא').click()
+    await p.locator('.cal-grid button', has_text='10').first.click(); last = p.locator('.cal-grid button', has_text='12').first; await last.click(); await p.wait_for_timeout(200)
+    check('chosen day', await last.evaluate("(e) => getComputedStyle(e).backgroundColor") == await p.locator('.cal-grid button', has_text='10').first.evaluate("(e) => getComputedStyle(e).backgroundColor")); await shot(p, 'he_day'); await c.close()
+    # the admin sees that a text of an email was saved
+    c, p = await fresh(signed=True, vp=(1366, 860)); ROLE['v'] = 'manager'; await p.goto(base + 'admin/emails'); card = p.locator('section.adm-card').first
+    await card.locator('input.adm-input').first.fill('נושא אחר'); await card.locator('.btn-primary').last.click(); await p.wait_for_timeout(500); check('email text saved', await p.locator('.okbox').count() == 1); await c.close()
 
 async def seo_checks(b, base):
     # Addresses, page files, and what Google and AI engines (which often don't run scripts) get
@@ -738,6 +787,7 @@ async def main():
         if ONLY == 'tour': await tour_checks(asked_context, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'seo': await seo_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launchdb': await launch_db_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
+        if ONLY == 'quality': await quality_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launch': await launch_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'commit':   # only the commitment checks (faster while working on them)
             await commitment_checks(pg, base); print('ERRORS', errs[:10]); return await b.close()
@@ -771,7 +821,7 @@ async def main():
         await shot(pg, 'he_a11y')
         print('a11y classes', await pg.evaluate("document.documentElement.className"))
         await pg.get_by_role('button', name='איפוס הגדרות').click(); await pg.keyboard.press('Escape')
-        if ONLY != 'pages': await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await seo_checks(b, base)
+        if ONLY != 'pages': await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await quality_checks(b, base); await seo_checks(b, base)
         # bookings: arranging a time, cancelling with a reason, reporting a problem, late return
         async def go(route_, name, wait=1100):
             await pg.goto(base + route_); await pg.wait_for_timeout(wait); await pg.screenshot(path=f'{OUT}/{name}.png', full_page=True)

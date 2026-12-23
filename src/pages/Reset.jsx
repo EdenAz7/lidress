@@ -1,11 +1,12 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { TopBar, ErrorBox } from '../components/ui.jsx';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { TopBar, ErrorBox, Loader } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { t } from '../lib/i18n.js';
 
-// Choosing a new password, after the link from the "forgot password" email.
+// Choosing a new password, after the link from the "forgot password" email. A link of the form
+// /reset?token_hash=… works on any device; the older form works only in the browser that asked for it.
 export default function Reset() {
   const { user, ready } = useAuth();
   const nav = useNavigate();
@@ -14,6 +15,17 @@ export default function Reset() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const token = params.get('token_hash');
+  const [checking, setChecking] = useState(!!token);
+  const used = useRef(false);
+
+  useEffect(() => {
+    if (!token || used.current) return;
+    used.current = true;   // the link works once
+    supabase.auth.verifyOtp({ token_hash: token, type: 'recovery' }).then(() => { setParams({}, { replace: true }); setChecking(false); });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
 
   async function submit(e) {
     e.preventDefault();
@@ -32,10 +44,15 @@ export default function Reset() {
     <>
       <TopBar title={t("סיסמה חדשה")} to="/" />
       <main className="page pad stack16">
-        {ready && !user && (
-          <p className="errbox">{t("הקישור פג או כבר נוצל. אפשר לבקש קישור חדש ב")}<Link to="/login">{t("מסך הכניסה")}</Link>{t(", בלחיצה על ״שכחתי סיסמה״.")}</p>
+        {(checking || !ready) && <Loader />}
+        {ready && !checking && !user && (
+          <div className="stack14">
+            <p className="errbox" role="alert">{t("הקישור לא עובד: הוא פג, כבר נוצל, או שנפתח במכשיר או בדפדפן אחר מזה שביקש אותו.")}</p>
+            <p className="body">{t("אפשר לבקש קישור חדש, ולפתוח אותו באותו מכשיר ובאותו דפדפן.")}</p>
+            <Link to="/login?mode=forgot" className="btn btn-primary btn-block">{t("שליחת קישור חדש")}</Link>
+          </div>
         )}
-        {user && !done && (
+        {user && !checking && !done && (
           <form onSubmit={submit} className="stack14">
             <label className="field">{t("סיסמה חדשה")}<input type="password" dir="ltr" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /><span className="hint">{t("6 תווים לפחות")}</span></label>
             <label className="field">{t("שוב, לאימות")}<input type="password" dir="ltr" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>
