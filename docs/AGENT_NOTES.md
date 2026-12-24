@@ -145,7 +145,8 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   gets the "under construction" card and the page's texts under it (`src/components/ClosedInfo.jsx`), and the file holds
   exactly the same words: showing Google something else is against its rules. Their descriptions start with "נפתח בקרוב.".
   No dress, price or photo is public before the opening, and every other page is noindex and empty.
-  Opening the site in the admin is enough: the next run (up to half an hour) fills everything. Nothing to deploy.
+  Opening the site in the admin is enough: the next run fills everything. Nothing to deploy. GitHub skips most of the
+  half-hourly runs (on 12/2026 there were about five a day), so on opening day run the workflow by hand.
   `data-site="open"` or `"closed"` on <html> tells SiteGate what to show at once, before the server answers.
 - After a deploy that changes what Google should read, run the workflow by hand with `announce`: it sends the whole site
   map to Bing and its partners (IndexNow). A run that finds nothing new tells nobody.
