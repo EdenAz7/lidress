@@ -7,12 +7,13 @@ export const SITE = 'https://li-dress.com';
 export const BRAND = 'LiDress';
 
 // noindex: opened by its address but kept out of Google (texts that aren't final yet).
+// soon: in Google also while the site is closed, with its texts under the "under construction" card (ClosedInfo.jsx).
 export const PAGES = [
-  { path: '/', title: t('השכרת שמלות ערב ושמלות לאירועים'), desc: t('השכרת שמלות לאירועים בין נשים בישראל: שמלות ערב, כלה, בת מצווה ושושבינה. מוצאות שמלה לפי מידה, עיר ותאריך, או משכירות את השמלות שבארון.') },
+  { path: '/', soon: true, title: t('השכרת שמלות ערב ושמלות לאירועים'), desc: t('השכרת שמלות לאירועים בין נשים בישראל: שמלות ערב, כלה, בת מצווה ושושבינה. מוצאות שמלה לפי מידה, עיר ותאריך, או משכירות את השמלות שבארון.') },
   { path: '/catalog', title: t('קטלוג שמלות להשכרה'), desc: t('כל השמלות להשכרה ב-LiDress: ערב, כלה, בת מצווה ושושבינה. מסננות לפי מידה, צבע, אורך, מחיר, עיר ותאריכים פנויים.') },
-  { path: '/how', title: t('איך עובדת השכרת שמלה, שלב אחר שלב'), desc: t('איך שוכרות שמלה ואיך משכירות שמלה ב-LiDress: בקשה, אישור, תשלום, מסירה עם קוד אישי, החזרה ודירוג.') },
-  { path: '/faq', title: t('שאלות נפוצות על השכרת שמלות'), desc: t('תשובות קצרות על השכרת שמלה: כמה זמן היא אצלך, מתי משלמים, מי דואגת לניקוי, כמה עולה לפרסם ומה עושים אם יש בעיה.') },
-  ...LANDING.map((p) => ({ path: p.path, title: t(p.title), desc: t(p.desc), name: t(p.name), landing: true })),
+  { path: '/how', soon: true, title: t('איך עובדת השכרת שמלה, שלב אחר שלב'), desc: t('איך שוכרות שמלה ואיך משכירות שמלה ב-LiDress: בקשה, אישור, תשלום, מסירה עם קוד אישי, החזרה ודירוג.') },
+  { path: '/faq', soon: true, title: t('שאלות נפוצות על השכרת שמלות'), desc: t('תשובות קצרות על השכרת שמלה: כמה זמן היא אצלך, מתי משלמים, מי דואגת לניקוי, כמה עולה לפרסם ומה עושים אם יש בעיה.') },
+  ...LANDING.map((p) => ({ path: p.path, title: t(p.title), desc: t(p.desc), name: t(p.name), landing: true, soon: true })),
   { path: '/support', title: t('פנייה לתמיכה'), desc: t('שאלה, בעיה בהזמנה או רעיון? שולחות פנייה לצוות LiDress ומקבלות מספר מעקב ותשובה במייל.') },
   { path: '/contact', title: t('יצירת קשר'), desc: t('שאלה לפני שנרשמות, שיתוף פעולה, עיתונות או הצעה לעסק? כותבות לצוות LiDress ומקבלות תשובה במייל.') },
   { path: '/app', title: t('הורדת האפליקציה'), desc: t('מוסיפות את LiDress למסך הבית בטלפון, ומקבלות עדכון כשמאשרות לך שמלה או כשיש הודעה חדשה.') },

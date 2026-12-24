@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: '11,41 * * * *'
   workflow_dispatch:
+    inputs:
+      announce:
+        description: Tell Bing about every page in the site map, also when nothing changed
+        type: boolean
+        default: false
 permissions:
   contents: write
   pages: write
@@ -37,8 +42,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"   # a push by a workflow does not publish by itself
       - name: Tell Bing and the engines that share its list (IndexNow)
-        if: steps.files.outputs.pushed == 'yes'
+        if: steps.files.outputs.pushed == 'yes' || inputs.announce
         run: |
+          if [ "${{ inputs.announce }}" = true ]; then grep -o '<loc>[^<]*' live/sitemap.xml | sed 's/<loc>//' > "$RUNNER_TEMP/changed.txt"; fi
           [ -s "$RUNNER_TEMP/changed.txt" ] || exit 0
           sleep 120   # until the new files are up
           jq -Rn '{host: "li-dress.com", key: "6e7295addd673c681bccbbb14048b7be", keyLocation: "https://li-dress.com/6e7295addd673c681bccbbb14048b7be.txt", urlList: [inputs | select(length > 0)][:10000]}' < "$RUNNER_TEMP/changed.txt" \

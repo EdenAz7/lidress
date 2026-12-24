@@ -140,9 +140,15 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - `.github/workflows/pages.yml` runs pages.mjs on gh-pages every half hour: new dresses get a page, hidden or deleted
   ones lose it (404). It never builds the site. After a push it asks GitHub to publish (a workflow's push doesn't
   publish by itself) and tells Bing through IndexNow (the key file is public/<key>.txt; it is not a secret).
-- Closed site (site_gate says maintenance): every file is noindex with an empty body, no dress pages and no site map.
+- Closed site (site_gate says maintenance), Eden's choice of 2026-12-24: the 12 general pages (`soon: true` in
+  `src/lib/seo.js`: home, /how, /faq, /rent/…, /lend) are in Google already, with the site map and llms.txt. A visitor
+  gets the "under construction" card and the page's texts under it (`src/components/ClosedInfo.jsx`), and the file holds
+  exactly the same words: showing Google something else is against its rules. Their descriptions start with "נפתח בקרוב.".
+  No dress, price or photo is public before the opening, and every other page is noindex and empty.
   Opening the site in the admin is enough: the next run (up to half an hour) fills everything. Nothing to deploy.
-  `data-site="open"` on <html> tells SiteGate to let visitors in without waiting for the check.
+  `data-site="open"` or `"closed"` on <html> tells SiteGate what to show at once, before the server answers.
+- After a deploy that changes what Google should read, run the workflow by hand with `announce`: it sends the whole site
+  map to Bing and its partners (IndexNow). A run that finds nothing new tells nobody.
 - Supabase can't be reached from Claude's cloud computer, so deploy.sh uses what the live site knew last
   (seo-state.json on gh-pages) and the next run of the workflow corrects it.
 - Names and descriptions: `src/lib/seo.js` (a new public page needs a line there; other routes go in TITLES). The
@@ -155,7 +161,8 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Eden chose Google Analytics on 2026-12-22 (account and property "LiDress" in Eden's own Google account). `GA_ID` in
   src/config.js is its measurement ID, not a secret. Empty = off: no question about cookies and nothing is loaded.
 - `src/lib/analytics.js` loads Google's script only after she agrees (CookieNotice.jsx; the answer is kept on the
-  device and can be changed in the footer). It counts page views only. Ids of orders and people, unsubscribe codes, the
+  device and can be changed in the footer). It counts page views only. The "under construction" screen asks and counts
+  too, and there the page names start with "בשיפוצים", so the two can be told apart. Ids of orders and people, unsubscribe codes, the
   admin and searches are never sent: `cleanPath()` decides, so a new private address must be added there.
 - In Google's settings of the data stream "Enhanced measurement" must stay off: it would count each page twice and
   send the full addresses by itself.

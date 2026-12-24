@@ -651,12 +651,37 @@ async def seo_checks(b, base):
             await p.evaluate(f"localStorage.setItem('lidress_lang', '{lang}'); " + ("localStorage.setItem('lidress_access_code', '300100')" if code else ''))
             if signed: await p.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
         return c, p
-    # closed: every page file says noindex and holds no content
-    files = [os.path.join(d, f) for d, _, fs in os.walk(DIST) for f in fs if f.endswith('.html')]
-    texts = [open(f, encoding='utf8').read() for f in files]
-    check('closed: all noindex, no content', len(files) > 25 and all('content="noindex"' in x and '<div id="root"></div>' in x and 'ld+json' not in x for x in texts) and not os.path.exists(DIST + '/sitemap.xml') and not os.path.exists(DIST + '/d'), f'{len(files)} files')
+    # closed: Google gets the general pages with what a visitor sees on them, and nothing else
+    files = {os.path.relpath(os.path.join(d, f), DIST): open(os.path.join(d, f), encoding='utf8').read() for d, _, fs in os.walk(DIST) for f in fs if f.endswith('.html')}
+    listed = re.findall(r'<loc>https://li-dress.com/([^<]*)</loc>', open(DIST + '/sitemap.xml', encoding='utf8').read())
+    early = {(x or 'index') + '.html' for x in listed}
+    check('closed: which pages are for Google', len(early) == 12 and {'index.html', 'how.html', 'faq.html', 'lend.html', 'rent/evening.html'} <= early and all(('content="noindex"' in x) == (f not in early) for f, x in files.items()), sorted(early))
+    check('closed: the others are empty', len(files) > 25 and all('<div id="root"></div>' in x and 'ld+json' not in x for f, x in files.items() if f not in early), f'{len(files)} files')
+    check('closed: no dress anywhere', not os.path.exists(DIST + '/d') and not any('/d/' in x or 'lcard' in x or 'page-data' in x for x in files.values()))
+    robots, llms = (open(f'{DIST}/{f}', encoding='utf8').read() for f in ('robots.txt', 'llms.txt'))
+    check('closed: site map and the file for AI engines', 'Sitemap: https://li-dress.com/sitemap.xml' in robots and 'בשיפוצים' in llms and '/catalog' not in llms)
+    c, p = await fresh(code=False, java_script_enabled=False); names = []
+    for path in listed:
+        await p.goto(base + path); names.append((await p.title(), await p.locator('meta[name=description]').get_attribute('content')))
+        text = await p.locator('#root').inner_text(); links = await p.locator('#root a').evaluate_all('(x) => x.map((a) => a.getAttribute("href").slice(1))')
+        check('closed, no scripts: /' + path, 'האתר בשיפוצים' in text and len(text) > 900 and await p.locator('h1').count() == 1 and names[-1][1].startswith('נפתח בקרוב. ') and set(links) == set(listed) - {path}, f'{len(text)} letters')
+        [json.loads(x) for x in await p.locator('script[type="application/ld+json"]').all_text_contents()]
+    check('closed: every page has its own name and description', len({x[0] for x in names}) == 12 and len({x[1] for x in names}) == 12); await c.close()
     c, p = await fresh(code=False)
-    await p.goto(base + 'faq'); await p.locator('.gate-title').wait_for(); check('closed: the code screen on every page', await p.locator('.gate-title').inner_text() == 'האתר בשיפוצים'); await c.close()
+    await p.goto(base + 'faq'); await p.locator('.gate-info').wait_for(); await p.wait_for_timeout(300); before = re.sub('<[^>]*>', '', re.search('<div id="root">(.*?)</article>', files['faq.html'], re.S).group(1))
+    check('closed: Google and a visitor get the same words', before == await p.evaluate("document.querySelector('#root .gate').textContent") and await p.locator('meta[name=robots]').count() == 0)
+    await p.goto(base + 'd/' + dress); await p.locator('.gate-title').wait_for(); await p.wait_for_timeout(300); check('closed: a dress stays behind the code', await p.locator('.gate-info').count() == 0 and await p.locator('meta[name=robots]').count() == 1 and await p.title() == 'LiDress Showroom')
+    await p.goto(base + 'rent/evening'); await p.locator('.gate-link').click(); await p.locator('.gate-form input').fill('300100'); await p.keyboard.press('Enter'); await p.locator('.landing-cta').wait_for(); check('closed: the code opens the page', True); await c.close()
+    c, p = await fresh(code=False); await c.route('**/rpc/site_gate', lambda r: r.abort())
+    await p.goto(base + 'lend'); await p.wait_for_timeout(500); check('closed: stays also when the server does not answer', await p.locator('.gate-info').count() == 1); await c.close()
+    for name, vp, lang in (('small', (320, 568), 'he'), ('phone', (390, 844), 'he'), ('desktop', (1366, 860), 'he'), ('phone_en', (390, 844), 'en'), ('phone_fr', (390, 844), 'fr')):
+        c, p = await fresh(code=False, vp=vp, lang=lang)
+        for path in ('', 'how', 'faq', 'rent/evening', 'lend'):
+            await p.goto(base + path); await p.locator('.gate-info').wait_for(); await p.wait_for_timeout(300)
+            wide = await p.evaluate('document.documentElement.scrollWidth - innerWidth'); hebrew = re.search('[\u0590-\u05FF]', await p.locator('.gate').inner_text()) if lang != 'he' else None
+            check(f'closed {name} /{path}', wide <= 0 and not hebrew and await p.locator('h1').count() == 1, f'overflow {wide}')
+            await p.screenshot(path=f"{OUT}/closed_{name}_{(path or 'home').replace('/', '_')}.png", full_page=True)
+        await c.close()
     # old links: opened from an email, and tapped while the site is open
     c, p = await fresh(signed=True)
     await p.goto(base + '#/r/r2'); await p.locator('.bubble').last.wait_for(); check('old link', p.url == base + 'r/r2', p.url)
@@ -754,6 +779,20 @@ async def cookie_checks(new_context, base):
             return { covers: ['.actionbar', '.bottomnav', '.a11y-btn'].filter((s) => hit(r(s))), out: a.left < 0 || a.right > innerWidth || a.top < 0 || a.bottom > innerHeight,
               cut: [...document.querySelectorAll('.cookies button')].some((x) => x.scrollWidth > x.clientWidth), hebrew: /[\\u0590-\\u05FF]/.test(document.querySelector('.cookies').innerText) } }""")
         check('looks ' + name, not over['covers'] and not over['out'] and not over['cut'] and over['hebrew'] == (lang == 'he'), over); await c.close()
+    # a visitor who only met the "under construction" screen is counted too, and only after she agrees
+    c, p, asked = await fresh(); await p.evaluate("localStorage.removeItem('lidress_access_code')")
+    await p.goto(base + 'rent/evening?utm_source=insta'); await p.locator('.cookies').wait_for(); await p.wait_for_timeout(300); check('closed: waits for an answer', not asked and await p.evaluate('window.dataLayer') is None)
+    await p.locator('.cookies .btn-primary').click(); await p.wait_for_timeout(200); v = await p.evaluate(views)
+    check('closed: counted under its own name', len(asked) == 1 and [x['page_location'] for x in v] == [base + 'rent/evening?utm_source=insta'] and v[0]['page_title'].startswith('בשיפוצים: '), v)
+    await p.get_by_role('button', name='העדפות עוגיות').click(); await p.locator('.cookies .btn-outline').click(); check('closed: she can change it', await p.evaluate("localStorage.getItem('lidress_cookies')") == 'no')
+    await p.evaluate("localStorage.setItem('lidress_cookies', 'yes')")
+    for to, want in (('r/r2', '/r'), ('u/' + O, '/u'), ('no/such', '/404'), ('unsubscribe/' + U, None)):
+        await p.goto(base + to); await p.wait_for_timeout(500); v = await p.evaluate(views); check('closed: /' + to[:8], [x['page_location'].replace(base, '/') for x in v] == ([want] if want else []), v)
+    await c.close()
+    for name, vp, lang in (('small', (320, 568), 'he'), ('phone', (390, 844), 'he'), ('phone_fr', (390, 844), 'fr'), ('desktop', (1366, 860), 'he')):
+        c, p, _ = await fresh(vp, lang); await p.evaluate("localStorage.removeItem('lidress_access_code')"); await p.goto(base); await p.locator('.cookies').wait_for(); await p.wait_for_timeout(500); await shot(p, f'cookies_closed_{name}')
+        a, g = await p.locator('.cookies').bounding_box(), await p.locator('.gate-link').bounding_box()
+        check('closed looks ' + name, a['y'] >= 0 and a['y'] + a['height'] <= vp[1] and (g['y'] + g['height'] <= a['y'] or a['x'] + a['width'] <= g['x'] or name == 'small'), (a, g)); await c.close()
     check('no script errors', not bad, bad[:5])
 
 

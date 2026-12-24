@@ -9,7 +9,9 @@
 // open (site_gate), and which dresses are public. When the server can't be reached (deploying from a computer that
 // blocks it), it keeps what the live site knew last (seo-state.json). Not known = closed.
 //
-// While the site is closed ("בשיפוצים"), every page says noindex, has no content and there is no page for a dress.
+// While the site is closed ("בשיפוצים"), only the general pages (soon: true in lib/seo.js) are for Google, with what a
+// visitor sees on them then: the "under construction" card and their texts. Every other page says noindex and has no
+// content, and there is no page for a dress.
 // The output depends only on the data, so no change on the site means no change in the files.
 import fs from 'fs';
 import path from 'path';
@@ -22,7 +24,7 @@ const opt = (name) => { const i = args.indexOf(name); return i < 0 ? null : args
 const dataFile = opt('--data'), changedFile = opt('--changed');
 const dir = args[0];
 if (!dir || !fs.existsSync(path.join(dir, 'seo.json'))) { console.error('usage: node tools/seo/pages.mjs <site folder with seo.json>'); process.exit(1); }
-const { shell, bodies, questions } = JSON.parse(fs.readFileSync(path.join(dir, 'seo.json'), 'utf8'));
+const { shell, bodies, closedBodies = {}, questions } = JSON.parse(fs.readFileSync(path.join(dir, 'seo.json'), 'utf8'));
 
 /* ---------- what is public right now ---------- */
 const FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, model_height, bust, waist, hips, min_days, max_days, status, is_sample, created_at, updated_at, listing_images(id, url, thumb_url, position)';
@@ -142,10 +144,12 @@ const dressDesc = (l) => short([`${dressTitle(l)}, ${ils(l.price_event)} לאי�
 const files = new Map();
 const HEAD = /<!--page-->[\s\S]*?<!--\/page-->/;
 if (!HEAD.test(shell) || !shell.includes('<div id="root"></div>')) throw new Error('index.html changed: the page part was not found');
+const SOON = 'נפתח בקרוב.';
+const inGoogle = (p) => !p.noindex && (open || !!closedBodies[p.path]);
 function page({ url, title, desc = PAGES[0].desc, image, noindex, facts, body, data }) {
   const head = [
     `<title>${esc(title)}</title>`,
-    (!open || noindex) && '<meta name="robots" content="noindex" />',
+    noindex && '<meta name="robots" content="noindex" />',
     `<meta name="description" content="${esc(desc)}" />`,
     `<link rel="canonical" href="${esc(SITE + url)}" />`,
     `<meta property="og:type" content="${image ? 'product' : 'website'}" />`,
@@ -157,14 +161,12 @@ function page({ url, title, desc = PAGES[0].desc, image, noindex, facts, body, d
     ...(image ? [] : ['<meta property="og:image:width" content="1200" />', '<meta property="og:image:height" content="630" />', '<meta property="og:image:alt" content="הלוגו של LiDress Showroom" />']),
     '<meta property="og:locale" content="he_IL" />',
     '<meta name="twitter:card" content="summary_large_image" />',
-    open && facts?.length && `<script type="application/ld+json">${inScript({ '@context': 'https://schema.org', '@graph': facts })}</script>`,
-    open && data && `<script type="application/json" id="page-data">${inScript({ path: url, ...data })}</script>`,
+    facts?.length && `<script type="application/ld+json">${inScript({ '@context': 'https://schema.org', '@graph': facts })}</script>`,
+    data && `<script type="application/json" id="page-data">${inScript({ path: url, ...data })}</script>`,
   ].filter(Boolean).join('\n    ');
   let html = shell.replace(HEAD, () => head);
-  if (open) {
-    html = html.replace('<html ', '<html data-site="open" ');
-    if (body) html = html.replace('<div id="root"></div>', () => `<div id="root">${body}</div>`);
-  }
+  html = html.replace('<html ', `<html data-site="${open ? 'open' : 'closed'}" `);
+  if (body) html = html.replace('<div id="root"></div>', () => `<div id="root">${body}</div>`);
   return html;
 }
 const fileOf = (url) => (url === '/' ? 'index.html' : `${url.slice(1)}.html`);
@@ -176,10 +178,10 @@ const forPage = (p) => {
   return f ? listings.filter((l) => matches(l, f)).slice(0, 8) : null;
 };
 for (const p of PAGES) {
-  const list = forPage(p);
+  const list = open ? forPage(p) : null, show = inGoogle(p);
   files.set(fileOf(p.path), page({
-    url: p.path, title: fullTitle(p.title), desc: p.desc, noindex: p.noindex, facts: p.noindex ? null : pageFacts(p, list),
-    body: list ? withDresses(bodies[p.path], list) : bodies[p.path], data: list?.length ? { listings: list } : null,
+    url: p.path, title: fullTitle(p.title), desc: p.desc && (open ? p.desc : `${SOON} ${p.desc}`), noindex: !show, facts: show ? pageFacts(p, list) : null,
+    body: !open ? closedBodies[p.path] : list ? withDresses(bodies[p.path], list) : bodies[p.path], data: list?.length ? { listings: list } : null,
   }));
 }
 for (const url of APP_PATHS) files.set(fileOf(url), page({ url, title: fullTitle(), noindex: true }));
@@ -191,20 +193,20 @@ if (open) {
   }
 }
 
-const shown = open ? PAGES.filter((p) => !p.noindex) : [];
-if (open) {
+const shown = PAGES.filter(inGoogle);
+if (shown.length) {
   files.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${[
     ...shown.map((p) => `<url><loc>${SITE}${p.path}</loc></url>`),
     ...listings.map((l) => `<url><loc>${SITE}/d/${esc(l.id)}</loc><lastmod>${esc(String(l.updated_at || l.created_at).slice(0, 10))}</lastmod>${pics(l).slice(0, 5).map((x) => `<image:image><image:loc>${esc(abs(x.url))}</image:loc></image:image>`).join('')}</url>`),
   ].join('\n')}\n</urlset>\n`);
   files.set('llms.txt', [
-    '# LiDress Showroom', '', `> ${PAGES[0].desc}`, '',
+    '# LiDress Showroom', '', `> ${PAGES[0].desc}`, '', ...(open ? [] : ['האתר עוד לא פתוח לקהל: כרגע מופיע בו מסך "בשיפוצים", ואי אפשר עדיין להזמין או לפרסם שמלה. נפתח בקרוב.', '']),
     '## עמודים', ...shown.map((p) => `- [${p.name || p.title}](${SITE}${p.path}): ${p.desc}`), '',
     '## שאלות ותשובות', ...questions['/faq'].map(([q, a]) => `- **${q}** ${a}`), '',
     `תמיכה: ${SUPPORT_EMAIL}`, `יצירת קשר: ${CONTACT_EMAIL}`, '',
   ].join('\n'));
 }
-files.set('robots.txt', ['User-agent: *', 'Disallow: /preview/', ...(open ? ['', `Sitemap: ${SITE}/sitemap.xml`] : []), ''].join('\n'));
+files.set('robots.txt', ['User-agent: *', 'Disallow: /preview/', ...(shown.length ? ['', `Sitemap: ${SITE}/sitemap.xml`] : []), ''].join('\n'));
 files.set('seo-state.json', JSON.stringify({ open, listings }));
 
 // Write only what changed, and take away what is no longer there.
@@ -223,5 +225,5 @@ for (const f of [...(fs.existsSync(path.join(dir, 'd')) ? fs.readdirSync(path.jo
   changed.push(f);
 }
 const publicUrls = new Set([...shown.map((p) => p.path), ...listings.map((l) => `/d/${l.id}`)]);
-if (changedFile) fs.writeFileSync(changedFile, open ? changed.filter((f) => f.startsWith('d/') || publicUrls.has(urlOf(f))).map((f) => SITE + urlOf(f)).join('\n') : '');
+if (changedFile) fs.writeFileSync(changedFile, changed.filter((f) => f.startsWith('d/') || publicUrls.has(urlOf(f))).map((f) => SITE + urlOf(f)).join('\n'));
 console.log(`${open ? 'open' : 'closed'}: ${files.size} files, ${listings.length} dresses, ${changed.length} changed`);

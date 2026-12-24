@@ -31,7 +31,7 @@ export default function CookieNotice() {
   );
 }
 
-// In the footer: change the answer at any time.
+// In the footer, and at the bottom of the "under construction" pages: change the answer at any time.
 export function CookieLink() {
   if (!measuring) return null;
   return <button type="button" className="sitefoot-btn" onClick={() => window.dispatchEvent(new Event(OPEN))}><Icon name="cookie" size={18} />{t('העדפות עוגיות')}</button>;
