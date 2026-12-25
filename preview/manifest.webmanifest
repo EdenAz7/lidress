@@ -1,0 +1,16 @@
+{
+  "name": "LiDress Showroom",
+  "short_name": "LiDress",
+  "description": "השכרת שמלות בין נשים בישראל",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF0F1",
+  "theme_color": "#782345",
+  "icons": [
+    { "src": "brand/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "brand/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
