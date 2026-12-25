@@ -26,10 +26,14 @@ function campaign() {
 function load() {
   if (window.dataLayer) return;
   window.dataLayer = [];
-  gtag('js', new Date());
+  // Google's script starts at 'js' and knows only what was said before it. Said later, it also counts the first page
+  // by itself: every visit had one page twice (12/2026), and with its full address.
+  const quiet = { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false };
   gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+  gtag('set', quiet);
   gtag('set', now);
-  gtag('config', GA_ID, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false });
+  gtag('js', new Date());
+  gtag('config', GA_ID, quiet);
   const s = document.createElement('script');
   s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID;
   document.head.appendChild(s);

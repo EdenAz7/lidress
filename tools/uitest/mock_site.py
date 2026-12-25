@@ -755,6 +755,8 @@ async def cookie_checks(new_context, base):
     check('asked again from the footer', await box.count() == 1 and await p.evaluate("document.activeElement.className") == 'cookies')
     await box.get_by_role('button', name='מאשרת').click(); await p.wait_for_timeout(200)
     v = await p.evaluate(views); check('yes: the page on the screen is counted', len(asked) == 1 and 'id=G-TEST000000' in asked[0] and [x['page_location'] for x in v] == [base], v)
+    order = await p.evaluate("(window.dataLayer || []).map((x) => x[0] + (x[1]?.send_page_view === false ? ' quiet' : x[1]?.page_location ? ' page' : ''))")
+    check('every setting comes before the start, or Google counts the first page twice', order[:order.index('js') + 1] == ['consent', 'set quiet', 'set page', 'js'], order)
     check('focus goes back to the footer', await p.evaluate("document.activeElement.className") == 'sitefoot-btn')
     await p.evaluate("document.cookie = '_ga=1; path=/'; document.cookie = '_ga_TEST=1; path=/'")
     await p.get_by_role('button', name='העדפות עוגיות').click(); await box.get_by_role('button', name='לא, תודה').click()

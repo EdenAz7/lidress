@@ -167,6 +167,9 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   device and can be changed in the footer). It counts page views only. The "under construction" screen asks and counts
   too, and there the page names start with "בשיפוצים", so the two can be told apart. Ids of orders and people, unsubscribe codes, the
   admin and searches are never sent: `cleanPath()` decides, so a new private address must be added there.
+- In `load()` every `set` must come before `gtag('js')`. Until 2026-12-25 they came after it, so Google's script also
+  counted the first page of every visit by itself: views from 22 to 25/12/2026 are too high (visitors are right). The
+  sign of it in the page report: names that end with "· LiDress", which our code never sends.
 - In Google's settings of the data stream "Enhanced measurement" must stay off: it would count each page twice and
   send the full addresses by itself.
 - The privacy text has to mention it before the opening (the lawyer's draft, chapters 5 and 8).
