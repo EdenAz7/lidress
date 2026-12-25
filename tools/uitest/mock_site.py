@@ -654,6 +654,8 @@ async def seo_checks(b, base):
     # closed: Google gets the general pages with what a visitor sees on them, and nothing else
     files = {os.path.relpath(os.path.join(d, f), DIST): open(os.path.join(d, f), encoding='utf8').read() for d, _, fs in os.walk(DIST) for f in fs if f.endswith('.html')}
     listed = re.findall(r'<loc>https://li-dress.com/([^<]*)</loc>', open(DIST + '/sitemap.xml', encoding='utf8').read())
+    owner = 'google04f540404f012e5c.html'   # Google's proof that Eden owns the site (Search Console): not a page
+    check('the ownership file for Google is there', files.pop(owner, None) == 'google-site-verification: ' + owner)
     early = {(x or 'index') + '.html' for x in listed}
     check('closed: which pages are for Google', len(early) == 12 and {'index.html', 'how.html', 'faq.html', 'lend.html', 'rent/evening.html'} <= early and all(('content="noindex"' in x) == (f not in early) for f, x in files.items()), sorted(early))
     check('closed: the others are empty', len(files) > 25 and all('<div id="root"></div>' in x and 'ld+json' not in x for f, x in files.items() if f not in early), f'{len(files)} files')

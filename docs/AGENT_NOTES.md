@@ -150,6 +150,8 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   `data-site="open"` or `"closed"` on <html> tells SiteGate what to show at once, before the server answers.
 - After a deploy that changes what Google should read, run the workflow by hand with `announce`: it sends the whole site
   map to Bing and its partners (IndexNow). A run that finds nothing new tells nobody.
+- Google Search Console: the property https://li-dress.com/ is in Eden's own Google account, and
+  public/google04f540404f012e5c.html proves the ownership (not a secret). Deleting that file ends the access.
 - Supabase can't be reached from Claude's cloud computer, so deploy.sh uses what the live site knew last
   (seo-state.json on gh-pages) and the next run of the workflow corrects it.
 - Names and descriptions: `src/lib/seo.js` (a new public page needs a line there; other routes go in TITLES). The
