@@ -57,7 +57,7 @@
 
 ## הקמה
 1. פרויקט חדש ב-Supabase. ב-SQL Editor להריץ לפי הסדר: `supabase/schema.sql`, `supabase/admin.sql` (ממשק ניהול) `supabase/sizes.sql` (כמה מידות לשמלה ושלושה סוגי אירוע), `supabase/site.sql` (מצב שיפוצים עם קוד כניסה), `supabase/features.sql` (התראות, קוד מסירה, תמונות, דירוגים, ימי עסקים, שושבינה, באנר), `supabase/email.sql` (מיילים), `supabase/more.sql` (שפה, צ׳אטים ותמונות בצ׳אט, התראות דחיפה, פניות שירות, מחיקת שמלה), ואז `supabase/extras.sql` (תיאום מסירה והחזרה, תזכורות אוטומטיות, סיבת ביטול, דיווח על בעיה, הגדרות התראות, היקפים בס״מ, שמלות אהובות, עדיפות לפניות), ואחריו `supabase/commitments.sql` (התחייבות לתשלום דרך האתר), אחריו `supabase/launch.sql` (יומן תקלות, תיעוד הסכמה לדיוור וקישור הסרה, משך השכרה, תמונות קטנות, תמונה בפנייה), אחריו `supabase/quality.sql` (תיקוני ה-QA: הסתרת פרטי קשר גם בטקסט של שמלה, מחיקה אמיתית של תמונות, רשימת המיילים האחרונים בניהול), אחריו `supabase/polish.sql` (השכרה של שישי ושבת בלבד, תרגום הבאנר), אחריו `supabase/contact.sql` (סוגי הפניות של טופס יצירת הקשר), אחריו `supabase/start_day.sql` (חסימת ביטול של הזמנה ששולמה מיום תחילת ההשכרה), אחריו `supabase/lateness.sql` (מחיר ליום איחור, בקשת איחור, 2 ימי עסקים בין הזמנות), `supabase/questions.sql` (שאלה למשכירה לפני בקשה, מדידה לפני ההשכרה), ולבסוף `supabase/trial.sql` (הזמנה גם לאותו יום, 48 שעות לתשובה, מחיר עד 1,500 ₪).
-2. Authentication → Sign In / Providers → Email: לכבות "Confirm email" לתקופת הבדיקות.
+2. Authentication → Sign In / Providers → Email: לכבות "Confirm email" לתקופת הבדיקות. לפני הפתיחה מדליקים, לפי ההסבר ב-`docs/AGENT_NOTES.md`.
 3. למלא ב-`src/config.js` את כתובת הפרויקט ואת ה-publishable key.
 4. `npm install` ואז `npm run dev` לפיתוח, או `npm run build` לבנייה לתיקייה `dist`.
 

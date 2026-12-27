@@ -299,6 +299,11 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   Its link is `/reset?token_hash={{ .TokenHash }}&type=recovery`, which `Reset.jsx` accepts on any device. The default link
   (`{{ .ConfirmationURL }}`) works only in the browser that asked, because Auth uses PKCE.
   The Resend account with the domain is edenaz31@gmail.com's; its key "lidress" is the one send-email uses.
+- Confirming the email at sign-up: Eden decided on 2026-12-27 that it is on from the opening, and turned on only AFTER the trial.
+  The site is ready for both states: `ConfirmMail.jsx` (the waiting screen in `Login.jsx`) and `Confirm.jsx` (`/confirm?token_hash=…&type=email`),
+  tested by `UITEST_ONLY=confirm`. To turn it on: copy `supabase/auth/confirmation.html` to Authentication → Emails → Templates → Confirm signup
+  (subject: אישור המייל שלך ב-LiDress), raise the limit of auth emails (30 an hour by default), then switch on "Confirm email" in
+  Sign In / Providers → Email, and sign up once with a real address. Accounts made while it was off stay confirmed.
 - On a phone `:hover` stays after a tap, so a hover style must not hide the chosen state (it happened to the end day in the calendar).
 - `supabase.rpc(...)` / query builders are lazy: without `await` or `.then()` nothing is sent.
 - PostgREST embeds of profiles from listings must name the FK: `owner:profiles!listings_owner_id_fkey(...)`.

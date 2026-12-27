@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { TopBar, ErrorBox } from '../components/ui.jsx';
 import TermsLink from '../components/TermsLink.jsx';
+import ConfirmMail, { rememberNext } from '../components/ConfirmMail.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { CITIES, cleanPhone, safeNext, validPhone } from '../lib/format.js';
@@ -33,6 +34,7 @@ export default function Login() {
   const [err, setErr] = useState(params.get('failed') === 'google' ? t("הכניסה עם Google לא הושלמה. אפשר לנסות שוב.") : '');
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
+  const [waiting, setWaiting] = useState(null);   // the email still has to be confirmed: { email, sent }
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
   async function submit(e) {
@@ -65,13 +67,31 @@ export default function Login() {
           },
         });
     setBusy(false);
+    if (res.error && /not confirmed/i.test(res.error.message)) { rememberNext(next); return setWaiting({ email: f.email.trim(), sent: false }); }
     if (res.error) return setErr(errorText(res.error));
-    if (!res.data.session) return setInfo(t("נשלח אלייך מייל לאישור החשבון. אחרי האישור אפשר להתחבר."));
+    if (!res.data.session) {
+      // with email confirmation on, Supabase answers "sent" for an address that already has an account, with no identities
+      if (res.data.user?.identities?.length === 0) return setErr(t("כבר יש חשבון עם המייל הזה. אפשר להתחבר."));
+      rememberNext(next);
+      return setWaiting({ email: f.email.trim(), sent: true });
+    }
     nav(next, { replace: true });
   }
 
   const change = (m) => { setMode(m); setErr(''); setInfo(''); };
   if (user) return <Navigate to={next} replace />;
+  if (waiting) {
+    return (
+      <>
+        <TopBar title={t("אישור המייל")} to="/" />
+        <main className="page pad stack18">
+          <img src={import.meta.env.BASE_URL + 'brand/logo_full.png'} alt="LiDress Showroom" className="login-logo" />
+          <ConfirmMail {...waiting} returnUrl={RETURN_URL} onBack={() => setWaiting(null)}
+            onDone={async () => (await supabase.auth.signInWithPassword({ email: waiting.email, password: f.password })).error} />
+        </main>
+      </>
+    );
+  }
 
   return (
     <>

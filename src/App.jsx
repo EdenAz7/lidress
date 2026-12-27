@@ -20,6 +20,7 @@ import Notifications from './pages/Notifications.jsx';
 import PublicProfile from './pages/PublicProfile.jsx';
 import Welcome from './pages/Welcome.jsx';
 import Reset from './pages/Reset.jsx';
+import Confirm from './pages/Confirm.jsx';
 import GetApp from './pages/GetApp.jsx';
 import Chats from './pages/Chats.jsx';
 import Question from './pages/Question.jsx';
@@ -112,6 +113,7 @@ function Site() {
         <Route path="/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
         <Route path="/welcome" element={<Welcome />} />
         <Route path="/reset" element={<Reset />} />
+        <Route path="/confirm" element={<Confirm />} />
         <Route path="/app" element={<GetApp />} />
         <Route path="/chats" element={<RequireAuth><Chats /></RequireAuth>} />
         <Route path="/q/:id" element={<RequireAuth><Question /></RequireAuth>} />
