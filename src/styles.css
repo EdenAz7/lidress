@@ -325,6 +325,17 @@ img { display: block; max-width: 100%; }
 /* catalog extras */
 .sortbox select { height: 38px; border: 1.5px solid var(--border); border-radius: 19px; padding: 0 12px; background: #fff; font-size: 14px; font-weight: 600; }
 .fchip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; border: none; background: var(--pastel); color: var(--bordeaux); font-size: 13px; font-weight: 600; cursor: pointer; }
+/* the cities in the filter: a button that opens a list with a search */
+.pick { display: flex; align-items: center; gap: 8px; width: 100%; height: 50px; border: 1.5px solid var(--border); border-radius: 14px; padding: 0 14px; background: #fff; font-size: 16px; text-align: start; cursor: pointer; }
+.pick .grow { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pick svg { flex-shrink: 0; }
+.pick[aria-expanded="true"] svg { transform: rotate(180deg); }
+.pick-box { display: flex; flex-direction: column; gap: 8px; }
+.pick-box .searchbox { flex: none; height: 44px; }
+.pick-box .searchbox input { font-size: 16px; }
+.pick-list { height: 232px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px; }
+.pick-list .check { align-items: center; min-height: 44px; font-size: 16px; }
+.pick-list .check input { margin: 0; }
 .tag-strong { background: var(--powder); color: var(--bordeaux); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 
 /* ratings */
@@ -351,6 +362,9 @@ img { display: block; max-width: 100%; }
 .clean-badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; padding: 2px 8px; border-radius: 6px; border: 1px solid #CFE3D7; background: var(--green-bg); color: var(--green); font-size: 12px; font-weight: 600; }
 .deck-info .clean-badge { margin-top: 4px; }
 .swipe-filters { width: 100%; max-width: 360px; }
+/* one row that slides, so that many choices don't push the dress down */
+.swipe-filters .wrap8 { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.swipe-filters .fchip { flex-shrink: 0; }
 
 /* editable home banner (1600x600): same 8:3 shape and proportions on every screen.
    No min-height: with aspect-ratio some phones (Safari) turned it into a min-width and the banner grew wider than the screen. */

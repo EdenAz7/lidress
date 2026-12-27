@@ -5,6 +5,9 @@ export const LISTING_FIELDS = 'id, owner_id, title, description, category, size,
 
 const like = (v) => `%${String(v).replace(/[%,()*]/g, ' ').trim()}%`;
 
+// One value or a list of them: a dress that has any of them stays. Nothing chosen = all the dresses.
+const among = (query, column, v) => (v?.length ? query.in(column, [].concat(v)) : query);
+
 // Catalog search. Returns one page (PAGE_SIZE) and whether there are more.
 export const PAGE_SIZE = 24;
 export async function fetchListings({ category, sizes, city, min, max, q, ids, excludeOwner, colors, length, sleeve, condition, modest, cleaning,
@@ -15,16 +18,16 @@ export async function fetchListings({ category, sizes, city, min, max, q, ids, e
   else if (sort === 'price_desc') query = query.order('price_event', { ascending: false }).order('created_at', { ascending: false });
   else query = query.order('created_at', { ascending: false });
   query = query.range(page * size, page * size + size - 1);
-  if (category) query = query.eq('category', category);
+  query = among(query, 'category', category);
   if (sizes?.length) query = query.overlaps('sizes', sizes);
-  if (city) query = query.eq('city', city);
+  query = among(query, 'city', city);
   if (min) query = query.gte('price_event', Number(min));
   if (max) query = query.lte('price_event', Number(max));
-  if (length) query = query.eq('length', length);
-  if (sleeve) query = query.eq('sleeve', sleeve);
-  if (condition) query = query.eq('condition', condition);
+  query = among(query, 'length', length);
+  query = among(query, 'sleeve', sleeve);
+  query = among(query, 'condition', condition);
   if (modest) query = query.eq('modest', true);
-  if (cleaning) query = query.eq('cleaning', cleaning);
+  query = among(query, 'cleaning', cleaning);
   if (height) query = query.gte('model_height', Number(height) - 5).lte('model_height', Number(height) + 5);
   // free text and colors are each an "or"; when both are set they are joined with "and"
   const ors = [];

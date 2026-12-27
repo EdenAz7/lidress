@@ -10,7 +10,7 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, quality, gallery, seo, cookies, tour or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, quality, gallery, filters, seo, cookies, tour or pages. Empty = all of them
 # Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -460,6 +460,72 @@ async def launch_checks(b, base):
     await p.goto(base + '404.html'); await shot(p, 'dt_404'); await c.close()
 
 # The photos of a dress: arrows and arrow keys on a computer, a swipe on a phone, in both directions of reading.
+# Any number of values in every filter, in the catalog and in Swipe. The dresses here are filtered as the real server does it.
+async def filter_checks(b, base):
+    def check(name, ok, extra=''): print('filters', name, 'OK' if ok else 'FAIL', extra)
+    def dress(n, city, cat, **kw): return {**LISTINGS[0], 'id': f'00000000-0000-0000-0000-0000000001{n:02d}', 'title': f'שמלה {n}', 'city': city, 'category': cat, 'sleeve': 'ללא', **kw}
+    ROWS = [dress(1, 'רמת גן', 'ערב', length='מיני', color='שחור', sizes=['36']), dress(2, 'תל אביב-יפו', 'כלה', length='מידי', sleeve='קצר', color='לבן', sizes=['38']),
+            dress(3, 'חיפה', 'ערב', cleaning='renter', condition='במצב טוב', color='אדום', sizes=['40']), dress(4, 'קריית אתא', 'שושבינה', sleeve='ארוך', condition='חדשה עם תווית', color='שחור', sizes=['36', '42'])]
+    asked = []
+    async def server(route):
+        url = urllib.parse.urlparse(route.request.url); q = urllib.parse.parse_qs(url.query)
+        if url.path != '/rest/v1/listings' or 'id' in q or route.request.method != 'GET': return await handle(route)
+        asked.append(q); rows = ROWS
+        for k in ('city', 'category', 'length', 'sleeve', 'condition', 'cleaning'):
+            for v in q.get(k, []):
+                assert v.startswith('in.(') and v.endswith(')'), v
+                rows = [x for x in rows if x[k] in v[4:-1].replace('"', '').split(',')]
+        for v in q.get('sizes', []): rows = [x for x in rows if set(x['sizes']) & set(v[4:-1].replace('"', '').split(','))]
+        for v in q.get('or', []): rows = [x for x in rows if any(f'%{x["color"]}%' in part for part in v[1:-1].split(','))]
+        await route.fulfill(status=200, content_type='application/json', body=json.dumps(rows, ensure_ascii=False), headers={'access-control-allow-origin': '*'})
+    async def fresh(vp, lang, path):
+        c = await b.new_context(viewport={'width': vp[0], 'height': vp[1]}, has_touch=vp[0] < 500)
+        await c.route('https://test.supabase.co/**', server); await c.route('wss://test.supabase.co/**', lambda r: r.abort())
+        p = await c.new_page(); p.on('pageerror', lambda e: check('no page error', False, str(e))); await p.goto(base + 'robots.txt')
+        await p.evaluate(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', '{lang}')")
+        await p.goto(base + path); await p.wait_for_timeout(900); return c, p
+    async def shown(p, *want):   # the dresses on the page, by their numbers
+        await p.wait_for_timeout(350); got = sorted(int(x.split('שמלה ')[1].split()[0]) for x in await p.locator('.lcard').all_inner_texts()); return got == sorted(want), got
+    kinds = {'he': ('ערב', 'כלה', 'הכל', 'עיר לאיסוף', 'שרוול', 'קצר', 'ארוך', 'הצגת תוצאות', 'איפוס'), 'en': ('Evening', 'Bridal', 'All', 'Pickup city', 'Sleeve', 'Short', 'Long', 'Show results', 'Reset')}
+    for (vp, lang) in (((390, 844), 'he'), ((1366, 860), 'he'), ((390, 844), 'en')):
+        name = f'{lang}_{"phone" if vp[0] < 500 else "desktop"}'
+        evening, bridal, all_, city, sleeve, short, long_, go, clear = kinds[lang]
+        c, p = await fresh(vp, lang, 'catalog'); row = p.locator('.chips-row')
+        check(f'{name} all the dresses', *await shown(p, 1, 2, 3, 4))
+        await row.get_by_role('button', name=evening, exact=True).click(); check(f'{name} one event type', *await shown(p, 1, 3))
+        await row.get_by_role('button', name=bridal, exact=True).click(); check(f'{name} two event types', *await shown(p, 1, 2, 3)); await shot(p, f'{name}_filters_types')
+        await row.get_by_role('button', name=all_, exact=True).click(); check(f'{name} back to all the types', *await shown(p, 1, 2, 3, 4))
+        await p.locator('.catbar .round-btn').click(); sheet = p.locator('.sheet'); await sheet.wait_for(); await shot(p, f'{name}_filters_sheet')
+        pick = sheet.get_by_role('group', name=city); await pick.locator('.pick').click(); await p.wait_for_timeout(200)
+        check(f'{name} the list of cities opens in view', await p.evaluate("(() => { const a = document.querySelector('.pick-list').getBoundingClientRect(), b = document.querySelector('.sheet-body').getBoundingClientRect(); return a.top >= b.top && a.bottom <= b.bottom + 1; })()"))
+        await pick.get_by_role('checkbox', name='רמת גן').check(); await pick.get_by_role('searchbox').fill('קרית א'); await p.wait_for_timeout(100)
+        check(f'{name} search with another spelling', await pick.get_by_role('checkbox').count() == 2, await pick.locator('.pick-list').inner_text())
+        await pick.get_by_role('checkbox', name='קריית אתא').check(); await pick.get_by_role('searchbox').fill('תל אביב יפו'); await pick.get_by_role('checkbox').check(); await shot(p, f'{name}_filters_cities')
+        await pick.get_by_role('searchbox').fill('פריז'); check(f'{name} no such city', await pick.get_by_role('checkbox').count() == 0 and await pick.locator('[role=status]').count() == 1)
+        check(f'{name} the chosen cities are written', await pick.locator('.pick').inner_text() == 'רמת גן, קריית אתא, תל אביב-יפו', await pick.locator('.pick').inner_text())
+        await pick.locator('.pick').click(); await pick.locator('.pick').click(); first = [await x.inner_text() for x in (await pick.locator('.pick-list label').all())[:3]]; check(f'{name} the chosen cities come first', first == ['רמת גן', 'קריית אתא', 'תל אביב-יפו'], first)
+        await sheet.get_by_role('button', name=go).click(); check(f'{name} three cities', *await shown(p, 1, 2, 4))
+        check(f'{name} a chip for each city, counted once', await p.locator('.fchip').count() == 3 and await p.locator('.dot-count').first.inner_text() == '1'); await shot(p, f'{name}_filters_chips')
+        await p.reload(); await p.wait_for_timeout(600); check(f'{name} kept in the address', *await shown(p, 1, 2, 4))
+        await p.locator('.fchip').first.click(); check(f'{name} one city taken out', *await shown(p, 2, 4))
+        await p.locator('.catbar .round-btn').click(); sl = sheet.get_by_role('group', name=sleeve, exact=True)
+        await sl.get_by_role('button', name=short, exact=True).click(); await sl.get_by_role('button', name=long_, exact=True).click(); await shot(p, f'{name}_filters_sleeves')
+        await sheet.get_by_role('button', name=go).click(); check(f'{name} two cities and two sleeves', *await shown(p, 2, 4))
+        await p.locator('.catbar .round-btn').click(); await sheet.get_by_role('button', name=clear, exact=True).click(); check(f'{name} reset', await sheet.locator('.pick-list').count() == 0 and await sheet.locator('.pill.sq.on').count() == 0)
+        await sheet.get_by_role('button', name=go).click(); check(f'{name} all again', *await shown(p, 1, 2, 3, 4)); await c.close()
+    # every filter that is a list, with two values, and an old link that had one
+    for link, want in (('cat=ערב,שושבינה', (1, 3, 4)), ('sizes=38,40', (2, 3)), ('colors=לבן,אדום', (2, 3)), ('length=מיני,מידי', (1, 2)), ('sleeve=קצר,ארוך', (2, 4)), ('condition=במצב טוב,חדשה עם תווית', (3, 4)),
+                       ('cleaning=included,renter', (1, 2, 3, 4)), ('cleaning=renter', (3,)), ('city=חיפה', (3,)), ('city=,חיפה,,חיפה,', (3,)), ('city=חיפה,רמת גן&cat=ערב&length=מיני', (1,))):
+        c, p = await fresh((390, 844), 'he', 'catalog?' + urllib.parse.quote(link, safe='=&,')); check('link ' + link, *await shown(p, *want)); await c.close()
+    # Swipe has the event types inside the window
+    c, p = await fresh((390, 844), 'he', 'swipe'); await p.locator('.topbar .round-btn').click(); sheet = p.locator('.sheet'); await sheet.wait_for()
+    for v in ('כלה', 'שושבינה'): await sheet.get_by_role('group', name='סוג אירוע').get_by_role('button', name=v, exact=True).click()
+    for v in ('36', '38', '40', '42'): await sheet.get_by_role('button', name=v, exact=True).click()
+    await shot(p, 'he_phone_filters_swipe_sheet'); await sheet.get_by_role('button', name='הצגת תוצאות').click(); await p.locator('.deck-card').wait_for(); await p.wait_for_timeout(300)
+    seen = await p.locator('.deck-info strong').inner_text(); await p.locator('.sw-skip').click(); await p.wait_for_timeout(200)
+    check('swipe with two event types', [seen, await p.locator('.deck-info strong').inner_text()] == ['שמלה 2', 'שמלה 4'], asked[-1].get('category')); await shot(p, 'he_phone_filters_swipe')
+    check('swipe: the chips stay in one row', (await p.locator('.swipe-filters').bounding_box())['height'] < 40); await c.close()
+
 async def gallery_checks(b, base):
     def check(name, ok, extra=''): print('gallery', name, 'OK' if ok else 'FAIL', extra)
     d = LISTINGS[0]; before = d['listing_images']
@@ -917,6 +983,7 @@ async def main():
         if ONLY == 'seo': await seo_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launchdb': await launch_db_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'quality': await quality_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
+        if ONLY == 'filters': await filter_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'gallery': await gallery_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launch': await launch_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'commit':   # only the commitment checks (faster while working on them)
@@ -951,7 +1018,7 @@ async def main():
         await shot(pg, 'he_a11y')
         print('a11y classes', await pg.evaluate("document.documentElement.className"))
         await pg.get_by_role('button', name='איפוס הגדרות').click(); await pg.keyboard.press('Escape')
-        if ONLY != 'pages': await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await quality_checks(b, base); await gallery_checks(b, base); await seo_checks(b, base)
+        if ONLY != 'pages': await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await quality_checks(b, base); await gallery_checks(b, base); await filter_checks(b, base); await seo_checks(b, base)
         # bookings: arranging a time, cancelling with a reason, reporting a problem, late return
         async def go(route_, name, wait=1100):
             await pg.goto(base + route_); await pg.wait_for_timeout(wait); await pg.screenshot(path=f'{OUT}/{name}.png', full_page=True)

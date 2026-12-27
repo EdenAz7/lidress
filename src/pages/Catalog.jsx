@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { BottomNav, ListingCard, Loader, ErrorBox, Empty } from '../components/ui.jsx';
-import { useFilters, fetchFiltered, ActiveFilters, FilterButton, FilterSheet } from '../components/Filters.jsx';
+import { useFilters, fetchFiltered, ActiveFilters, Choices, FilterButton, FilterSheet } from '../components/Filters.jsx';
 import { PAGE_SIZE } from '../lib/api.js';
 import { errorText } from '../lib/supabase.js';
 import { CATEGORIES, SORTS } from '../lib/format.js';
@@ -57,13 +57,7 @@ export default function Catalog() {
           </label>
           <FilterButton active={active} onClick={() => setOpen(true)} />
         </div>
-        <div className="chips-row" role="tablist" aria-label={t("סוג אירוע")}>
-          {['', ...CATEGORIES].map((c) => (
-            <button key={c || 'all'} type="button" role="tab" aria-selected={f.cat === c} className={`pill ${f.cat === c ? 'on' : ''}`} onClick={() => update({ cat: c })}>
-              {c ? t(c) : t("הכל")}
-            </button>
-          ))}
-        </div>
+        <Choices className="chips-row" role="group" aria-label={t("סוג אירוע")} options={CATEGORIES} value={f.cat} onChange={(cat) => update({ cat })} withAll />
       </header>
       <main className="page wide pad stack12">
         <h1 className="sr-only">{t("קטלוג שמלות להשכרה")}</h1>

@@ -35,6 +35,9 @@ in the masculine. The site speaks to its users in the feminine.
   cookie question waits). It starts by itself once: on the device without an account; with an account once in all, saved in
   the user's own metadata (`auth.updateUser({ data: { tour_seen: true } })`, so no table or migration). Device and account
   teach each other, and before showing it to a signed-in woman the server is asked, because her session may be an hour old.
+- Filters (Filters.jsx, the catalog and Swipe): every filter that is a list takes any number of values (Eden, 2026-12-27).
+  Within a filter one match is enough, between filters all must match. In the address the values are joined with commas,
+  so a value may never contain one; links with a single value still work. `fetchListings()` takes one value or a list.
 - Page files, Google and AI engines: see section 5b. `index.html` is only the mold; its `<!--page-->` part is rewritten.
 - `src/pages/*` public pages; `src/pages/admin/*` the admin (Hebrew only, `dir="rtl"`); `src/components/*`;
   `src/lib/*` (supabase, auth, api, format, notifications, push, install, i18n, admin).
@@ -195,7 +198,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
   the screenshots (/tmp/mockdist_open is the site once it is open, from tools/uitest/open.json.
-  UITEST_ONLY=signup | commit | launch | launchdb | quality | gallery | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour). Run the parts side by side, each with
+  UITEST_ONLY=signup | commit | launch | launchdb | quality | gallery | filters | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour). Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Icon from './Icon.jsx';
 import { ErrorBox, Sheet } from './ui.jsx';
@@ -9,9 +9,11 @@ import { t } from '../lib/i18n.js';
 
 // The same filters in the catalog and in Swipe: everything the owner fills in when she publishes.
 // They live in the page address, so "back" keeps them and a filtered link can be shared.
-const LIST_KEYS = ['sizes', 'colors'];
+// A list takes any number of values: a dress with one of them is shown. In the address they are joined with commas.
+const LIST_KEYS = ['cat', 'sizes', 'colors', 'city', 'length', 'sleeve', 'condition', 'cleaning'];
 const KEYS = ['q', 'cat', 'sizes', 'colors', 'city', 'min', 'max', 'start', 'end', 'length', 'sleeve', 'condition', 'modest', 'cleaning', 'height', 'sort'];
-export const EMPTY_FILTERS = { sizes: [], colors: [], city: '', min: '', max: '', start: '', end: '', length: '', sleeve: '', condition: '', modest: '', cleaning: '', height: '' };
+export const EMPTY_FILTERS = { cat: [], sizes: [], colors: [], city: [], min: '', max: '', start: '', end: '', length: [], sleeve: [], condition: [], modest: '', cleaning: [], height: '' };
+const CLEANING = { included: t("ניקוי כלול במחיר"), renter: t("אני מנקה (+{0} ימים חינם)", [CLEANING_FREE_DAYS]) };
 
 function readParams(params) {
   const f = {};
@@ -20,7 +22,7 @@ function readParams(params) {
     // the address can be typed or cut by hand: what isn't a number or a date is left out
     if (['min', 'max', 'height'].includes(k)) v = v.replace(/\D/g, '').slice(0, 5);
     if (['start', 'end'].includes(k) && !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v)) v = '';
-    f[k] = LIST_KEYS.includes(k) ? (v ? v.split(',') : []) : v;
+    f[k] = LIST_KEYS.includes(k) ? [...new Set(v.split(',').filter(Boolean))] : v;
   }
   if (!f.start || !f.end || f.end < f.start) f.start = f.end = '';
   return f;
@@ -39,8 +41,9 @@ export function useFilters() {
   const f = useMemo(() => readParams(params), [params]);
   const update = (patch) => setParams(toParams({ ...f, ...patch }), { replace: true });
   const reset = () => setParams({}, { replace: true });
-  const active = (f.sizes.length ? 1 : 0) + (f.colors.length ? 1 : 0) + (f.city ? 1 : 0) + (f.min || f.max ? 1 : 0) + (f.start ? 1 : 0)
-    + (f.length ? 1 : 0) + (f.sleeve ? 1 : 0) + (f.condition ? 1 : 0) + (f.modest ? 1 : 0) + (f.cleaning ? 1 : 0) + (f.height ? 1 : 0);
+  // the event type isn't counted: the catalog shows it in a row of its own
+  const active = LIST_KEYS.filter((k) => k !== 'cat' && f[k].length).length
+    + (f.min || f.max ? 1 : 0) + (f.start ? 1 : 0) + (f.modest ? 1 : 0) + (f.height ? 1 : 0);
   return { f, update, reset, active, key: params.toString() };
 }
 
@@ -59,20 +62,24 @@ export async function fetchFiltered(f, { page = 0, limit, excludeOwner } = {}) {
   });
 }
 
-// Small removable chips that show which filters are on.
+// Adds the value to the list, or takes it out.
+const toggled = (list, v) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+
+// Small removable chips that show which filters are on: one for each chosen value.
 export function ActiveFilters({ f, update }) {
   const chips = [];
   const add = (show, label, patch) => show && chips.push([label, patch]);
-  add(f.sizes.length, t("מידה {0}", [f.sizes.join(', ')]), { sizes: [] });
-  add(f.colors.length, f.colors.map((c) => t(c)).join(', '), { colors: [] });
-  add(f.city, f.city, { city: '' });
+  const each = (k, label) => f[k].forEach((v) => chips.push([label(v), { [k]: toggled(f[k], v) }]));
+  each('sizes', (v) => (/^[\dA-Z]+$/.test(v) ? t("מידה {0}", [v]) : t(v)));
+  each('colors', (v) => t(v));
+  each('city', (v) => v);
   add(f.min || f.max, `${f.min || 0}–${f.max || '∞'} ₪`, { min: '', max: '' });
   add(f.start, t("פנויה בתאריכים"), { start: '', end: '' });
-  add(f.length, t(f.length), { length: '' });
-  add(f.sleeve, t("שרוול {0}", [t(f.sleeve)]), { sleeve: '' });
-  add(f.condition, t(f.condition), { condition: '' });
+  each('length', (v) => t(v));
+  each('sleeve', (v) => t("שרוול {0}", [t(v)]));
+  each('condition', (v) => t(v));
   add(f.modest, t("צנוע"), { modest: '' });
-  add(f.cleaning, f.cleaning === 'included' ? t("ניקוי כלול") : t("ניקוי עליי"), { cleaning: '' });
+  each('cleaning', (v) => (v === 'included' ? t("ניקוי כלול") : t("ניקוי עליי")));
   add(f.height, t("צולמה על גובה {0}±5", [f.height]), { height: '' });
   if (!chips.length) return null;
   return (
@@ -93,12 +100,63 @@ export function FilterButton({ active, onClick }) {
   );
 }
 
+// A row of choices, any number of them. withAll adds "all", which is on while nothing is chosen and clears the row.
+export function Choices({ options, value, onChange, withAll, label = t, className = 'wrap8', square, ...rest }) {
+  const pill = (key, on, text, onClick) => (
+    <button key={key} type="button" aria-pressed={on} className={`pill ${square ? 'sq ' : ''}${on ? 'on' : ''}`} onClick={onClick}>{text}</button>
+  );
+  return (
+    <div className={className} {...rest}>
+      {withAll && pill('all', !value.length, t("הכל"), () => onChange([]))}
+      {options.map((v) => pill(v, value.includes(v), label(v), () => onChange(toggled(value, v))))}
+    </div>
+  );
+}
+
+// "קרית" finds "קריית", "תקוה" finds "תקווה", and a hyphen is like a space.
+const plain = (s) => s.replace(/יי/g, 'י').replace(/וו/g, 'ו').replace(/[-־"'׳״\s]+/g, ' ').trim();
+
+// The list of cities is long, so it opens on a tap and has a search of its own. The chosen ones come first,
+// in the order they had when it was opened, so that a row never moves under the finger.
+function CityPicker({ value, onChange }) {
+  const [order, setOrder] = useState(null);      // null = closed
+  const [q, setQ] = useState('');
+  const id = useId();
+  const box = useRef(null);
+  useEffect(() => { if (order) box.current?.scrollIntoView({ block: 'nearest' }); }, [order]);
+  const shown = order?.filter((c) => plain(c).includes(plain(q))) || [];
+  return (
+    <fieldset className="fs" ref={box}>
+      <legend>{t("עיר לאיסוף")}</legend>
+      <button type="button" className="pick" aria-expanded={!!order} aria-controls={id}
+        onClick={() => { setQ(''); setOrder(order ? null : [...value, ...CITIES.filter((c) => !value.includes(c))]); }}>
+        <span className="grow">{value.length ? value.join(', ') : t("כל הערים")}</span><Icon name="down" size={20} />
+      </button>
+      {order && (
+        <div className="pick-box" id={id}>
+          <label className="searchbox">
+            <Icon name="search" size={18} />
+            <input type="search" aria-label={t("חיפוש עיר")} placeholder={t("חיפוש עיר")} value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+          <div className="pick-list">
+            {shown.map((c) => (
+              <label key={c} className="check"><input type="checkbox" checked={value.includes(c)} onChange={() => onChange(toggled(value, c))} /><span>{c}</span></label>
+            ))}
+            {!shown.length && <p className="muted small" role="status">{t("לא מצאנו עיר בשם הזה.")}</p>}
+          </div>
+          {value.length > 0 && <button type="button" className="btn-link" onClick={() => onChange([])}>{t("חזרה לכל הערים")}</button>}
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
 // The filter sheet. showCategory adds the event-type choice (Swipe has no category chips row).
 export function FilterSheet({ open, onClose, f, onApply, showCategory = false }) {
   const [d, setD] = useState({ ...EMPTY_FILTERS, ...f });
   useEffect(() => { if (open) setD({ ...EMPTY_FILTERS, ...f }); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const toggle = (k, v) => setD({ ...d, [k]: d[k].includes(v) ? d[k].filter((x) => x !== v) : [...d[k], v] });
+  const list = (k) => ({ value: d[k], onChange: (v) => setD({ ...d, [k]: v }) });
   const minStart = addDays(todayIL(), 2);
   const dateErr = d.start && d.end && d.end < d.start ? t("תאריך ההחזרה לפני תאריך האירוע.")
     : d.start && d.start < minStart ? t("אפשר להזמין החל מ-{0}.", [fmtDay(minStart)]) : '';
@@ -109,27 +167,20 @@ export function FilterSheet({ open, onClose, f, onApply, showCategory = false })
   return (
     <Sheet open={open} title={t("סינון")} onClose={onClose}
       footer={<>
-        <button type="button" className="btn btn-outline" onClick={() => setD({ ...EMPTY_FILTERS, cat: showCategory ? '' : d.cat })}>{t("איפוס")}</button>
+        <button type="button" className="btn btn-outline" onClick={() => setD({ ...EMPTY_FILTERS, cat: showCategory ? [] : d.cat })}>{t("איפוס")}</button>
         <button type="button" className="btn btn-primary grow" disabled={!!dateErr || !!priceErr || !!heightErr || !d.start !== !d.end}
           onClick={() => { onApply(d); onClose(); }}>{t("הצגת תוצאות")}</button>
       </>}>
+      <p className="hint" style={{ margin: 0 }}>{t("אפשר לבחור כמה אפשרויות יחד.")}</p>
       {showCategory && (
         <fieldset className="fs">
           <legend>{t("סוג אירוע")}</legend>
-          <div className="wrap8">
-            {['', ...CATEGORIES].map((c) => (
-              <button key={c || 'all'} type="button" aria-pressed={(d.cat || '') === c} className={`pill ${(d.cat || '') === c ? 'on' : ''}`} onClick={() => setD({ ...d, cat: c })}>{c ? t(c) : t("הכל")}</button>
-            ))}
-          </div>
+          <Choices options={CATEGORIES} {...list('cat')} withAll />
         </fieldset>
       )}
       <fieldset className="fs">
         <legend>{t("מידה")}</legend>
-        <div className="wrap8">
-          {SIZES.map((s) => (
-            <button key={s} type="button" aria-pressed={d.sizes.includes(s)} className={`pill sq ${d.sizes.includes(s) ? 'on' : ''}`} onClick={() => toggle('sizes', s)}>{t(s)}</button>
-          ))}
-        </div>
+        <Choices options={SIZES} {...list('sizes')} square />
       </fieldset>
       <fieldset className="fs">
         <legend>{t("תאריכי האירוע")}</legend>
@@ -149,28 +200,16 @@ export function FilterSheet({ open, onClose, f, onApply, showCategory = false })
       </fieldset>
       <fieldset className="fs">
         <legend>{t("ניקוי")}</legend>
-        <div className="wrap8">
-          {[['', t("הכל")], ['included', t("ניקוי כלול במחיר")], ['renter', t("אני מנקה (+{0} ימים חינם)", [CLEANING_FREE_DAYS])]].map(([v, t]) => (
-            <button key={v || 'all'} type="button" aria-pressed={d.cleaning === v} className={`pill ${d.cleaning === v ? 'on' : ''}`} onClick={() => setD({ ...d, cleaning: v })}>{t}</button>
-          ))}
-        </div>
+        <Choices options={Object.keys(CLEANING)} {...list('cleaning')} label={(v) => CLEANING[v]} withAll />
       </fieldset>
       <fieldset className="fs">
         <legend>{t("אורך")}</legend>
-        <div className="wrap8">
-          {['', ...LENGTHS].map((v) => (
-            <button key={v || 'all'} type="button" aria-pressed={d.length === v} className={`pill ${d.length === v ? 'on' : ''}`} onClick={() => setD({ ...d, length: v })}>{v ? t(v) : t("הכל")}</button>
-          ))}
-        </div>
+        <Choices options={LENGTHS} {...list('length')} withAll />
       </fieldset>
       <label className="check"><input type="checkbox" checked={!!d.modest} onChange={(e) => setD({ ...d, modest: e.target.checked ? '1' : '' })} /><span>{t("רק שמלות בסגנון צנוע")}</span></label>
       <fieldset className="fs">
         <legend>{t("צבע")}</legend>
-        <div className="wrap8">
-          {COLORS.map((c) => (
-            <button key={c} type="button" aria-pressed={d.colors.includes(c)} className={`pill ${d.colors.includes(c) ? 'on' : ''}`} onClick={() => toggle('colors', c)}>{t(c)}</button>
-          ))}
-        </div>
+        <Choices options={COLORS} {...list('colors')} />
       </fieldset>
       <fieldset className="fs">
         <legend>{t("הגובה שלי")}</legend>
@@ -180,24 +219,15 @@ export function FilterSheet({ open, onClose, f, onApply, showCategory = false })
         </label>
         <ErrorBox>{heightErr}</ErrorBox>
       </fieldset>
-      <div className="grid2 gap10">
-        <label className="field">{t("שרוול")}
-          <select value={d.sleeve} onChange={(e) => setD({ ...d, sleeve: e.target.value })}>
-            <option value="">{t("הכל")}</option>{SLEEVES.map((c) => <option key={c} value={c}>{t(c)}</option>)}
-          </select>
-        </label>
-        <label className="field">{t("מצב השמלה")}
-          <select value={d.condition} onChange={(e) => setD({ ...d, condition: e.target.value })}>
-            <option value="">{t("הכל")}</option>{CONDITIONS.map((c) => <option key={c} value={c}>{t(c)}</option>)}
-          </select>
-        </label>
-      </div>
-      <label className="field">{t("עיר לאיסוף")}
-        <select value={d.city} onChange={(e) => setD({ ...d, city: e.target.value })}>
-          <option value="">{t("כל הערים")}</option>
-          {CITIES.map((c) => <option key={c}>{c}</option>)}
-        </select>
-      </label>
+      <fieldset className="fs">
+        <legend>{t("שרוול")}</legend>
+        <Choices options={SLEEVES} {...list('sleeve')} withAll />
+      </fieldset>
+      <fieldset className="fs">
+        <legend>{t("מצב השמלה")}</legend>
+        <Choices options={CONDITIONS} {...list('condition')} withAll />
+      </fieldset>
+      <CityPicker {...list('city')} />
     </Sheet>
   );
 }

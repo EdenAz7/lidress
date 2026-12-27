@@ -1237,5 +1237,9 @@
 "לאשר שקיבלת את השמלה": "Confirm you got the dress",
 "לתמונה הקודמת": "Previous photo",
 "לתמונה הבאה": "Next photo",
-"תמונה {0} מתוך {1}": "Photo {0} of {1}"
+"תמונה {0} מתוך {1}": "Photo {0} of {1}",
+"חיפוש עיר": "Search for a city",
+"לא מצאנו עיר בשם הזה.": "We couldn't find a city with that name.",
+"חזרה לכל הערים": "Back to all cities",
+"אפשר לבחור כמה אפשרויות יחד.": "You can choose several options at once."
 }
