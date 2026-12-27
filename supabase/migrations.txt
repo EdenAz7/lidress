@@ -16,3 +16,6 @@ start_day.sql
 lateness.sql
 questions.sql
 trial.sql
+two_step.sql
+corrections.sql
+categories.sql

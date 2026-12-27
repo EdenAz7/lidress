@@ -19,6 +19,7 @@ declare
   i int;
 begin
   step := 'create users';
+  update public.site_settings set two_step_required = false;   -- the second step is checked in selftest_two_step.sql
   uids := array[m, s, f, k, o, b, x];
   for i in 1..7 loop
   update public.commitment_texts set active = false;   -- checked in selftest_commitments.sql
