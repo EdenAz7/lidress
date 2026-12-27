@@ -81,7 +81,7 @@ function Template({ t, saved, onSaved }) {   // saved = what the last save said;
         <div className="email-preview" aria-label="תצוגה מקדימה">
           <span className="muted small">תצוגה מקדימה, עם ערכים לדוגמה</span>
           <div className="email-mock" dir={ltr ? 'ltr' : 'rtl'}>
-            <div className="email-mock-head"><img src={import.meta.env.BASE_URL + 'brand/logo_word.png'} alt="LiDress" /></div>
+            <div className="email-mock-head"><img src={import.meta.env.BASE_URL + 'brand/mail_head.png'} alt="LiDress" /></div>
             <div className="email-mock-body">
               <strong>{sample(val('subject') || (ltr ? t.subject : ''))}</strong>
               {sample(val('body') || (ltr ? t.body : '')).split(/\n+/).map((p, i) => <p key={i}>{p}</p>)}
