@@ -99,7 +99,8 @@ export default function Settings() {
 
         <section className="stack10">
           <h2 className="h2">{t("חשבון")}</h2>
-          <p className="muted small" style={{ margin: 0 }}>{t("את מחוברת עם")} <span dir="ltr">{user.email}</span></p>
+          <p className="muted small" style={{ margin: 0 }}>{t("את מחוברת עם")} <span dir="ltr">{user.email}</span>. {t("המייל מזהה את החשבון שלך, ולכן אי אפשר לשנות אותו.")}</p>
+          <PasswordChange email={user.email} />
           <Link to="/terms" className="link-strong">{t("תנאי שימוש ופרטיות")}</Link>
           {code
             ? <p className="okbox" role="status">{t("הבקשה התקבלה, ומספר המעקב שלה {0}. הצוות יחזור אלייך במייל.", [code])}</p>
@@ -109,6 +110,29 @@ export default function Settings() {
       </main>
       <Confirm open={ask} title={t("לבקש למחוק את החשבון?")} text={t("הבקשה נשלחת לצוות LiDress. החשבון לא נמחק מיד: הצוות יבדוק את הבקשה ויחזור אלייך במייל.")}
         confirmLabel={t("שליחת הבקשה")} busy={busy} onConfirm={requestDeletion} onCancel={() => setAsk(false)} />
+    </>
+  );
+}
+
+// Her email is the account's fixed name, and only the password can be changed: through the same emailed link as
+// "forgot password", so whoever finds the phone open can't change it.
+function PasswordChange({ email }) {
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [err, setErr] = useState('');
+  async function send() {
+    setErr(''); setBusy(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + import.meta.env.BASE_URL });
+    setBusy(false);
+    if (error) return setErr(errorText(error));
+    setSent(true);
+  }
+  return (
+    <>
+      {sent
+        ? <p className="okbox" role="status">{t("שלחנו לך מייל עם קישור לבחירת סיסמה חדשה. כדאי לבדוק גם בספאם.")}</p>
+        : <button type="button" className="btn btn-outline btn-sm" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={send}>{busy ? t("רגע…") : t("שינוי סיסמה")}</button>}
+      <ErrorBox>{err}</ErrorBox>
     </>
   );
 }

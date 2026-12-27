@@ -1056,7 +1056,7 @@ async def confirm_checks(b, base):
         def out(status, body): return route.fulfill(status=status, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(body))
         fresh_user = {**SESSION['user'], 'identities': [] if server['known'] else [{'id': 'x', 'provider': 'email'}]}
         if path.endswith('/signup'): return await out(200, fresh_user)   # no session: the email has to be confirmed first
-        if path.endswith('/resend'): return await out(200, {})
+        if path.endswith('/resend') or path.endswith('/recover'): return await out(200, {})
         if path.endswith('/token'): return await (out(200, SESSION) if server['confirmed'] else out(400, {'code': 400, 'error_code': 'email_not_confirmed', 'msg': 'Email not confirmed'}))
         if path.endswith('/verify'):
             good = 'good' in (r.post_data or ''); server['confirmed'] = server['confirmed'] or good
@@ -1093,6 +1093,16 @@ async def confirm_checks(b, base):
     await p.locator('.confirm-mail').wait_for(); await shot(p, 'he_390_confirm_login'); one = await p.locator('.confirm-mail .btn').count(); await p.locator('.confirm-mail .btn-primary').click(); await p.locator('.confirm-mail .okbox').wait_for()
     check('signing in before confirming', one == 1 and any(x.startswith('resend') for x in seen) and await p.locator('.confirm-mail .btn').count() == 2)
     await p.locator('.confirm-mail .btn-link').click(); check('back to the form', await p.locator('input[type=email]').input_value() == 'maya@example.com'); await c.close()
+    # the link opened in a clean browser, behind the renovation screen: the site's code first, and then it confirms as usual
+    server.update(confirmed=False); c, p = await fresh(); await p.evaluate("localStorage.removeItem('lidress_access_code')"); await p.goto(base + 'confirm?token_hash=good&type=email')
+    await p.locator('.gate-link').click(); before = server['confirmed']; await p.locator('.gate-form input').fill('300100'); await p.keyboard.press('Enter'); await p.locator('.okbox').wait_for()
+    check('clean browser behind the gate', not before and server['confirmed'] and 'token_hash' not in p.url); await c.close()
+    # the account in the settings: the email can't be changed, and the password is changed through a link by email
+    for lang, vp in (('he', (390, 844)), ('en', (390, 844)), ('fr', (390, 844)), ('he', (1366, 860))):
+        seen.clear(); c, p = await fresh(vp, lang); await p.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})"); await p.goto(base + 'settings')
+        part = p.locator('main section').last; await part.locator('.btn-outline').scroll_into_view_if_needed(); await p.wait_for_timeout(300); await shot(p, f'{lang}_{vp[0]}_settings_password'); fields = await part.locator('input').count()
+        await part.locator('.btn-outline').click(); await part.locator('.okbox').wait_for(); asked = [x for x in seen if x.startswith('recover')]; words = await part.inner_text()
+        check(f'change password {lang} {vp[0]}', fields == 0 and len(asked) == 1 and SESSION['user']['email'] in asked[0] and await part.locator('.btn-outline').count() == 0 and (lang == 'he' or not re.search('[\\u0590-\\u05FF]', words)) and await p.evaluate('document.documentElement.scrollWidth - innerWidth') <= 0, asked); await c.close()
     # a link that was used or expired, a page opened with no link, and the page for somebody who is signed in
     c, p = await fresh(); await p.goto(base + 'confirm?token_hash=bad&type=email'); await p.locator('.errbox').wait_for(); await shot(p, 'he_390_confirm_bad'); await p.locator('main a.btn-primary').click(); await p.locator('input[type=email]').wait_for(); check('used link', path_of(p) == '/login')
     await p.goto(base + 'confirm'); await p.locator('.errbox').wait_for(); check('no link', True)

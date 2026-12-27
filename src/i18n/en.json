@@ -1363,5 +1363,8 @@
 "את כבר מחוברת, אין צורך לאשר שוב.": "You're already signed in, no need to confirm again.",
 "הקישור לא עובד: הוא פג, או שכבר לחצת עליו.": "The link doesn't work: it has expired, or you already used it.",
 "כבר אישרת? פשוט להתחבר. אם לא, אחרי ניסיון כניסה אפשר לבקש מייל חדש.": "Already confirmed? Just sign in. If not, try to sign in and you can ask for a new email.",
-"לכניסה": "Sign in"
+"לכניסה": "Sign in",
+"המייל מזהה את החשבון שלך, ולכן אי אפשר לשנות אותו.": "Your email identifies your account, so it can't be changed.",
+"שלחנו לך מייל עם קישור לבחירת סיסמה חדשה. כדאי לבדוק גם בספאם.": "We sent you an email with a link to choose a new password. Check your spam folder too.",
+"שינוי סיסמה": "Change password"
 }

@@ -1363,5 +1363,8 @@
 "את כבר מחוברת, אין צורך לאשר שוב.": "Vous êtes déjà connectée, inutile de confirmer à nouveau.",
 "הקישור לא עובד: הוא פג, או שכבר לחצת עליו.": "Le lien ne fonctionne pas : il a expiré ou a déjà été utilisé.",
 "כבר אישרת? פשוט להתחבר. אם לא, אחרי ניסיון כניסה אפשר לבקש מייל חדש.": "Déjà confirmé ? Connectez-vous simplement. Sinon, essayez de vous connecter et vous pourrez demander un nouvel e-mail.",
-"לכניסה": "Se connecter"
+"לכניסה": "Se connecter",
+"המייל מזהה את החשבון שלך, ולכן אי אפשר לשנות אותו.": "Votre e-mail identifie votre compte, il n'est donc pas modifiable.",
+"שלחנו לך מייל עם קישור לבחירת סיסמה חדשה. כדאי לבדוק גם בספאם.": "Nous vous avons envoyé un e-mail avec un lien pour choisir un nouveau mot de passe. Vérifiez aussi les spams.",
+"שינוי סיסמה": "Changer le mot de passe"
 }
