@@ -22,6 +22,7 @@ import Welcome from './pages/Welcome.jsx';
 import Reset from './pages/Reset.jsx';
 import GetApp from './pages/GetApp.jsx';
 import Chats from './pages/Chats.jsx';
+import Question from './pages/Question.jsx';
 import Support from './pages/Support.jsx';
 import Faq from './pages/Faq.jsx';
 import Settings from './pages/Settings.jsx';
@@ -113,6 +114,7 @@ function Site() {
         <Route path="/reset" element={<Reset />} />
         <Route path="/app" element={<GetApp />} />
         <Route path="/chats" element={<RequireAuth><Chats /></RequireAuth>} />
+        <Route path="/q/:id" element={<RequireAuth><Question /></RequireAuth>} />
         <Route path="/support" element={<Support key="support" />} />
         <Route path="/contact" element={<Support key="contact" contact />} />
         <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />

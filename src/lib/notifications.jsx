@@ -43,7 +43,7 @@ export function NotificationsProvider({ children }) {
   }, [items, markRead]);
 
   const unread = items.filter((n) => !n.read_at).length;
-  const unreadChats = items.filter((n) => !n.read_at && (n.kind === 'chat' || n.kind === 'staff')).length;
+  const unreadChats = items.filter((n) => !n.read_at && ['chat', 'question', 'staff'].includes(n.kind)).length;
   return <NotifCtx.Provider value={{ items, unread, unreadChats, ready, markRead, markRental, reload: load }}>{children}</NotifCtx.Provider>;
 }
 
@@ -53,7 +53,7 @@ export function useNotifications() {
 
 export const NOTIF_ICON = {
   request: 'calendar', approved: 'check', declined: 'close', expired: 'clock', paid: 'card', cancelled: 'close',
-  handed_over: 'dress', returned: 'hanger', completed: 'check', disputed: 'shield', chat: 'chat', staff: 'info', review: 'star',
+  handed_over: 'dress', returned: 'hanger', completed: 'check', disputed: 'shield', chat: 'chat', question: 'chat', staff: 'info', review: 'star',
   listing_deleted: 'trash', meeting: 'pin', reminder_reply: 'clock', reminder_pay: 'clock', reminder_pickup: 'clock', reminder_return: 'clock', late: 'clock',
   delay_request: 'clock', delay_approved: 'check', delay_declined: 'close',
 };
@@ -73,7 +73,7 @@ const TEXT = {
     returned: (m) => [`${m.other ?? 'The renter'} returned the dress`, `You have 48 hours to check ${m.dress ?? 'the dress'} and confirm it is fine, or report a problem.`],
     completed: (m) => ['Rental completed', m.role === 'owner' ? `You can rate ${m.other ?? 'the renter'}.` : `How was it? You can rate ${m.other ?? 'the owner'} and the dress.`],
     disputed: (m) => ['A review was opened', `The LiDress team is looking into the booking of ${m.dress ?? 'the dress'} and will get back to you.`],
-    meeting: (m) => [m.event === 'confirmed' ? `${m.stage === 'return' ? 'Return' : 'Handover'} time agreed` : `Suggested ${m.stage === 'return' ? 'return' : 'handover'} time`, `${m.other ?? 'The other side'} ${m.event === 'confirmed' ? 'confirmed' : 'suggests'}: ${m.when ?? ''}, ${m.place ?? ''}`],
+    meeting: (m) => [m.event === 'confirmed' ? `${m.stage === 'return' ? 'Return' : m.stage === 'fitting' ? 'Try-on' : 'Handover'} time agreed` : `Suggested ${m.stage === 'return' ? 'return' : m.stage === 'fitting' ? 'try-on' : 'handover'} time`, `${m.other ?? 'The other side'} ${m.event === 'confirmed' ? 'confirmed' : 'suggests'}: ${m.when ?? ''}, ${m.place ?? ''}`],
     reminder_reply: (m) => ['A request is waiting for your reply', `The request for ${m.dress ?? 'your dress'} will expire soon if you do not reply.`],
     reminder_pay: (m) => ['Little time left to pay', `If you do not pay in time, the booking of ${m.dress ?? 'the dress'} will expire.`],
     reminder_pickup: (m) => ['The rental is starting', `The handover of ${m.dress ?? 'the dress'} is coming up. Make sure you agreed on a time and place.`],
@@ -82,6 +82,7 @@ const TEXT = {
     delay_approved: (m) => ['The delay was approved', `${m.other ?? 'The owner'} approved returning ${m.dress ?? 'the dress'} by ${m.new ?? 'the later date'}. Until then it does not count as late.`],
     delay_declined: (m) => ['The delay was not approved', `${m.other ?? 'The owner'} did not approve the delay. ${m.dress ?? 'The dress'} is still due on ${m.old ?? 'the agreed date'}.`],
     late: (m) => ['The return is late', m.role === 'owner' ? `${m.dress ?? 'The dress'} is not marked as returned yet. Write to the renter in the chat or report a problem.` : `The return date of ${m.dress ?? 'the dress'} has passed. Please arrange the return soon.`],
+    question: (m, n) => [m.role === 'owner' ? `${m.other ?? 'Someone'} asked about ${m.dress ?? 'your dress'}` : `${m.other ?? 'The owner'} answered about ${m.dress ?? 'the dress'}`, n.body],
     chat: (m, n) => [`New message from ${m.other ?? 'LiDress'}`, n.body === '📷 תמונה' ? '📷 Photo' : n.body],
     staff: (m, n) => ['Message from the LiDress team', n.body],
     review: (m, n) => ['You got a new rating', n.body],
@@ -100,7 +101,7 @@ const TEXT = {
     returned: (m) => [`${m.other ?? 'La locataire'} a rendu la robe`, `Vous avez 48 heures pour vérifier ${m.dress ?? 'la robe'} et confirmer qu'elle est en bon état, ou signaler un problème.`],
     completed: (m) => ['Location terminée', m.role === 'owner' ? `Vous pouvez noter ${m.other ?? 'la locataire'}.` : `Comment ça s'est passé ? Vous pouvez noter ${m.other ?? 'la propriétaire'} et la robe.`],
     disputed: (m) => ['Une vérification est ouverte', `L'équipe LiDress examine la réservation de ${m.dress ?? 'la robe'} et reviendra vers vous.`],
-    meeting: (m) => [m.event === 'confirmed' ? `Rendez-vous de ${m.stage === 'return' ? 'retour' : 'remise'} fixé` : `Proposition pour ${m.stage === 'return' ? 'le retour' : 'la remise'}`, `${m.other ?? "L'autre partie"} ${m.event === 'confirmed' ? 'a confirmé' : 'propose'} : ${m.when ?? ''}, ${m.place ?? ''}`],
+    meeting: (m) => [m.event === 'confirmed' ? `Rendez-vous ${m.stage === 'return' ? 'de retour' : m.stage === 'fitting' ? "d'essayage" : 'de remise'} fixé` : `Proposition pour ${m.stage === 'return' ? 'le retour' : m.stage === 'fitting' ? "l'essayage" : 'la remise'}`, `${m.other ?? "L'autre partie"} ${m.event === 'confirmed' ? 'a confirmé' : 'propose'} : ${m.when ?? ''}, ${m.place ?? ''}`],
     reminder_reply: (m) => ['Une demande attend votre réponse', `La demande pour ${m.dress ?? 'votre robe'} expirera bientôt sans réponse de votre part.`],
     reminder_pay: (m) => ['Il reste peu de temps pour payer', `Sans paiement à temps, la réservation de ${m.dress ?? 'la robe'} expirera.`],
     reminder_pickup: (m) => ['La location commence', `La remise de ${m.dress ?? 'la robe'} approche. Vérifiez que l'heure et le lieu sont fixés.`],
@@ -109,6 +110,7 @@ const TEXT = {
     delay_approved: (m) => ['Le retard est accepté', `${m.other ?? 'La propriétaire'} accepte que vous rendiez ${m.dress ?? 'la robe'} jusqu'au ${m.new ?? '…'}. D'ici là, ce n'est pas un retard.`],
     delay_declined: (m) => ["Le retard n'est pas accepté", `${m.other ?? 'La propriétaire'} n'a pas accepté le retard. ${m.dress ?? 'La robe'} est toujours à rendre le ${m.old ?? '…'}.`],
     late: (m) => ['Le retour est en retard', m.role === 'owner' ? `${m.dress ?? 'La robe'} n'est pas encore indiquée comme rendue. Écrivez à la locataire dans le chat ou signalez un problème.` : `La date de retour de ${m.dress ?? 'la robe'} est passée. Organisez le retour rapidement.`],
+    question: (m, n) => [m.role === 'owner' ? `${m.other ?? "Quelqu'un"} a une question sur ${m.dress ?? 'votre robe'}` : `${m.other ?? 'La propriétaire'} a répondu au sujet de ${m.dress ?? 'la robe'}`, n.body],
     chat: (m, n) => [`Nouveau message de ${m.other ?? 'LiDress'}`, n.body === '📷 תמונה' ? '📷 Photo' : n.body],
     staff: (m, n) => ["Message de l'équipe LiDress", n.body],
     review: (m, n) => ['Vous avez reçu une nouvelle note', n.body],

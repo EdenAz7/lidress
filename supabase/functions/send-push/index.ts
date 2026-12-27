@@ -32,7 +32,7 @@ const T: Record<string, Record<string, (m: Meta) => [string, string]>> = {
     returned: (m) => [`${m.other ?? "The renter"} returned the dress`, `You have 48 hours to check ${m.dress ?? "the dress"}.`],
     completed: () => ["Rental completed", "You can now leave a rating."],
     disputed: (m) => ["A review was opened", `The LiDress team is looking into ${m.dress ?? "the booking"}.`],
-    meeting: (m) => [m.event === 'confirmed' ? `${m.stage === 'return' ? 'Return' : 'Handover'} time agreed` : `Suggested ${m.stage === 'return' ? 'return' : 'handover'} time`, `${m.other ?? 'The other side'} ${m.event === 'confirmed' ? 'confirmed' : 'suggests'}: ${m.when ?? ''}, ${m.place ?? ''}`],
+    meeting: (m) => [m.event === 'confirmed' ? `${m.stage === 'return' ? 'Return' : m.stage === 'fitting' ? 'Try-on' : 'Handover'} time agreed` : `Suggested ${m.stage === 'return' ? 'return' : m.stage === 'fitting' ? 'try-on' : 'handover'} time`, `${m.other ?? 'The other side'} ${m.event === 'confirmed' ? 'confirmed' : 'suggests'}: ${m.when ?? ''}, ${m.place ?? ''}`],
     reminder_reply: (m) => ['A request is waiting for your reply', `The request for ${m.dress ?? 'your dress'} will expire soon if you do not reply.`],
     reminder_pay: (m) => ['Little time left to pay', `If you do not pay in time, the booking of ${m.dress ?? 'the dress'} will expire.`],
     reminder_pickup: (m) => ['The rental is starting', `The handover of ${m.dress ?? 'the dress'} is coming up. Make sure you agreed on a time and place.`],
@@ -41,6 +41,7 @@ const T: Record<string, Record<string, (m: Meta) => [string, string]>> = {
     delay_approved: (m) => ["The delay was approved", `${m.other ?? "The owner"} approved returning ${m.dress ?? "the dress"} by ${m.new ?? "the later date"}. Until then it does not count as late.`],
     delay_declined: (m) => ["The delay was not approved", `${m.other ?? "The owner"} did not approve the delay. ${m.dress ?? "The dress"} is still due on ${m.old ?? "the agreed date"}.`],
     late: (m) => ['The return is late', m.role === 'owner' ? `${m.dress ?? 'The dress'} is not marked as returned yet. Write to the renter in the chat or report a problem.` : `The return date of ${m.dress ?? 'the dress'} has passed. Please arrange the return soon.`],
+    question: (m) => [m.role === "owner" ? `${m.other ?? "Someone"} asked about ${m.dress ?? "your dress"}` : `${m.other ?? "The owner"} answered about ${m.dress ?? "the dress"}`, ""],
     chat: (m) => [`New message from ${m.other ?? "LiDress"}`, ""],
     staff: () => ["Message from the LiDress team", ""],
     review: () => ["You got a new rating", ""],
@@ -59,7 +60,7 @@ const T: Record<string, Record<string, (m: Meta) => [string, string]>> = {
     returned: (m) => [`${m.other ?? "La locataire"} a rendu la robe`, `Vous avez 48 heures pour vérifier ${m.dress ?? "la robe"}.`],
     completed: () => ["Location terminée", "Vous pouvez maintenant laisser une note."],
     disputed: (m) => ["Une vérification est ouverte", `L'équipe LiDress examine ${m.dress ?? "la réservation"}.`],
-    meeting: (m) => [m.event === 'confirmed' ? `Rendez-vous de ${m.stage === 'return' ? 'retour' : 'remise'} fixé` : `Proposition pour ${m.stage === 'return' ? 'le retour' : 'la remise'}`, `${m.other ?? "L'autre partie"} ${m.event === 'confirmed' ? 'a confirmé' : 'propose'} : ${m.when ?? ''}, ${m.place ?? ''}`],
+    meeting: (m) => [m.event === 'confirmed' ? `Rendez-vous ${m.stage === 'return' ? 'de retour' : m.stage === 'fitting' ? "d'essayage" : 'de remise'} fixé` : `Proposition pour ${m.stage === 'return' ? 'le retour' : m.stage === 'fitting' ? "l'essayage" : 'la remise'}`, `${m.other ?? "L'autre partie"} ${m.event === 'confirmed' ? 'a confirmé' : 'propose'} : ${m.when ?? ''}, ${m.place ?? ''}`],
     reminder_reply: (m) => ['Une demande attend votre réponse', `La demande pour ${m.dress ?? 'votre robe'} expirera bientôt sans réponse de votre part.`],
     reminder_pay: (m) => ['Il reste peu de temps pour payer', `Sans paiement à temps, la réservation de ${m.dress ?? 'la robe'} expirera.`],
     reminder_pickup: (m) => ['La location commence', `La remise de ${m.dress ?? 'la robe'} approche. Vérifiez que l'heure et le lieu sont fixés.`],
@@ -68,6 +69,7 @@ const T: Record<string, Record<string, (m: Meta) => [string, string]>> = {
     delay_approved: (m) => ["Le retard est accepté", `${m.other ?? "La propriétaire"} accepte que vous rendiez ${m.dress ?? "la robe"} jusqu'au ${m.new ?? "…"}. D'ici là, ce n'est pas un retard.`],
     delay_declined: (m) => ["Le retard n'est pas accepté", `${m.other ?? "La propriétaire"} n'a pas accepté le retard. ${m.dress ?? "La robe"} est toujours à rendre le ${m.old ?? "…"}.`],
     late: (m) => ['Le retour est en retard', m.role === 'owner' ? `${m.dress ?? 'La robe'} n'est pas encore indiquée comme rendue. Écrivez à la locataire dans le chat ou signalez un problème.` : `La date de retour de ${m.dress ?? 'la robe'} est passée. Organisez le retour rapidement.`],
+    question: (m) => [m.role === "owner" ? `${m.other ?? "Quelqu'un"} a une question sur ${m.dress ?? "votre robe"}` : `${m.other ?? "La propriétaire"} a répondu au sujet de ${m.dress ?? "la robe"}`, ""],
     chat: (m) => [`Nouveau message de ${m.other ?? "LiDress"}`, ""],
     staff: () => ["Message de l'équipe LiDress", ""],
     review: () => ["Vous avez reçu une nouvelle note", ""],
@@ -140,12 +142,12 @@ Deno.serve(async (req) => {
       const [t, b] = build((n.meta ?? {}) as Meta);
       title = t;
       // chat and staff messages are shown as written
-      body = ["chat", "staff", "review"].includes(n.kind) ? body : b;
+      body = ["chat", "question", "staff", "review"].includes(n.kind) ? body : b;
     }
     const payload = JSON.stringify({
       title, body,
       url: SITE_URL + "#" + (n.link || "/notifications"),
-      tag: n.rental_id ? `rental-${n.rental_id}` : `n-${n.id}`,
+      tag: n.rental_id ? `rental-${n.rental_id}` : n.kind === "question" ? `q-${n.link}` : `n-${n.id}`,
       lang,
     });
 

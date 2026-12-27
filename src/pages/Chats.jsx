@@ -7,16 +7,17 @@ import { useAuth } from '../lib/auth.jsx';
 import { STATUS, imgUrl, timeAgo } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
-// All the user's conversations: one per rental, newest first, with unread counts.
+// All the user's conversations: one per rental and one per question about a dress, newest first, with unread counts.
 export default function Chats() {
   const { user } = useAuth();
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState('');
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.rpc('my_chats');
-    if (error) { setErr(errorText(error)); setRows([]); return; }
-    setRows(data || []);
+    const [chats, questions] = await Promise.all([supabase.rpc('my_chats'), supabase.rpc('my_questions')]);
+    const error = chats.error || questions.error;
+    setErr(error ? errorText(error) : '');
+    setRows([...(chats.data || []), ...(questions.data || [])].sort((a, b) => new Date(b.last_at) - new Date(a.last_at)));
   }, []);
 
   useEffect(() => {
@@ -35,7 +36,7 @@ export default function Chats() {
         <ErrorBox>{err}</ErrorBox>
         {!rows && !err && <Loader />}
         {rows?.length === 0 && (
-          <Empty icon="chat" title={t('עוד אין שיחות')} text={t('כל בקשת השכרה פותחת צ׳אט עם הצד השני. השיחות יופיעו כאן.')}
+          <Empty icon="chat" title={t('עוד אין שיחות')} text={t('שאלה על שמלה או בקשת השכרה פותחות צ׳אט עם הצד השני. השיחות יופיעו כאן.')}
             action={<Link to="/catalog" className="btn btn-primary">{t('לקטלוג')}</Link>} />
         )}
         <ul className="chatlist">
@@ -45,21 +46,21 @@ export default function Chats() {
               ? c.last_body
               : t('עוד אין הודעות. אפשר לכתוב ל{name}.', { name: c.other_name || '' });
             return (
-              <li key={c.rental_id}>
-                <Link to={`/r/${c.rental_id}#chat`} className={`chatrow ${c.unread ? 'unread' : ''}`}>
+              <li key={c.rental_id || c.question_id}>
+                <Link to={c.question_id ? `/q/${c.question_id}` : `/r/${c.rental_id}#chat`} className={`chatrow ${c.unread ? 'unread' : ''}`}>
                   {c.image ? <img src={imgUrl(c.image)} alt="" className="chat-thumb" /> : <span className="chat-thumb noimg"><Icon name="dress" size={22} /></span>}
                   <span className="stack2 grow minw0">
                     <span className="row between gap8">
                       <strong className="ellipsis">{c.other_name}</strong>
                       <time className="muted small nowrap">{timeAgo(c.last_at)}</time>
                     </span>
-                    <span className="muted small ellipsis">{c.title} · {c.role === 'owner' ? t('השמלה שלך') : t('שכירה')}</span>
+                    <span className="muted small ellipsis">{c.title} · {c.role === 'owner' ? t('השמלה שלך') : c.question_id ? t('שאלה') : t('שכירה')}</span>
                     <span className="row between gap8">
                       <span className={`chat-preview ellipsis ${c.unread ? 'strong' : ''}`}>
                         {c.last_mine && <span className="muted">{t('את:')} </span>}{c.last_kind === 'staff' && <b>{t('צוות LiDress:')} </b>}{preview}
                       </span>
                       {c.unread > 0 ? <span className="dot-count static" aria-label={t('{n} הודעות חדשות', { n: c.unread })}>{c.unread}</span>
-                        : st && <Chip tone={st.tone}>{t(st.label)}</Chip>}
+                        : c.question_id ? <Chip>{t('שאלה')}</Chip> : st && <Chip tone={st.tone}>{t(st.label)}</Chip>}
                     </span>
                   </span>
                 </Link>

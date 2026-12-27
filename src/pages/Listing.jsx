@@ -7,6 +7,7 @@ import ReportSheet from '../components/ReportSheet.jsx';
 import { fetchListing, fetchRating, REVIEW_FIELDS } from '../lib/api.js';
 import { supabase } from '../lib/supabase.js';
 import Avatar from '../components/Avatar.jsx';
+import AskOwner from '../components/AskOwner.jsx';
 import ListingDetails from '../components/ListingDetails.jsx';
 import Review from '../components/Review.jsx';
 import Stars from '../components/Stars.jsx';
@@ -87,6 +88,7 @@ export default function Listing() {
             </div>
             <Icon name="forward" size={18} />
           </Link>
+          {!mine && !l.is_sample && l.status === 'active' && <AskOwner l={l} />}
           {reviews.length > 0 && (
             <section className="stack10" aria-label={t("דירוגים על השמלה")}>
               <h2 className="h2">{t("מה אמרו על השמלה")}</h2>

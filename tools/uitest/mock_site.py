@@ -10,7 +10,7 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, quality, gallery, filters, lateness, seo, cookies, tour or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, quality, gallery, filters, lateness, questions, seo, cookies, tour or pages. Empty = all of them
 # Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -30,6 +30,7 @@ U = '11111111-1111-1111-1111-111111111111'
 O = '22222222-2222-2222-2222-222222222222'
 R = '33333333-3333-3333-3333-333333333333'
 ROLE = {'v': 'manager'}
+RATED = {'v': False}   # True = everyone has ratings
 def listing(i, img, title, hidden=None, sample=False, status='active'):
     return {'id': f'00000000-0000-0000-0000-00000000000{i}', 'owner_id': O, 'title': title, 'description': 'תיאור לדוגמה.',
             'category': 'ערב', 'size': '36', 'sizes': ['36', '38', '40'], 'color': 'ורוד', 'length': 'מקסי', 'condition': 'כמו חדשה', 'price_event': 450,
@@ -75,6 +76,10 @@ REPORTS.append({**REPORTS[0], 'id': 'rep3', 'target_type': 'review', 'target_id'
 DAILY = [{'day': f'2026-11-{d:02d}' if d <= 30 else f'2026-12-{d-30:02d}', 'requests': d % 4, 'gmv': (d * 7919) % 90000} for d in range(15, 45)]
 ERRORS = [{'id': 1, 'fingerprint': 'x', 'kind': 'page', 'message': "Cannot read properties of undefined (reading 'title')", 'stack': 'at Book (assets/Book-abc.js:1:200)', 'page': '/d/:id/book', 'version': 'abc123',
            'user_agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) Instagram 400', 'hits': 7, 'first_at': '2026-12-20T10:00:00Z', 'last_at': '2026-12-22T08:00:00Z', 'fixed_at': None}]
+# questions about a dress, before any booking: one she was asked about her own dress, one she asked
+QUESTIONS = [{'id': 'q1', 'listing_id': MINE['id'], 'owner_id': U, 'asker_id': R, 'title': 'השמלה שלי', 'image': 'samples/d_silver.jpg', 'listing': {'id': MINE['id'], 'status': 'active'}, 'owner': {'first_name': 'עדן', 'city': 'ירושלים'}, 'asker': {'first_name': 'מאיה', 'city': 'חולון'}},
+             {'id': 'q2', 'listing_id': LISTINGS[1]['id'], 'owner_id': O, 'asker_id': U, 'title': 'שמלת ערב נוצצת', 'image': 'samples/d_silver.jpg', 'listing': {'id': LISTINGS[1]['id'], 'status': 'paused'}, 'owner': {'first_name': 'נועה', 'city': 'רמת גן'}, 'asker': {'first_name': 'עדן', 'city': 'ירושלים'}}]
+QUESTION_MSGS = {'q1': [{'id': 'qm1', 'sender_id': R, 'body': 'היי, הבד נמתח?', 'created_at': '2026-12-20T16:00:00Z'}], 'q2': [{'id': 'qm2', 'sender_id': U, 'body': 'מתאימה גם למידה 40?', 'created_at': '2026-12-19T16:00:00Z'}, {'id': 'qm3', 'sender_id': O, 'body': 'כן, היא נמתחת', 'created_at': '2026-12-19T17:00:00Z'}]}
 calls = []
 # The commitment texts come from the migration itself, so the test shows the real wording.
 import re
@@ -136,6 +141,14 @@ async def handle(route):
         if 'start_date' in q: rows = [x for x in rows if x['start_date'] <= q['start_date'][0].split('.', 1)[1]]
         if single and not rows: return await none()
         return await ok(rows[0] if single and rows else rows, n=len(rows))
+    if path == '/rest/v1/questions':
+        rows = pick(QUESTIONS)
+        for k in ('listing_id', 'asker_id'):
+            if k in q: rows = [x for x in rows if x[k] == q[k][0][3:]]
+        if single and not rows: return await none()
+        return await ok(rows[0] if single else rows)
+    if path == '/rest/v1/question_messages':
+        return await ok(QUESTION_MSGS.get(q['question_id'][0][3:], []))
     if path == '/rest/v1/rental_meetings':
         return await ok(MEETINGS.get(q['rental_id'][0][3:], []))
     if path == '/rest/v1/rental_delays':
@@ -219,6 +232,18 @@ async def handle(route):
               {'rental_id': 'r2', 'code': 'LD-10002', 'status': 'paid', 'title': 'שמלת פוקסיה', 'image': 'samples/d_pink.jpg', 'role': 'owner', 'other_id': R, 'other_name': 'מאיה', 'last_body': None, 'last_kind': 'user', 'last_image': True, 'last_mine': False, 'last_at': '2026-12-20T15:50:00Z', 'unread': 2},
               {'rental_id': 'r3', 'code': 'LD-10001', 'status': 'pending', 'title': 'שמלת פוקסיה', 'image': 'samples/d_pink.jpg', 'role': 'owner', 'other_id': R, 'other_name': 'מאיה', 'last_body': None, 'last_kind': None, 'last_image': False, 'last_mine': None, 'last_at': '2026-12-20T14:00:00Z', 'unread': 0},
               {'rental_id': 'r1', 'code': 'LD-10003', 'status': 'disputed', 'title': 'שמלת סאטן שמפניה', 'image': 'samples/d_champ.jpg', 'role': 'renter', 'other_id': O, 'other_name': 'נועה', 'last_body': 'פתחנו בירור. נא לשלוח תמונות של הכתם.', 'last_kind': 'staff', 'last_image': False, 'last_mine': False, 'last_at': '2026-12-19T10:00:00Z', 'unread': 0}])
+        if fn == 'my_questions':
+            return await ok([{'question_id': x['id'], 'listing_id': x['listing_id'], 'title': x['title'], 'image': x['image'], 'role': 'owner' if x['owner_id'] == U else 'renter',
+                              'other_name': x['asker' if x['owner_id'] == U else 'owner']['first_name'], 'last_body': QUESTION_MSGS[x['id']][-1]['body'], 'last_mine': QUESTION_MSGS[x['id']][-1]['sender_id'] == U,
+                              'last_at': QUESTION_MSGS[x['id']][-1]['created_at'], 'unread': 1 if x['id'] == 'q1' else 0} for x in QUESTIONS])
+        if fn in ('ask_question', 'answer_question'):
+            calls.append('ACTION ' + fn + ' ' + (req.post_data or ''))
+            body = json.loads(req.post_data)
+            to = body.get('p_question', 'q2')
+            QUESTION_MSGS[to].append({'id': f'qm{len(calls)}', 'sender_id': U, 'body': body['p_body'], 'created_at': '2026-12-27T10:00:00Z'})
+            return await ok(to)
+        if fn == 'rating_summary':
+            return await ok([{'avg_all': 4.7, 'count_all': 3, 'avg_owner': None, 'count_owner': 0, 'avg_renter': 4.7, 'count_renter': 3}] if RATED['v'] else [])
         if fn == 'popular_listing_ids':
             return await ok([LISTINGS[1]['id'], LISTINGS[0]['id']])
         if fn in ('propose_meeting', 'confirm_meeting', 'cancel_rental', 'open_dispute', 'set_my_notif_prefs'):
@@ -1071,6 +1096,41 @@ async def tour_checks(new_context, base):
     check('no script errors', not bad, bad[:5])
 
 
+async def question_checks(b, base):
+    # a question about a dress: from its page, in the list of chats, and the conversation itself
+    for lang, size in (('he', (390, 844)), ('en', (390, 844)), ('he', (1366, 860))):
+        name = f"q_{lang}_{'desk' if size[0] > 1000 else 'phone'}"
+        ctx = await b.new_context(viewport={'width': size[0], 'height': size[1]}, device_scale_factor=1)
+        await ctx.route('https://test.supabase.co/**', handle); await ctx.route('wss://test.supabase.co/**', lambda r: r.abort())
+        await ctx.add_init_script(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', '{lang}'); localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        pg = await ctx.new_page(); errs = []
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        calls.clear()
+        await pg.goto(base + 'd/' + LISTINGS[0]['id']); await pg.wait_for_timeout(900)
+        btn = pg.locator('main .btn-outline.btn-block'); print(name, 'button:', await btn.inner_text())
+        await btn.scroll_into_view_if_needed(); await shot(pg, name + '_dress'); await btn.click(); await pg.wait_for_timeout(300)
+        await pg.locator('.sheet .btn-primary').click(); print(' empty:', await pg.locator('.sheet [role=alert]').inner_text())
+        await pg.locator('.sheet textarea').fill('הבד נמתח?'); await shot(pg, name + '_ask')
+        await pg.locator('.sheet .btn-primary').click(); await pg.wait_for_timeout(900)
+        print(' asked:', [c for c in calls if c.startswith('ACTION')], 'at', urllib.parse.urlparse(pg.url).path)
+        await pg.locator('#q-input').fill('תודה'); await pg.locator('.chat-form .primary').click(); await pg.wait_for_timeout(500)
+        print(' bubbles:', await pg.locator('.bubble').count(), '| read:', any('mark_question_read' in c for c in calls), '| book link', await pg.locator('main a.btn-primary').count(), '(0: the dress is paused)')
+        await shot(pg, name + '_chat')
+        await pg.goto(base + 'q/q1'); await pg.wait_for_timeout(900)
+        print(' owner side:', (await pg.locator('main section').first.inner_text()).replace('\n', ' | '), '| book link', await pg.locator('main a.btn-primary').count(), '(0)'); await shot(pg, name + '_owner')
+        await pg.goto(base + 'q/none'); await pg.wait_for_timeout(700); print(' missing:', await pg.locator('.empty h2, .empty strong').first.inner_text())
+        await pg.goto(base + 'chats'); await pg.wait_for_timeout(900)
+        print(' chats:', await pg.locator('.chatrow').count(), '(5)', '| questions:', await pg.locator('.chatrow[href^="/q/"]').count(), '(2)'); await shot(pg, name + '_chats')
+        wide = await pg.evaluate('document.documentElement.scrollWidth > innerWidth'); print(' sideways scroll:', wide, '(False) errors:', errs)
+        del QUESTION_MSGS['q2'][2:]
+        await ctx.close()
+    # signed out: the button leads to sign-in and back to the dress with the question open
+    ctx = await b.new_context(viewport={'width': 390, 'height': 844}); await ctx.route('https://test.supabase.co/**', handle)
+    await ctx.add_init_script("localStorage.setItem('lidress_access_code', '300100')")
+    pg = await ctx.new_page(); await pg.goto(base + 'd/' + LISTINGS[0]['id']); await pg.wait_for_timeout(900)
+    await pg.locator('main .btn-outline.btn-block').click(); await pg.wait_for_timeout(400); print('signed out:', urllib.parse.unquote(pg.url.replace(base, '/')))
+    await ctx.close()
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
@@ -1096,6 +1156,7 @@ async def main():
         if ONLY == 'seo': await seo_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launchdb': await launch_db_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'quality': await quality_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
+        if ONLY == 'questions': await question_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'filters': await filter_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'lateness': await lateness_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'gallery': await gallery_checks(b, base); print('ERRORS', errs[:10]); return await b.close()

@@ -15,7 +15,7 @@ function gtag() { window.dataLayer.push(arguments); }   // Google's script reads
 // The address as Google gets it, or null for a page that is not counted.
 export function cleanPath(path) {
   if (/^\/(admin|unsubscribe|reset)(\/|$)/.test(path)) return null;
-  return path.replace(/^\/(r|u|publish)\/.+/, '/$1').replace(/(.)\/+$/, '$1');
+  return path.replace(/^\/(r|q|u|publish)\/.+/, '/$1').replace(/(.)\/+$/, '$1');
 }
 // Only the marks of an advert or a shared campaign stay in the address, so Google can tell where she came from.
 function campaign() {
