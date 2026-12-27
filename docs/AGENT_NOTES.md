@@ -94,6 +94,14 @@ in the masculine. The site speaks to its users in the feminine.
   rentals_cancel_day); they mark the handover or report a problem, and the team can still cancel. `notHandedOver()` in
   format.js is the same rule on the site. The admin counts these bookings on the dashboard and lists them in
   "הזמנות" → "התחילו ולא סומנו כנמסרו" (/admin/rentals?status=stuck).
+- lateness.sql: `gap_days()` = 2 business days stay free between two bookings of a dress, for every dress. rentals.hold is
+  the rental and the free days AFTER it (`gap_end`), and `listing_is_free` / `busy_ranges` follow it; days an owner blocks
+  are exactly those days, with no gap. `rental_back_day()` = when the dress is really back (a dress still out counts as back
+  today at the earliest). listings.buffer_days is not read any more. listings.late_fee = shekels per late BUSINESS day, 0 to
+  1000, null = the owner hasn't set it (dresses from before; the closet reminds her and the form demands it). A booking keeps
+  its price in snapshot.late_fee. rental_delays + delay_dates / request_delay / answer_delay: the renter asks while the
+  booking is handed_over, up to a week and never into the next booking or its gap, 5 requests at most; approval moves
+  end_date, days and hold; no answer = `unanswered` (expire_stale) = not approved. Its three notice kinds have no group.
 - Storage buckets: listing-images (public), rental-photos (private), chat-images (private), site-assets.
 - Local test: `cd tools/dbtest && npm install && node run.mjs` (PGlite + tools/dbtest/stub.sql). Must print
   PASS for every self-test before anything goes live.
@@ -112,7 +120,7 @@ Use the Supabase dashboard in Eden's Chrome (Claude in Chrome):
    Self-tests show their OK message as an error – that is the pass.
 6. Leaving the editor with text in it triggers a "Leave site?" dialog: navigate with force.
 7. Run ALL self-tests on the live database after any migration (selftest.sql, selftest_admin.sql,
-   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, selftest_start_day.sql, and newer ones). Note: the admin self-test's comment line also
+   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, selftest_start_day.sql, selftest_lateness.sql, and newer ones). Note: the admin self-test's comment line also
    contains its OK text; read the "Failed to run sql query" line.
 
 ## 4. Edge Functions (deployed from the dashboard)
@@ -198,7 +206,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
   the screenshots (/tmp/mockdist_open is the site once it is open, from tools/uitest/open.json.
-  UITEST_ONLY=signup | commit | launch | launchdb | quality | gallery | filters | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour). Run the parts side by side, each with
+  UITEST_ONLY=signup | commit | launch | launchdb | quality | gallery | filters | lateness | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.
@@ -210,6 +218,10 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - A dress can have up to 5 sizes. Sample dresses were removed.
 - Price per event includes 5 business days (Friday and Saturday not counted) + price per extra business
   day. If the renter returns it after dry cleaning she gets 2 extra business days free.
+- Lateness (Eden, 2026-12-27): the owner sets the price of a late day for each dress, 0 is allowed; an approved delay costs
+  nothing; no answer = not approved; it is taken from the deposit, up to the deposit, and all of it goes to the owner, without
+  the 18%. Two business days are locked between bookings, for every dress. The lawyer hasn't approved the rules and nothing
+  is charged, so every place that shows the price also shows LATE_NOT_YET (format.js): change it there when payments start.
 - LiDress commission 18%. Payments are NOT real yet (a "test payment" button); deposit is shown as a card hold.
 - Handover with a 4-digit code the renter gives the owner (5 tries); photos at handover and return;
   after "returned", the owner has 48 hours to confirm or open a review; ratings within 14 days.

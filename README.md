@@ -8,11 +8,12 @@
 - הרשמה וכניסה במייל וסיסמה (שם, עיר, נייד, אישור תנאים, הסכמה נפרדת לדיוור).
 - קטלוג עם חיפוש וסינון: סוג אירוע, מידה, עיר, מחיר ותאריכים פנויים.
 - Swipe לגילוי שמלות, מועדפים.
-- פרסום שמלה: תמונות (נדחסות בטלפון לפני העלאה), פרטים, מחיר לאירוע (עד 3 ימים) ויום נוסף, פיקדון, ניקוי, עיר, ימי הכנה, חסימת תאריכים.
+- פרסום שמלה: תמונות (נדחסות בטלפון לפני העלאה), פרטים, מחיר לאירוע (עד 3 ימים) ויום נוסף, פיקדון, מחיר לכל יום איחור (אפשר 0), ניקוי, עיר, חסימת תאריכים.
 - בקשת השכרה עם לוח זמינות, אישור או דחייה ע״י המשכירה, תשלום בדיקה, ביטול, מסירה, החזרה ובירור.
 - עמלה 18% ונטו למשכירה מחושבים בשרת, באגורות.
 - צ׳אט לכל הזמנה בזמן אמת. טלפונים וקישורים מוסתרים עד התשלום. הטלפון של הצד השני נחשף רק אחרי תשלום.
-- הגנה בשרת מהזמנות חופפות לאותה שמלה, כולל ימי הכנה.
+- הגנה בשרת מהזמנות חופפות לאותה שמלה, עם 2 ימי עסקים פנויים בין הזמנה להזמנה.
+- בקשת איחור: כשהשמלה אצל השוכרת היא מבקשת תאריך החזרה מאוחר יותר, והמשכירה מאשרת או לא. אישור מעביר את מועד ההחזרה, ובלי תשובה האיחור לא מאושר. אי אפשר לאשר איחור שנכנס להזמנה הבאה או לימים הפנויים שלפניה.
 - מחיר האירוע כולל 5 ימי עסקים (שישי ושבת לא נספרים). כשהשוכרת מחזירה אחרי ניקוי יבש: 2 ימי עסקים נוספים בחינם.
 - התראות באתר (פעמון ודף התראות, בזמן אמת): בקשה, אישור, תשלום, הודעה בצ׳אט, מסירה, החזרה, דירוג.
 - מסירה עם קוד: לשוכרת יש קוד בן 4 ספרות שהיא נותנת למשכירה באיסוף (5 ניסיונות). השוכרת יכולה גם לאשר בעצמה שקיבלה.
@@ -44,6 +45,7 @@
 ## מה עוד לא אמיתי
 - התחייבות לתשלום דרך האתר (תיבת סימון לפני פרסום שמלה ובבקשת השכרה): פעילה מ-22.12.2026 באישור זמני, עד שעורך הדין יאשר נוסח סופי (`commitments.sql`).
 - תשלום: כפתור ״תשלום (בדיקה)״ מסמן את ההזמנה כשולמה. צריך לחבר ספק סליקה.
+- תשלום על איחור: המחיר שהמשכירה קבעה מוצג, אבל לא נגבה. ליד כל מחיר כתוב שעוד לא גובים (`LATE_NOT_YET` ב-`src/lib/format.js`).
 - פיקדון: מוצג בלבד. תפיסת מסגרת (J5) תחובר עם ספק הסליקה.
 - כניסה בנייד עם קוד SMS: צריך ספק SMS. כרגע כניסה במייל וסיסמה.
 
@@ -54,7 +56,7 @@
 `update public.profile_private set staff_role = 'manager' where id = (select id from auth.users where email = 'המייל@שלך');`
 
 ## הקמה
-1. פרויקט חדש ב-Supabase. ב-SQL Editor להריץ לפי הסדר: `supabase/schema.sql`, `supabase/admin.sql` (ממשק ניהול) `supabase/sizes.sql` (כמה מידות לשמלה ושלושה סוגי אירוע), `supabase/site.sql` (מצב שיפוצים עם קוד כניסה), `supabase/features.sql` (התראות, קוד מסירה, תמונות, דירוגים, ימי עסקים, שושבינה, באנר), `supabase/email.sql` (מיילים), `supabase/more.sql` (שפה, צ׳אטים ותמונות בצ׳אט, התראות דחיפה, פניות שירות, מחיקת שמלה), ואז `supabase/extras.sql` (תיאום מסירה והחזרה, תזכורות אוטומטיות, סיבת ביטול, דיווח על בעיה, הגדרות התראות, היקפים בס״מ, שמלות אהובות, עדיפות לפניות), ואחריו `supabase/commitments.sql` (התחייבות לתשלום דרך האתר), אחריו `supabase/launch.sql` (יומן תקלות, תיעוד הסכמה לדיוור וקישור הסרה, משך השכרה, תמונות קטנות, תמונה בפנייה), אחריו `supabase/quality.sql` (תיקוני ה-QA: הסתרת פרטי קשר גם בטקסט של שמלה, מחיקה אמיתית של תמונות, רשימת המיילים האחרונים בניהול), אחריו `supabase/polish.sql` (השכרה של שישי ושבת בלבד, תרגום הבאנר), אחריו `supabase/contact.sql` (סוגי הפניות של טופס יצירת הקשר), ולבסוף `supabase/start_day.sql` (חסימת ביטול של הזמנה ששולמה מיום תחילת ההשכרה).
+1. פרויקט חדש ב-Supabase. ב-SQL Editor להריץ לפי הסדר: `supabase/schema.sql`, `supabase/admin.sql` (ממשק ניהול) `supabase/sizes.sql` (כמה מידות לשמלה ושלושה סוגי אירוע), `supabase/site.sql` (מצב שיפוצים עם קוד כניסה), `supabase/features.sql` (התראות, קוד מסירה, תמונות, דירוגים, ימי עסקים, שושבינה, באנר), `supabase/email.sql` (מיילים), `supabase/more.sql` (שפה, צ׳אטים ותמונות בצ׳אט, התראות דחיפה, פניות שירות, מחיקת שמלה), ואז `supabase/extras.sql` (תיאום מסירה והחזרה, תזכורות אוטומטיות, סיבת ביטול, דיווח על בעיה, הגדרות התראות, היקפים בס״מ, שמלות אהובות, עדיפות לפניות), ואחריו `supabase/commitments.sql` (התחייבות לתשלום דרך האתר), אחריו `supabase/launch.sql` (יומן תקלות, תיעוד הסכמה לדיוור וקישור הסרה, משך השכרה, תמונות קטנות, תמונה בפנייה), אחריו `supabase/quality.sql` (תיקוני ה-QA: הסתרת פרטי קשר גם בטקסט של שמלה, מחיקה אמיתית של תמונות, רשימת המיילים האחרונים בניהול), אחריו `supabase/polish.sql` (השכרה של שישי ושבת בלבד, תרגום הבאנר), אחריו `supabase/contact.sql` (סוגי הפניות של טופס יצירת הקשר), אחריו `supabase/start_day.sql` (חסימת ביטול של הזמנה ששולמה מיום תחילת ההשכרה), ולבסוף `supabase/lateness.sql` (מחיר ליום איחור, בקשת איחור, 2 ימי עסקים בין הזמנות).
 2. Authentication → Sign In / Providers → Email: לכבות "Confirm email" לתקופת הבדיקות.
 3. למלא ב-`src/config.js` את כתובת הפרויקט ואת ה-publishable key.
 4. `npm install` ואז `npm run dev` לפיתוח, או `npm run build` לבנייה לתיקייה `dist`.
@@ -71,7 +73,7 @@
 4. ב-`src/config.js` לשנות `GOOGLE_LOGIN = true`.
 
 ## בדיקה עצמית של השרת
-ב-SQL Editor להריץ את `supabase/selftest.sql`. הוא מריץ את כל תהליך ההשכרה עם שלוש משתמשות מדומות ומבטל הכול בסוף. ההודעה `SELFTEST OK` (שמופיעה כשגיאה) אומרת שכל הבדיקות עברו. `supabase/selftest_admin.sql` בודק באותה דרך את ממשק הניהול, `supabase/selftest_features.sql` את מה שנוסף ב-`features.sql`, `supabase/selftest_more.sql` את מה שנוסף ב-`more.sql`, ו-`supabase/selftest_extras.sql` את מה שנוסף ב-`extras.sql`, `supabase/selftest_commitments.sql` את `commitments.sql`, `supabase/selftest_launch.sql` את `launch.sql`, `supabase/selftest_quality.sql` את `quality.sql`, `supabase/selftest_polish.sql` את `polish.sql`, `supabase/selftest_contact.sql` את `contact.sql`, ו-`supabase/selftest_start_day.sql` את `start_day.sql`.
+ב-SQL Editor להריץ את `supabase/selftest.sql`. הוא מריץ את כל תהליך ההשכרה עם שלוש משתמשות מדומות ומבטל הכול בסוף. ההודעה `SELFTEST OK` (שמופיעה כשגיאה) אומרת שכל הבדיקות עברו. `supabase/selftest_admin.sql` בודק באותה דרך את ממשק הניהול, `supabase/selftest_features.sql` את מה שנוסף ב-`features.sql`, `supabase/selftest_more.sql` את מה שנוסף ב-`more.sql`, ו-`supabase/selftest_extras.sql` את מה שנוסף ב-`extras.sql`, `supabase/selftest_commitments.sql` את `commitments.sql`, `supabase/selftest_launch.sql` את `launch.sql`, `supabase/selftest_quality.sql` את `quality.sql`, `supabase/selftest_polish.sql` את `polish.sql`, `supabase/selftest_contact.sql` את `contact.sql`, `supabase/selftest_start_day.sql` את `start_day.sql`, ו-`supabase/selftest_lateness.sql` את `lateness.sql`.
 
 ## פרסום
 האתר מתפרסם ב-GitHub Pages מהענף `gh-pages`, שמכיל את תוכן `dist`. גרסת תצוגה נמצאת בתיקייה `preview/` באותו ענף (li-dress.com/preview/).

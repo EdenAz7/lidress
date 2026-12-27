@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import Gallery from '../components/Gallery.jsx';
 import ListingDetails from '../components/ListingDetails.jsx';
 import Icon from '../components/Icon.jsx';
@@ -8,7 +8,7 @@ import { supabase, errorText } from '../lib/supabase.js';
 import { LISTING_FIELDS, fetchBusy, openImage, removeListingFiles, uploadListingImage } from '../lib/api.js';
 import { clearDraft, readDraft, writeDraft } from '../lib/draft.js';
 import { useAuth } from '../lib/auth.jsx';
-import { CATEGORIES, SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, BASE_DAYS, fmtHeight, maxDays } from '../lib/format.js';
+import { CATEGORIES, SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, BASE_DAYS, fmtHeight, maxDays, GAP_DAYS, LATE_NOT_YET } from '../lib/format.js';
 import { t, locale } from '../lib/i18n.js';
 import { fetchCommitment, acceptedAt, acceptCommitment } from '../lib/commitments.js';
 
@@ -16,7 +16,7 @@ const STEPS = [t("תמונות"), t("פרטים"), t("מחיר ותנאים"), t
 const MEASURES = [['bust', t("חזה")], ['waist', t("מותן")], ['hips', t("ירכיים")]];
 const BLANK = {
   title: '', description: '', category: '', sizes: [], color: '', length: '', sleeve: '', modest: false, brand: '', condition: 'כמו חדשה',
-  price_event: '', price_extra_day: '', deposit: '', cleaning: 'included', city: '', area_note: '', buffer_days: 1, model_height: '', bust: '', waist: '', hips: '',
+  price_event: '', price_extra_day: '', deposit: '', cleaning: 'included', city: '', area_note: '', late_fee: '', model_height: '', bust: '', waist: '', hips: '',
   min_days: '', max_days: '',
 };
 
@@ -27,7 +27,7 @@ export default function Editor() {
   const { id } = useParams();
   const { user, profile } = useAuth();
   const nav = useNavigate();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(useLocation().state?.step || 0);   // the closet can lead straight to a step
   const [f, setF] = useState(null);
   const [status, setStatus] = useState('draft');
   const [images, setImages] = useState([]);         // {id?, url?, file?, preview}
@@ -159,6 +159,8 @@ export default function Editor() {
       if (!p || p < 50 || p > 5000) e.price_event = t("מחיר בין 50 ל-5,000 ₪.");
       if (Number(f.price_extra_day) > 1000) e.price_extra_day = t("עד 1,000 ₪ ליום.");
       if (Number(f.deposit) > 10000) e.deposit = t("עד 10,000 ₪.");
+      if (f.late_fee === '') e.late_fee = t("צריך לכתוב מחיר לכל יום איחור. אפשר גם 0.");
+      if (Number(f.late_fee) > 1000) e.late_fee = t("עד 1,000 ₪ ליום.");
       if (f.min_days && f.max_days && Number(f.min_days) > Number(f.max_days)) e.days = t("המינימום גדול מהמקסימום.");
       if (!f.city) e.city = t("בחרי עיר לאיסוף.");
     }
@@ -218,7 +220,7 @@ export default function Editor() {
         color: f.color.trim(), length: f.length || null, sleeve: f.sleeve || null, modest: !!f.modest, brand: f.brand.trim() || null,
         condition: f.condition, price_event: Number(f.price_event) || 50, price_extra_day: Number(f.price_extra_day) || 0,
         deposit: Number(f.deposit) || 0, cleaning: f.cleaning, city: f.city || profile?.city || 'לא צוין', area_note: f.area_note.trim() || null,
-        buffer_days: Number(f.buffer_days), model_height: f.model_height === '' ? null : Number(f.model_height),
+        late_fee: f.late_fee === '' ? null : Number(f.late_fee), model_height: f.model_height === '' ? null : Number(f.model_height),
         ...Object.fromEntries(MEASURES.map(([k]) => [k, f[k] === '' ? null : Number(f[k])])),
         min_days: Number(f.min_days) || null, max_days: Number(f.max_days) || null,
         status: goesLive ? status : target,
@@ -434,6 +436,12 @@ export default function Editor() {
               <span className="hint">{t("נתפס כמסגרת באשראי של השוכרת לפני המסירה, ולא חיוב.")}</span>
               {errs.deposit && <span className="err-text">{errs.deposit}</span>}
             </label>
+            <label className="field">{t("מחיר לכל יום איחור")}
+              <span className="money"><input inputMode="numeric" value={f.late_fee} onChange={num('late_fee')} placeholder={t("אפשר גם 0")} aria-describedby="late-hint" /><span>₪</span></span>
+              <span className="hint" id="late-hint">{t("לכל יום עסקים שהשמלה חוזרת אחרי המועד בלי שאישרת, עד גובה הפיקדון. ימים נוספים שמזמינים מראש הם לפי ״כל יום עסקים נוסף״.")} {t("כל הסכום שלך, בלי עמלה.")} {LATE_NOT_YET}</span>
+              {Number(f.late_fee) > 0 && !Number(f.deposit) && <span className="hint" role="status"><strong>{t("בלי פיקדון לא יהיה ממה לקחת תשלום על איחור. כדאי לקבוע פיקדון.")}</strong></span>}
+              {errs.late_fee && <span className="err-text">{errs.late_fee}</span>}
+            </label>
             <fieldset className="fs">
               <legend>{t("ניקוי")}</legend>
               {[['included', t("ניקוי כלול, אני דואגת לו")], ['renter', t("השוכרת מחזירה אחרי ניקוי יבש (מקבלת {0} ימי עסקים נוספים בלי תשלום)", [CLEANING_FREE_DAYS])]].map(([v, t]) => (
@@ -455,10 +463,10 @@ export default function Editor() {
 
         {step === 3 && (
           <>
-            <label className="field">{t("ימי הכנה וניקוי לפני ואחרי כל השכרה")}
-              <select value={f.buffer_days} onChange={set('buffer_days')}>{[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 0 ? t("בלי") : n === 1 ? t("יום אחד") : t("{0} ימים", [n])}</option>)}</select>
-              <span className="hint">{t("בימים האלה המערכת לא תאפשר הזמנה צמודה.")}</span>
-            </label>
+            <section className="infobox stack4 small">
+              <strong className="fs16">{t("{0} ימי עסקים בין הזמנה להזמנה", [GAP_DAYS])}</strong>
+              <span>{t("אחרי כל השכרה האתר שומר את השמלה פנויה להכנה ולניקוי. שישי ושבת לא נספרים. אם צריך יותר זמן, אפשר לחסום תאריכים כאן למטה.")}</span>
+            </section>
             <fieldset className="fs">
               <legend>{t("תאריכים שהשמלה לא זמינה")}</legend>
               {blocks.length === 0 && <p className="muted small">{t("אין חסימות.")}</p>}

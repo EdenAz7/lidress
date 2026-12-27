@@ -55,6 +55,7 @@ export const NOTIF_ICON = {
   request: 'calendar', approved: 'check', declined: 'close', expired: 'clock', paid: 'card', cancelled: 'close',
   handed_over: 'dress', returned: 'hanger', completed: 'check', disputed: 'shield', chat: 'chat', staff: 'info', review: 'star',
   listing_deleted: 'trash', meeting: 'pin', reminder_reply: 'clock', reminder_pay: 'clock', reminder_pickup: 'clock', reminder_return: 'clock', late: 'clock',
+  delay_request: 'clock', delay_approved: 'check', delay_declined: 'close',
 };
 
 // Notices are saved in Hebrew. In English and French they are rebuilt from their details (meta).
@@ -77,6 +78,9 @@ const TEXT = {
     reminder_pay: (m) => ['Little time left to pay', `If you do not pay in time, the booking of ${m.dress ?? 'the dress'} will expire.`],
     reminder_pickup: (m) => ['The rental is starting', `The handover of ${m.dress ?? 'the dress'} is coming up. Make sure you agreed on a time and place.`],
     reminder_return: (m) => ['The dress is due back today', `Today is the last day of your rental of ${m.dress ?? 'the dress'}. Mark it as returned on the booking page.`],
+    delay_request: (m) => ['A request to return the dress later', `${m.other ?? 'The renter'} asks to return ${m.dress ?? 'the dress'} on ${m.new ?? 'a later date'} instead of ${m.old ?? 'the agreed date'}. Without your answer, the delay is not approved.`],
+    delay_approved: (m) => ['The delay was approved', `${m.other ?? 'The owner'} approved returning ${m.dress ?? 'the dress'} by ${m.new ?? 'the later date'}. Until then it does not count as late.`],
+    delay_declined: (m) => ['The delay was not approved', `${m.other ?? 'The owner'} did not approve the delay. ${m.dress ?? 'The dress'} is still due on ${m.old ?? 'the agreed date'}.`],
     late: (m) => ['The return is late', m.role === 'owner' ? `${m.dress ?? 'The dress'} is not marked as returned yet. Write to the renter in the chat or report a problem.` : `The return date of ${m.dress ?? 'the dress'} has passed. Please arrange the return soon.`],
     chat: (m, n) => [`New message from ${m.other ?? 'LiDress'}`, n.body === '📷 תמונה' ? '📷 Photo' : n.body],
     staff: (m, n) => ['Message from the LiDress team', n.body],
@@ -101,6 +105,9 @@ const TEXT = {
     reminder_pay: (m) => ['Il reste peu de temps pour payer', `Sans paiement à temps, la réservation de ${m.dress ?? 'la robe'} expirera.`],
     reminder_pickup: (m) => ['La location commence', `La remise de ${m.dress ?? 'la robe'} approche. Vérifiez que l'heure et le lieu sont fixés.`],
     reminder_return: (m) => ["La robe est à rendre aujourd'hui", `C'est le dernier jour de location de ${m.dress ?? 'la robe'}. Indiquez son retour sur la page de la réservation.`],
+    delay_request: (m) => ['Demande de retour plus tardif', `${m.other ?? 'La locataire'} demande à rendre ${m.dress ?? 'la robe'} le ${m.new ?? '…'} au lieu du ${m.old ?? '…'}. Sans réponse de votre part, le retard n'est pas accepté.`],
+    delay_approved: (m) => ['Le retard est accepté', `${m.other ?? 'La propriétaire'} accepte que vous rendiez ${m.dress ?? 'la robe'} jusqu'au ${m.new ?? '…'}. D'ici là, ce n'est pas un retard.`],
+    delay_declined: (m) => ["Le retard n'est pas accepté", `${m.other ?? 'La propriétaire'} n'a pas accepté le retard. ${m.dress ?? 'La robe'} est toujours à rendre le ${m.old ?? '…'}.`],
     late: (m) => ['Le retour est en retard', m.role === 'owner' ? `${m.dress ?? 'La robe'} n'est pas encore indiquée comme rendue. Écrivez à la locataire dans le chat ou signalez un problème.` : `La date de retour de ${m.dress ?? 'la robe'} est passée. Organisez le retour rapidement.`],
     chat: (m, n) => [`Nouveau message de ${m.other ?? 'LiDress'}`, n.body === '📷 תמונה' ? '📷 Photo' : n.body],
     staff: (m, n) => ["Message de l'équipe LiDress", n.body],
