@@ -145,7 +145,7 @@ export default function Editor() {
 
   function validate(s, publishing) {
     const e = {};
-    if (s === 0 && publishing && images.length === 0) e.images = t("צריך לפחות תמונה אחת כדי לפרסם.");
+    if (s === 0 && publishing && images.length < 2) e.images = t("צריך לפחות 2 תמונות כדי לפרסם, למשל חזית וגב.");
     if (s === 1) {
       if (f.title.trim().length < 2) e.title = t("חסר שם לשמלה.");
       if (!f.category) e.category = t("בחרי סוג אירוע.");
@@ -156,7 +156,7 @@ export default function Editor() {
     }
     if (s === 2) {
       const p = Number(f.price_event);
-      if (!p || p < 50 || p > 5000) e.price_event = t("מחיר בין 50 ל-5,000 ₪.");
+      if (!p || p < 50 || p > 1500) e.price_event = t("מחיר בין 50 ל-1,500 ₪.");
       if (Number(f.price_extra_day) > 1000) e.price_extra_day = t("עד 1,000 ₪ ליום.");
       if (Number(f.deposit) > 10000) e.deposit = t("עד 10,000 ₪.");
       if (f.late_fee === '') e.late_fee = t("צריך לכתוב מחיר לכל יום איחור. אפשר גם 0.");
@@ -308,7 +308,7 @@ export default function Editor() {
         )}
         {step === 0 && (
           <>
-            <p className="muted">{t("עד 8 תמונות. התמונה הראשונה היא תמונת השער. כדאי לצלם באור יום: חזית, גב ופרטים.")}</p>
+            <p className="muted">{t("בין 2 ל-8 תמונות. התמונה הראשונה היא תמונת השער. כדאי לצלם באור יום: חזית, גב ופרטים.")}</p>
             <div className="photos">
               {images.map((im, i) => (
                 <div key={im.id || im.preview} className="photo-cell">

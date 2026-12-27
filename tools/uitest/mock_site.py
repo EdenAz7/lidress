@@ -10,7 +10,7 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, quality, gallery, filters, lateness, questions, seo, cookies, tour or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, quality, gallery, filters, lateness, questions, trial, seo, cookies, tour or pages. Empty = all of them
 # Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -146,7 +146,7 @@ async def handle(route):
         for k in ('listing_id', 'asker_id'):
             if k in q: rows = [x for x in rows if x[k] == q[k][0][3:]]
         if single and not rows: return await none()
-        return await ok(rows[0] if single else rows)
+        return await ok(rows[0] if single else [{'created_at': '2026-12-20T16:00:00Z', **x} for x in rows], n=len(rows))
     if path == '/rest/v1/question_messages':
         return await ok(QUESTION_MSGS.get(q['question_id'][0][3:], []))
     if path == '/rest/v1/rental_meetings':
@@ -199,7 +199,7 @@ async def handle(route):
     if path == '/rest/v1/notifications':
         return await ok([
           {'id': 5, 'kind': 'chat', 'title': 'הודעה חדשה ממאיה', 'body': '📷 תמונה', 'link': '/r/r2', 'rental_id': 'r2', 'created_at': '2026-12-20T15:50:00Z', 'read_at': None, 'meta': {'dress': 'שמלת פוקסיה', 'role': 'owner', 'other': 'מאיה'}},
-          {'id': 4, 'kind': 'request', 'title': 'בקשה חדשה: שמלת פוקסיה', 'body': 'מאיה רוצה לשכור את השמלה. יש לך 24 שעות לענות.', 'link': '/r/r3', 'rental_id': 'r3', 'created_at': '2026-12-20T14:00:00Z', 'read_at': None, 'meta': {'dress': 'שמלת פוקסיה', 'role': 'owner', 'other': 'מאיה'}},
+          {'id': 4, 'kind': 'request', 'title': 'בקשה חדשה: שמלת פוקסיה', 'body': 'מאיה רוצה לשכור את השמלה. אפשר לענות עד 14.12 בשעה 18:30.', 'link': '/r/r3', 'rental_id': 'r3', 'created_at': '2026-12-20T14:00:00Z', 'read_at': None, 'meta': {'dress': 'שמלת פוקסיה', 'role': 'owner', 'other': 'מאיה'}},
           {'id': 3, 'kind': 'listing_deleted', 'title': 'השמלה "שמלת מוקה" הוסרה מהאתר', 'body': 'התמונות לא שלך', 'link': '/closet', 'rental_id': None, 'created_at': '2026-12-19T10:00:00Z', 'read_at': '2026-12-19T11:00:00Z', 'meta': {'dress': 'שמלת מוקה', 'reason': 'התמונות לא שלך'}}])
     if path.startswith('/rest/v1/rpc/'):
         fn = path.split('/')[-1]
@@ -232,6 +232,7 @@ async def handle(route):
               {'rental_id': 'r2', 'code': 'LD-10002', 'status': 'paid', 'title': 'שמלת פוקסיה', 'image': 'samples/d_pink.jpg', 'role': 'owner', 'other_id': R, 'other_name': 'מאיה', 'last_body': None, 'last_kind': 'user', 'last_image': True, 'last_mine': False, 'last_at': '2026-12-20T15:50:00Z', 'unread': 2},
               {'rental_id': 'r3', 'code': 'LD-10001', 'status': 'pending', 'title': 'שמלת פוקסיה', 'image': 'samples/d_pink.jpg', 'role': 'owner', 'other_id': R, 'other_name': 'מאיה', 'last_body': None, 'last_kind': None, 'last_image': False, 'last_mine': None, 'last_at': '2026-12-20T14:00:00Z', 'unread': 0},
               {'rental_id': 'r1', 'code': 'LD-10003', 'status': 'disputed', 'title': 'שמלת סאטן שמפניה', 'image': 'samples/d_champ.jpg', 'role': 'renter', 'other_id': O, 'other_name': 'נועה', 'last_body': 'פתחנו בירור. נא לשלוח תמונות של הכתם.', 'last_kind': 'staff', 'last_image': False, 'last_mine': False, 'last_at': '2026-12-19T10:00:00Z', 'unread': 0}])
+        if fn == 'request_rental': return await ok(next(x for x in RENTALS if x['id'] == 'r3'))
         if fn == 'my_questions':
             return await ok([{'question_id': x['id'], 'listing_id': x['listing_id'], 'title': x['title'], 'image': x['image'], 'role': 'owner' if x['owner_id'] == U else 'renter',
                               'other_name': x['asker' if x['owner_id'] == U else 'owner']['first_name'], 'last_body': QUESTION_MSGS[x['id']][-1]['body'], 'last_mine': QUESTION_MSGS[x['id']][-1]['sender_id'] == U,
@@ -326,7 +327,7 @@ async def fill_dress(pg, base):
     # an empty form: on a slow machine the previous round left a draft, and the form would go on from its last step
     await pg.goto(base + ''); await pg.evaluate("new Promise((res, rej) => { const r = indexedDB.deleteDatabase('lidress'); r.onsuccess = res; r.onerror = rej; })")
     await pg.goto(base + 'publish'); await pg.wait_for_timeout(800)
-    await pg.locator('input[type=file]').set_input_files(DIST + '/samples/d_pink.jpg')
+    await pg.locator('input[type=file]').set_input_files([DIST + '/samples/d_pink.jpg', DIST + '/samples/d_champ.jpg'])   # at least 2 to publish
     nxt = pg.locator('.actionbar .btn-primary')
     await nxt.click()
     await pg.locator('main input').first.fill('שמלת בדיקה')
@@ -497,7 +498,7 @@ async def launch_checks(b, base):
     for _ in range(3): await p.locator('.actionbar .btn-primary').click(); await p.wait_for_timeout(100)
     await pub.click(); await p.locator('.errbox').wait_for(); live = [x for x in calls if x.endswith('status=active')]
     await pub.click(); await p.wait_for_url('**/d/**'); ups = [x for x in calls if x.startswith('POST /storage/v1/object/listing-images/')]; imgs = [x for x in calls if x.startswith('ACTION image')]; saves = [x for x in calls if x.startswith('ACTION listing')]
-    check('second try', not live and len(ups) == 4 and len(imgs) == 2 and all('_s.jpg' in x for x in imgs) and saves == ['ACTION listing POST status=draft', 'ACTION listing PATCH status=draft', 'ACTION listing PATCH status=active'], f'{len(ups)} uploads {saves}')
+    check('second try', not live and len(ups) == 6 and len(imgs) == 3 and all('_s.jpg' in x for x in imgs) and saves == ['ACTION listing POST status=draft', 'ACTION listing PATCH status=draft', 'ACTION listing PATCH status=active'], f'{len(ups)} uploads {saves}')
     COMMIT['active'] = True; await c.close()
     for path in ('404.html', 'robots.txt', 'brand/share.jpg'):
         r_ = await (await b.new_context()).request.get(base + path); check(path, r_.status == 200)
@@ -582,7 +583,7 @@ async def lateness_checks(b, base):
     for nm, w, h in (('he', 390, 844), ('dt', 1366, 860)):
         c, p = await page('he', w, h); await go(p, 'closet'); await p.get_by_text('עוד לא קבעת מחיר').first.wait_for()
         check(f'{nm} closet reminds once', await p.get_by_text('עוד לא קבעת מחיר לכל יום איחור').count() == 1); await p.screenshot(path=f'{OUT}/late_{nm}_closet.png', full_page=True)
-        LISTINGS[3]['owner_id'] = U; await p.get_by_role('link', name='לקביעת המחיר').click(); fee = p.get_by_label('מחיר לכל יום איחור'); await fee.wait_for()
+        LISTINGS[3].update(owner_id=U, listing_images=LISTINGS[3]['listing_images'][:1] + [{'id': 'im2', 'url': 'samples/d_champ.jpg', 'position': 1}]); await p.get_by_role('link', name='לקביעת המחיר').click(); fee = p.get_by_label('מחיר לכל יום איחור'); await fee.wait_for()
         nxt = p.locator('.actionbar .btn-primary'); await nxt.click()
         check(f'{nm} empty price stops', await p.locator('.err-text').inner_text() == 'צריך לכתוב מחיר לכל יום איחור. אפשר גם 0.'); await fee.scroll_into_view_if_needed(); await shot(p, f'late_{nm}_editor_err')
         await fee.fill('1500'); await nxt.click(); check(f'{nm} too high', await p.locator('.err-text').inner_text() == 'עד 1,000 ₪ ליום.')
@@ -1124,6 +1125,20 @@ async def question_checks(b, base):
         wide = await pg.evaluate('document.documentElement.scrollWidth > innerWidth'); print(' sideways scroll:', wide, '(False) errors:', errs)
         del QUESTION_MSGS['q2'][2:]
         await ctx.close()
+    # the staff read these conversations in the admin, and a try-on has its own name on a booking
+    for size in ((1366, 860), (390, 844)):
+        name = 'q_adm_' + str(size[0])
+        ctx = await b.new_context(viewport={'width': size[0], 'height': size[1]}, device_scale_factor=1)
+        await ctx.route('https://test.supabase.co/**', handle); await ctx.route('wss://test.supabase.co/**', lambda r: r.abort())
+        await ctx.add_init_script(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); ROLE['v'] = 'service'
+        await pg.goto(base + 'admin/questions'); await pg.locator('.tbl tbody tr').first.wait_for(); print(name, 'rows:', await pg.locator('.tbl tbody tr').count(), '(2)'); await shot(pg, name + '_list')
+        await pg.locator('.tbl tbody tr').nth(1).click(); await pg.locator('.transcript .m').first.wait_for(); await pg.wait_for_timeout(300)
+        print(' conversation:', (await pg.locator('.transcript').inner_text()).replace('\n', ' | ')); await shot(pg, name + '_open')
+        old = MEETINGS.get('r1'); MEETINGS['r1'] = [{'stage': 'fitting', 'at': '2026-12-20T16:00:00Z', 'place': 'רחוב הדגמה 1', 'proposed_by': O, 'confirmed_at': None}]
+        await pg.goto(base + 'admin/rentals?id=r1'); await pg.get_by_text('מועד מדידה').wait_for(); print(' try-on on the booking: shown | errors:', errs)
+        MEETINGS.pop('r1') if old is None else MEETINGS.update(r1=old)
+        await ctx.close()
     # trying on: marked in the form, shown on the dress, arranged on the booking page. And the renter's rating next to her request
     day = lambda n: time.strftime('%Y-%m-%d', time.localtime(time.time() + n * 86400))
     for lang, size in (('he', (390, 844)), ('en', (390, 844)), ('he', (1366, 860))):
@@ -1132,7 +1147,7 @@ async def question_checks(b, base):
         await ctx.route('https://test.supabase.co/**', handle); await ctx.route('wss://test.supabase.co/**', lambda r: r.abort())
         await ctx.add_init_script(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', '{lang}'); localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
         pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
-        LISTINGS[0].update(owner_id=U, deposit=0, late_fee=40)
+        one = LISTINGS[0]['listing_images']; LISTINGS[0].update(owner_id=U, deposit=0, late_fee=40, listing_images=one + [{'id': 'im2', 'url': 'samples/d_champ.jpg', 'position': 1}])
         await pg.goto(base + 'publish/' + LISTINGS[0]['id']); await pg.wait_for_timeout(900)
         for _ in range(2): await pg.locator('.actionbar .btn-primary').click(); await pg.wait_for_timeout(500)
         dep = pg.locator('input[aria-describedby=deposit-hint]')
@@ -1141,7 +1156,7 @@ async def question_checks(b, base):
         await pg.locator('label.check input').check(); await pg.locator('label.check').scroll_into_view_if_needed(); await shot(pg, name + '_form')
         SAVED.clear(); await pg.locator('.actionbar .btn-primary').click(); await pg.wait_for_timeout(400); await pg.locator('.actionbar .btn').first.click(); await pg.wait_for_timeout(900)
         print(' saved: try_on', SAVED.get('try_on'), 'deposit', SAVED.get('deposit'))
-        LISTINGS[0].update(owner_id=O, deposit=500, try_on=True)
+        LISTINGS[0].update(owner_id=O, deposit=500, try_on=True, listing_images=one)
         await pg.goto(base + 'd/' + LISTINGS[0]['id']); await pg.wait_for_timeout(900)
         print(' dress row:', (await pg.locator('.info-row').nth(3).inner_text()).replace('\n', ' | ')); await pg.locator('.info-row').nth(3).scroll_into_view_if_needed(); await shot(pg, name + '_dress')
         paid = {**rental('t1', 'LD-30001', 'paid'), 'renter_id': U, 'start_date': day(10), 'end_date': day(11)}; paid['listing'] = {**paid['listing'], 'try_on': True}
@@ -1166,6 +1181,37 @@ async def question_checks(b, base):
     pg = await ctx.new_page(); await pg.goto(base + 'd/' + LISTINGS[0]['id']); await pg.wait_for_timeout(900)
     await pg.locator('main .btn-outline.btn-block').click(); await pg.wait_for_timeout(400); print('signed out:', urllib.parse.unquote(pg.url.replace(base, '/')))
     await ctx.close()
+
+async def trial_checks(b, base):
+    # booking for today, tomorrow or later, and what a dress needs before it is published
+    day = lambda n: time.strftime('%Y-%m-%d', time.localtime(time.time() + 2 * 3600 + n * 86400))   # Israel is two hours ahead in winter
+    for lang, size in (('he', (390, 844)), ('en', (390, 844)), ('he', (1366, 860))):
+        name = f"tr_{lang}_{'desk' if size[0] > 1000 else 'phone'}"
+        ctx = await b.new_context(viewport={'width': size[0], 'height': size[1]}, device_scale_factor=1)
+        await ctx.route('https://test.supabase.co/**', handle); await ctx.route('wss://test.supabase.co/**', lambda r: r.abort())
+        await ctx.add_init_script(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', '{lang}'); localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        for start in (0, 1, 5):
+            await pg.goto(base + 'd/' + LISTINGS[0]['id'] + '/book'); await pg.locator('.cal-grid').wait_for(); await pg.wait_for_timeout(500)
+            for d in (day(start), day(start + 1)):
+                seen = pg.locator('.cal-day:not(.is-past)')
+                if d[:7] != day(0)[:7] and await pg.locator('.cal-day.is-past').count(): await pg.locator('.cal-head .icon-btn, .cal button.icon-btn').last.click(); await pg.wait_for_timeout(150)
+                await pg.locator('.cal-day', has_text=re.compile('^' + str(int(d[8:])) + '$')).first.click()
+            await pg.wait_for_timeout(200)
+            print(name, 'in', start, 'days:', (await pg.locator('ol.steps li').all_inner_texts())[1:])
+            if start == 0: await pg.locator('ol.steps').scroll_into_view_if_needed(); await shot(pg, name + '_today')
+            if start == 0: calls.clear(); await pg.locator('label.check input').check(); await pg.locator('.actionbar .btn-primary').click(); await pg.wait_for_timeout(500); print(' sent:', [c for c in calls if 'request_rental' in c][:1])
+        # one photo isn't enough to publish, and 1,501 is too much
+        await pg.goto(base); await pg.evaluate("new Promise((res, rej) => { const r = indexedDB.deleteDatabase('lidress'); r.onsuccess = res; r.onerror = rej; })")
+        await pg.goto(base + 'publish/' + MINE['id']); await pg.wait_for_timeout(900); print(' photos hint:', await pg.locator('main p.muted').first.inner_text())
+        for _ in range(2): await pg.locator('.actionbar .btn-primary').click(); await pg.wait_for_timeout(600)
+        price = pg.locator('main input[inputmode=numeric]').first; await price.fill('1501'); await pg.locator('.actionbar .btn-primary').click(); await pg.wait_for_timeout(300)
+        print(' price:', await pg.locator('[role=alert], .err-text, .errbox').first.inner_text()); await shot(pg, name + '_price')
+        await price.fill('1500'); late = pg.locator('input[aria-describedby=late-hint]'); await late.fill('0')
+        await pg.locator('.actionbar .btn-primary').click(); await pg.wait_for_timeout(500); await pg.locator('.actionbar .btn').first.click(); await pg.wait_for_timeout(700)
+        print(' one photo:', await pg.locator('[role=alert], .err-text, .errbox').first.inner_text()); await shot(pg, name + '_photo')
+        print(' sideways scroll:', await pg.evaluate('document.documentElement.scrollWidth > innerWidth'), '(False) errors:', errs)
+        await ctx.close()
 
 async def main():
     async with async_playwright() as p:
@@ -1193,6 +1239,7 @@ async def main():
         if ONLY == 'launchdb': await launch_db_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'quality': await quality_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'questions': await question_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
+        if ONLY == 'trial': await trial_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'filters': await filter_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'lateness': await lateness_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'gallery': await gallery_checks(b, base); print('ERRORS', errs[:10]); return await b.close()

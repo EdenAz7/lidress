@@ -10,6 +10,7 @@ import { Head, SearchBox, Pager, ListState, Drawer, ReasonDialog, rowProps, useR
 const FIELDS = '*, listing:listings(id, title), renter:profiles!rentals_renter_id_fkey(first_name), owner:profiles!rentals_owner_id_fkey(first_name)';
 const STUCK = 'לא סומנה כנמסרה';   // paid, and the rental has started
 const DELAY_STATUS = { pending: 'מחכה לתשובה', approved: 'אושרה', declined: 'לא אושרה', replaced: 'הוחלפה בבקשה אחרת', unanswered: 'לא נענתה, ולכן לא אושרה' };
+const MEETING = { fitting: 'מועד מדידה', handover: 'מועד מסירה', return: 'מועד החזרה' };
 const PAID_ALL = ['paid', 'handed_over', 'returned', 'completed', 'disputed'];
 
 const ACTIONS = {
@@ -99,7 +100,7 @@ function RentalDrawer({ id, onClose, onChanged }) {
             {r.cancelled_by && <><dt>בוטלה ע״י</dt><dd>{{ renter: 'השוכרת', owner: 'המשכירה', system: 'המערכת', admin: 'הצוות' }[r.cancelled_by] || r.cancelled_by}</dd></>}
             {r.cancel_reason && <><dt>סיבת הביטול</dt><dd>{r.cancel_reason}</dd></>}
             {meetings.map((x) => (
-              <Fragment key={x.stage}><dt>{x.stage === 'handover' ? 'מועד מסירה' : 'מועד החזרה'}</dt>
+              <Fragment key={x.stage}><dt>{MEETING[x.stage]}</dt>
                 <dd>{fmtDateTime(x.at)}, {x.place} ({x.confirmed_at ? 'נקבע' : `הצעה של ${nameOf(x.proposed_by)}, מחכה לאישור`})</dd></Fragment>
             ))}
             {delays.map((x) => (

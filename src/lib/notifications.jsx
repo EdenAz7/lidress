@@ -61,7 +61,7 @@ export const NOTIF_ICON = {
 // Notices are saved in Hebrew. In English and French they are rebuilt from their details (meta).
 const TEXT = {
   en: {
-    request: (m) => [`New request: ${m.dress ?? 'your dress'}`, `${m.other ?? 'Someone'} wants to rent it. You have 24 hours to reply.`],
+    request: (m) => [`New request: ${m.dress ?? 'your dress'}`, `${m.other ?? 'Someone'} wants to rent it. ${m.until ? `You can reply until ${m.until}.` : 'Open the booking to reply.'}`],
     approved: (m) => ['Request approved!', `${m.other ?? 'The owner'} approved ${m.dress ?? 'the rental'}. You can pay now.`],
     declined: (m) => ['Request not approved', `${m.dress ?? 'The dress'} is not available on these dates.`],
     expired: (m) => ['Request expired', `The request for ${m.dress ?? 'the dress'} expired.`],
@@ -89,7 +89,7 @@ const TEXT = {
     listing_deleted: (m) => [`Your dress "${m.dress ?? ''}" was removed from the site`, m.reason ?? ''],
   },
   fr: {
-    request: (m) => [`Nouvelle demande : ${m.dress ?? 'votre robe'}`, `${m.other ?? "Quelqu'un"} souhaite la louer. Vous avez 24 heures pour répondre.`],
+    request: (m) => [`Nouvelle demande : ${m.dress ?? 'votre robe'}`, `${m.other ?? "Quelqu'un"} souhaite la louer. ${m.until ? `Vous pouvez répondre jusqu'au ${m.until}.` : 'Ouvrez la demande pour répondre.'}`],
     approved: (m) => ['Demande acceptée !', `${m.other ?? 'La propriétaire'} a accepté la location de ${m.dress ?? 'la robe'}. Vous pouvez payer.`],
     declined: (m) => ['Demande non acceptée', `${m.dress ?? 'La robe'} n'est pas disponible à ces dates.`],
     expired: (m) => ['Demande expirée', `La demande pour ${m.dress ?? 'la robe'} a expiré.`],

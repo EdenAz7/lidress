@@ -17,10 +17,10 @@ const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 // Notices in English and French, built from the notice's details (the site keeps them in Hebrew).
-type Meta = { dress?: string; other?: string; role?: string; reason?: string; event?: string; stage?: string; when?: string; place?: string; new?: string; old?: string };
+type Meta = { dress?: string; other?: string; role?: string; reason?: string; event?: string; stage?: string; when?: string; place?: string; until?: string; new?: string; old?: string };
 const T: Record<string, Record<string, (m: Meta) => [string, string]>> = {
   en: {
-    request: (m) => [`New request: ${m.dress ?? "your dress"}`, `${m.other ?? "Someone"} wants to rent it. You have 24 hours to reply.`],
+    request: (m) => [`New request: ${m.dress ?? "your dress"}`, `${m.other ?? "Someone"} wants to rent it. ${m.until ? `You can reply until ${m.until}.` : "Open the booking to reply."}`],
     approved: (m) => ["Request approved!", `${m.other ?? "The owner"} approved ${m.dress ?? "the rental"}. You can pay now.`],
     declined: (m) => ["Request not approved", `${m.dress ?? "The dress"} is not available on these dates.`],
     expired: (m) => ["Request expired", `The request for ${m.dress ?? "the dress"} expired.`],
@@ -48,7 +48,7 @@ const T: Record<string, Record<string, (m: Meta) => [string, string]>> = {
     listing_deleted: (m) => [`Your dress "${m.dress ?? ""}" was removed`, m.reason ?? ""],
   },
   fr: {
-    request: (m) => [`Nouvelle demande : ${m.dress ?? "votre robe"}`, `${m.other ?? "Quelqu'un"} souhaite la louer. Vous avez 24 heures pour répondre.`],
+    request: (m) => [`Nouvelle demande : ${m.dress ?? "votre robe"}`, `${m.other ?? "Quelqu'un"} souhaite la louer. ${m.until ? `Vous pouvez répondre jusqu'au ${m.until}.` : "Ouvrez la demande pour répondre."}`],
     approved: (m) => ["Demande acceptée !", `${m.other ?? "La propriétaire"} a accepté la location de ${m.dress ?? "la robe"}. Vous pouvez payer.`],
     declined: (m) => ["Demande non acceptée", `${m.dress ?? "La robe"} n'est pas disponible à ces dates.`],
     expired: (m) => ["Demande expirée", `La demande pour ${m.dress ?? "la robe"} a expiré.`],

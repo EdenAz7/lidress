@@ -10,6 +10,7 @@ import Dashboard from './Dashboard.jsx';
 import Users from './Users.jsx';
 import Listings from './Listings.jsx';
 import Rentals from './Rentals.jsx';
+import Questions from './Questions.jsx';
 import Reports from './Reports.jsx';
 import Finance from './Finance.jsx';
 import Staff from './Staff.jsx';
@@ -91,6 +92,7 @@ export default function AdminShell() {
           {S('listings', ['manager', 'service', 'content'], <Listings />)}
           {S('rentals', ['manager', 'service', 'finance'], <Rentals key="rentals" />)}
           {S('disputes', ['manager', 'service'], <Rentals key="disputes" disputes />)}
+          {S('questions', ['manager', 'service'], <Questions />)}
           {S('reports', ['manager', 'service'], <Reports />)}
           {S('tickets', ['manager', 'service'], <Tickets />)}
           {S('errors', ['manager', 'service'], <Errors />)}

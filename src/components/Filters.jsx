@@ -157,7 +157,7 @@ export function FilterSheet({ open, onClose, f, onApply, showCategory = false })
   useEffect(() => { if (open) setD({ ...EMPTY_FILTERS, ...f }); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = (k) => ({ value: d[k], onChange: (v) => setD({ ...d, [k]: v }) });
-  const minStart = addDays(todayIL(), 2);
+  const minStart = todayIL();
   const dateErr = d.start && d.end && d.end < d.start ? t("תאריך ההחזרה לפני תאריך האירוע.")
     : d.start && d.start < minStart ? t("אפשר להזמין החל מ-{0}.", [fmtDay(minStart)]) : '';
   const priceErr = d.min && d.max && Number(d.max) < Number(d.min) ? t("המחיר המקסימלי נמוך מהמינימלי.") : '';

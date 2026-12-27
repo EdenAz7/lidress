@@ -105,9 +105,13 @@ in the masculine. The site speaks to its users in the feminine.
 - questions.sql: a question to the owner before any booking. questions (one per woman and dress; it stays when the dress is
   deleted) + question_messages, written only by ask_question / answer_question; contact details are always hidden, because
   nothing was paid. Page `/q/:id` (Question.jsx), in the list of chats through my_questions(), notice and email kind
-  `question` (group requests, one until she reads it). The service team can read them, but the admin has no screen for it yet.
+  `question` (group requests, one until she reads it). The service team reads them in the admin (`/admin/questions`), and can't write there.
   Trying a dress on: listings.try_on (the owner marks it in the form) and rental_meetings.stage 'fitting': only while the
   booking is paid and before its first day; the owner may offer it also when it isn't marked.
+- trial.sql: Eden's decisions of 2026-12-27. It holds the newest request_rental and rental_action. A booking may start today;
+  the owner has 48 hours, and both answering and paying end at 23:59 of the start day at the latest (start_day_end). The
+  notice of a request comes from notify_request (its own trigger) and names the exact time (meta.until). The highest price
+  for an event is 1,500. The form also asks for 2 photos before publishing (Editor.jsx only, not the database).
 - Storage buckets: listing-images (public), rental-photos (private), chat-images (private), site-assets.
 - Local test: `cd tools/dbtest && npm install && node run.mjs` (PGlite + tools/dbtest/stub.sql). Must print
   PASS for every self-test before anything goes live.
@@ -126,7 +130,7 @@ Use the Supabase dashboard in Eden's Chrome (Claude in Chrome):
    Self-tests show their OK message as an error – that is the pass.
 6. Leaving the editor with text in it triggers a "Leave site?" dialog: navigate with force.
 7. Run ALL self-tests on the live database after any migration (selftest.sql, selftest_admin.sql,
-   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, selftest_start_day.sql, selftest_lateness.sql, selftest_questions.sql, and newer ones). Note: the admin self-test's comment line also
+   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, selftest_start_day.sql, selftest_lateness.sql, selftest_questions.sql, selftest_trial.sql, and newer ones). Note: the admin self-test's comment line also
    contains its OK text; read the "Failed to run sql query" line.
 
 ## 4. Edge Functions (deployed from the dashboard)
@@ -212,7 +216,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
   the screenshots (/tmp/mockdist_open is the site once it is open, from tools/uitest/open.json.
-  UITEST_ONLY=signup | commit | launch | launchdb | quality | gallery | filters | lateness | questions | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
+  UITEST_ONLY=signup | commit | launch | launchdb | quality | gallery | filters | lateness | questions | trial | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.

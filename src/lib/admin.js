@@ -14,6 +14,7 @@ export const SECTIONS = [
   { to: '/admin/listings', label: 'שמלות', icon: 'dress', roles: ['manager', 'service', 'content'] },
   { to: '/admin/rentals', label: 'הזמנות', icon: 'calendar', roles: ['manager', 'service', 'finance'] },
   { to: '/admin/disputes', label: 'בירורים', icon: 'shield', roles: ['manager', 'service'] },
+  { to: '/admin/questions', label: 'שאלות על שמלות', icon: 'help', roles: ['manager', 'service'] },
   { to: '/admin/reports', label: 'דיווחים', icon: 'info', roles: ['manager', 'service'] },
   { to: '/admin/tickets', label: 'פניות שירות', icon: 'chat', roles: ['manager', 'service'] },
   { to: '/admin/errors', label: 'תקלות באתר', icon: 'info', roles: ['manager', 'service'] },

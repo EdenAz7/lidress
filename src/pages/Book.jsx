@@ -34,7 +34,8 @@ export default function Book() {
   }
   if (l.owner_id === user.id) return <><TopBar title={t("בקשת השכרה")} /><main className="page pad"><p>{t("זו השמלה שלך.")}</p></main></>;
 
-  const minDate = addDays(todayIL(), 2);
+  const minDate = todayIL();
+  const soon = range.start && range.start <= addDays(minDate, 1);   // she must answer by the end of the pickup day, not within 48 hours
   const { start, end } = range;
   const days = start && end ? daysBetween(start, end) + 1 : 0;
   // The server already put the free days before and after every booking in the list.
@@ -106,8 +107,8 @@ export default function Book() {
               <strong className="fs16">{t("מה קורה עכשיו")}</strong>
               <ol className="steps">
                 <li>{t("הבקשה נשלחת ל")}{l.owner?.first_name || t("משכירה")}{t(". עדיין אין חיוב.")}</li>
-                <li>{t("יש לה עד 24 שעות לענות.")}</li>
-                <li>{t("אחרי אישור יש לך 12 שעות לשלם, ואז ההזמנה סופית.")}</li>
+                <li>{soon ? t("יש לה זמן לענות עד סוף יום האיסוף. בלי תשובה בזמן, אין הזמנה.") : t("יש לה עד 48 שעות לענות.")}</li>
+                <li>{start === minDate ? t("אחרי אישור משלמים עד סוף היום, ואז ההזמנה סופית. הזמנה לאותו יום אי אפשר לבטל באתר אחרי התשלום.") : t("אחרי אישור יש לך 12 שעות לשלם, ואז ההזמנה סופית.")}</li>
               </ol>
             </section>
             <label className="field">{t("הודעה ל")}{l.owner?.first_name || t("משכירה")} {t("(לא חובה)")}
