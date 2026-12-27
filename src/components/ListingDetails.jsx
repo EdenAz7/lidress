@@ -1,11 +1,10 @@
 import Icon from './Icon.jsx';
-import { eventDays, ils, sizeLabel, includedDays, maxDays, minDays, fmtHeight, lateFee, CLEANING_FREE_DAYS, BASE_DAYS, LATE_NOT_YET } from '../lib/format.js';
+import { eventDays, ils, sizeLabel, includedDays, maxDays, minDays, fmtHeight, CLEANING_FREE_DAYS, BASE_DAYS } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
 // The dress's details. The same on its page and in the preview before publishing.
 export default function ListingDetails({ l, children }) {
   const body = [['bust', t("חזה")], ['waist', t("מותן")], ['hips', t("ירכיים")]].filter(([k]) => l[k]);
-  const late = lateFee(l);
   return (
     <>
       <div className="stack6">
@@ -33,13 +32,6 @@ export default function ListingDetails({ l, children }) {
           <Icon name="shield" style={{ color: '#782345', flexShrink: 0 }} />
           <div><strong>{t("פיקדון")} {ils(l.deposit)}</strong><br /><span className="muted">{t("תפיסת מסגרת באשראי יום-יומיים לפני המסירה. זה לא חיוב, והמסגרת משתחררת אחרי אישור ההחזרה.")}</span></div>
         </div>
-        {l.late_fee !== undefined && (
-          <div className="info-row">
-            <Icon name="clock" style={{ color: '#782345', flexShrink: 0 }} />
-            <div><strong>{late === null ? t("איחור בהחזרה: עוד לא נקבע מחיר") : Number(late) === 0 ? t("איחור בהחזרה: בלי תשלום") : t("איחור בהחזרה: {0} לכל יום עסקים", [ils(late)])}</strong><br />
-              <span className="muted">{Number(late) > 0 ? t("המחיר שהמשכירה קבעה לאיחור שהיא לא אישרה, עד גובה הפיקדון.") + ' ' : ''}{t("צריכה עוד זמן? מבקשים מהמשכירה איחור בעמוד ההזמנה.")}{Number(late) > 0 ? ' ' + LATE_NOT_YET : ''}</span></div>
-          </div>
-        )}
         <div className="info-row">
           <Icon name="drop" style={{ color: '#782345', flexShrink: 0 }} />
           <div><strong>{l.cleaning === 'included' ? t("ניקוי כלול במחיר") : t("מחזירים אחרי ניקוי יבש · {0} ימי עסקים נוספים חינם", [CLEANING_FREE_DAYS])}</strong><br />

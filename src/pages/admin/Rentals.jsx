@@ -2,14 +2,13 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Chip } from '../../components/ui.jsx';
 import { supabase, errorText } from '../../lib/supabase.js';
-import { STATUS, DISPUTE_KINDS, lateDays, lateFee, lateLabel, notHandedOver, todayIL, agorot, ils, fmtDay, fmtRange, imgUrl } from '../../lib/format.js';
+import { STATUS, DISPUTE_KINDS, lateDays, lateLabel, notHandedOver, todayIL, agorot, fmtRange, imgUrl } from '../../lib/format.js';
 import { fetchRentalPhotos, signChatPhotos } from '../../lib/api.js';
 import { PAGE, ACTOR_KIND, can, fmtDate, fmtDateTime } from '../../lib/admin.js';
 import { Head, SearchBox, Pager, ListState, Drawer, ReasonDialog, rowProps, useRole } from './kit.jsx';
 
 const FIELDS = '*, listing:listings(id, title), renter:profiles!rentals_renter_id_fkey(first_name), owner:profiles!rentals_owner_id_fkey(first_name)';
 const STUCK = 'לא סומנה כנמסרה';   // paid, and the rental has started
-const DELAY_STATUS = { pending: 'מחכה לתשובה', approved: 'אושרה', declined: 'לא אושרה', replaced: 'הוחלפה בבקשה אחרת', unanswered: 'לא נענתה, ולכן לא אושרה' };
 const PAID_ALL = ['paid', 'handed_over', 'returned', 'completed', 'disputed'];
 
 const ACTIONS = {
@@ -31,7 +30,6 @@ function RentalDrawer({ id, onClose, onChanged }) {
   const [chatUrls, setChatUrls] = useState({});
   const [dispute, setDispute] = useState(null);
   const [meetings, setMeetings] = useState([]);
-  const [delays, setDelays] = useState([]);
   const [err, setErr] = useState('');
   const [ask, setAsk] = useState(null);
 
@@ -51,8 +49,6 @@ function RentalDrawer({ id, onClose, onChanged }) {
       setDispute(d.data);
       const mt = await supabase.from('rental_meetings').select('stage, at, place, proposed_by, confirmed_at').eq('rental_id', id);
       setMeetings(mt.data || []);
-      const dl = await supabase.from('rental_delays').select('id, old_end, new_end, note, status, created_at').eq('rental_id', id).order('id');
-      setDelays(dl.data || []);
       fetchRentalPhotos(id).then(setPhotos).catch(() => setPhotos([]));
     }
   }, [id, act]);
@@ -93,7 +89,6 @@ function RentalDrawer({ id, onClose, onChanged }) {
             <dt>עמלת LiDress</dt><dd className="num">{agorot(r.commission)}</dd>
             <dt>נטו למשכירה</dt><dd className="num">{agorot(r.owner_net)}</dd>
             <dt>פיקדון</dt><dd className="num">{agorot(r.deposit)}</dd>
-            <dt>יום איחור</dt><dd className="num">{lateFee(r.snapshot) === null ? 'לא נקבע' : ils(r.snapshot.late_fee)}</dd>
             <dt>נוצרה</dt><dd>{fmtDateTime(r.created_at)}</dd>
             <dt>שולמה</dt><dd>{fmtDateTime(r.paid_at)}</dd>
             {r.cancelled_by && <><dt>בוטלה ע״י</dt><dd>{{ renter: 'השוכרת', owner: 'המשכירה', system: 'המערכת', admin: 'הצוות' }[r.cancelled_by] || r.cancelled_by}</dd></>}
@@ -101,9 +96,6 @@ function RentalDrawer({ id, onClose, onChanged }) {
             {meetings.map((x) => (
               <Fragment key={x.stage}><dt>{x.stage === 'handover' ? 'מועד מסירה' : 'מועד החזרה'}</dt>
                 <dd>{fmtDateTime(x.at)}, {x.place} ({x.confirmed_at ? 'נקבע' : `הצעה של ${nameOf(x.proposed_by)}, מחכה לאישור`})</dd></Fragment>
-            ))}
-            {delays.map((x) => (
-              <Fragment key={x.id}><dt>בקשת איחור</dt><dd>מ-{fmtDay(x.old_end)} ל-{fmtDay(x.new_end)}: {DELAY_STATUS[x.status]} · {fmtDateTime(x.created_at)}{x.note ? ` · ״${x.note}״` : ''}</dd></Fragment>
             ))}
           </dl>
           {dispute && (

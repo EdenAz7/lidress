@@ -7,11 +7,10 @@ import { supabase, errorText } from '../lib/supabase.js';
 import { RENTAL_FIELDS, sendChatPhoto, signChatPhotos } from '../lib/api.js';
 import { Handover, RentalPhotos, ReviewBox } from '../components/RentalExtras.jsx';
 import Meetings from '../components/Meetings.jsx';
-import Delay from '../components/Delay.jsx';
 import { CancelSheet, DisputeBox, DisputeSheet } from '../components/RentalProblems.jsx';
 import { useNotifications } from '../lib/notifications.jsx';
 import { useAuth } from '../lib/auth.jsx';
-import { STATUS, lateDays, lateFee, notHandedOver, lateLabel, agorot, ils, fmtRange, fmtTime, imgUrl, LATE_NOT_YET } from '../lib/format.js';
+import { STATUS, lateDays, notHandedOver, lateLabel, agorot, fmtRange, fmtTime, imgUrl } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
 const PAID = ['paid', 'handed_over', 'returned', 'completed', 'disputed'];
@@ -147,7 +146,6 @@ export default function Rental() {
   const other = isOwner ? r.renter : r.owner;
   const img = r.snapshot?.image;
   const late = lateDays(r);
-  const fee = lateFee(r.snapshot);
   const free = !OPEN.includes(r.status) && !r.paid_at;   // closed before any payment: nothing is owed
 
   const actions = [];
@@ -208,7 +206,6 @@ export default function Rental() {
         <p className="statebox">{explain(r, isOwner)}{r.status === 'cancelled' && r.cancel_reason ? ' ' + t("הסיבה: {0}", [t(r.cancel_reason)]) : ''}</p>
         {late > 0 && <p className="errbox">{isOwner ? t("תאריך ההחזרה עבר. אפשר לקבוע מועד חדש, לכתוב בצ׳אט או לדווח על בעיה.") : t("תאריך ההחזרה עבר. קבעי עכשיו החזרה, ואם כבר החזרת, סמני זאת כאן.")}</p>}
         {r.paid_at && <DisputeBox r={r} isOwner={isOwner} />}
-        {r.paid_at && isOwner && <Delay r={r} isOwner other={other} onChanged={load} />}
 
         {contact && (
           <section className="infobox row gap12">
@@ -226,14 +223,11 @@ export default function Rental() {
           {isOwner && <div className="sumrow total"><span>{t("נטו משוער לך")}</span><span>{agorot(free ? 0 : r.owner_net)}</span></div>}
           {!isOwner && <div className="sumrow total"><span>{r.paid_at ? t("שולם") : free ? t("לתשלום") : t("לתשלום אחרי אישור")}</span><span>{agorot(free ? 0 : r.rent_amount)}</span></div>}
           {!free && <div className="sumrow muted"><span>{t("פיקדון (תפיסת מסגרת)")}</span><span>{agorot(r.deposit)}</span></div>}
-          {!free && fee !== null && <div className="sumrow muted"><span>{t("איחור בלי אישור, לכל יום עסקים")}</span><span>{fee === 0 ? t("בלי תשלום") : ils(fee)}</span></div>}
-          {!free && fee > 0 && <p className="muted small" style={{ margin: 0 }}>{t("עד גובה הפיקדון.")} {LATE_NOT_YET}</p>}
           <div className="sumrow muted small"><span>{r.snapshot?.cleaning === 'included' ? t("ניקוי כלול") : t("השוכרת מחזירה אחרי ניקוי")}</span><span>{t("איסוף ב")}{r.snapshot?.city}</span></div>
         </section>
 
         {r.message && <blockquote className="quote">{t("״{0}״", [r.message])}</blockquote>}
 
-        {r.paid_at && !isOwner && <Delay r={r} other={other} onChanged={load} />}
         {['paid', 'handed_over'].includes(r.status) && <Meetings r={r} other={other} />}
         {r.status === 'paid' && <Handover r={r} isOwner={isOwner} onDone={load} onReceived={() => setAsk('received')} />}
         {PAID.includes(r.status) && <RentalPhotos r={r} isOwner={isOwner} />}

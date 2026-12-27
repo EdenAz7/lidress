@@ -6,7 +6,7 @@ import TermsLink from '../components/TermsLink.jsx';
 import { fetchListing, fetchBusy } from '../lib/api.js';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
-import { coverOf, ils, imgUrl, todayIL, addDays, daysBetween, fmtRange, priceFor, includedDays, eventDays, maxDays, minDays, businessDays, CLEANING_FREE_DAYS, MAX_CALENDAR_DAYS, GAP_DAYS, LATE_NOT_YET, lateFee } from '../lib/format.js';
+import { coverOf, ils, imgUrl, todayIL, addDays, daysBetween, fmtRange, priceFor, includedDays, eventDays, maxDays, minDays, businessDays, CLEANING_FREE_DAYS, MAX_CALENDAR_DAYS } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 import { fetchCommitment, acceptCommitment } from '../lib/commitments.js';
 
@@ -37,9 +37,12 @@ export default function Book() {
   const minDate = addDays(todayIL(), 2);
   const { start, end } = range;
   const days = start && end ? daysBetween(start, end) + 1 : 0;
-  // The server already put the free days before and after every booking in the list.
-  const clash = start && end && rangeHasBusy(busy, start, end);
-  const late = lateFee(l);
+  // The new rental needs its own preparation days too, so busy days are widened by the listing's buffer.
+  const buf = l.buffer_days || 0;
+  const calBusy = buf ? busy.flatMap((b) => [b,
+    { start_date: addDays(b.start_date, -buf), end_date: addDays(b.start_date, -1), kind: 'prep' },
+    { start_date: addDays(b.end_date, 1), end_date: addDays(b.end_date, buf), kind: 'prep' }]) : busy;
+  const clash = start && end && rangeHasBusy(calBusy, start, end);
   const inc = includedDays(l);
   const weekend = !!(start && end) && businessDays(start, end) === 0;   // Friday to Saturday only: counted as one day
   const bd = start && end ? Math.max(1, businessDays(start, end)) : 0;
@@ -76,8 +79,7 @@ export default function Book() {
           <p className="infobox small">{l.min_days > 1 && l.max_days ? t("המשכירה משכירה את השמלה ל-{0} עד {1} ימי עסקים.", [l.min_days, maxDays(l)])
             : l.max_days ? t("המשכירה משכירה את השמלה לעד {0} ימי עסקים.", [maxDays(l)]) : t("המשכירה משכירה את השמלה ל-{0} ימי עסקים לפחות.", [l.min_days])}</p>
         )}
-        <Calendar busy={busy} start={start} end={end} minDate={minDate} onPick={(s, e) => setRange({ start: s, end: e })} />
-        {busy.some((b) => b.kind === 'prep' && b.end_date >= minDate) && <p className="muted small" style={{ margin: 0 }}>{t("בין הזמנה להזמנה נשארים {0} ימי עסקים פנויים, להכנה ולניקוי.", [GAP_DAYS])}</p>}
+        <Calendar busy={calBusy} start={start} end={end} minDate={minDate} onPick={(s, e) => setRange({ start: s, end: e })} />
 
         <section className="sumbox" aria-live="polite">
           {!start && <p className="muted">{t("בחרי את יום האיסוף.")}</p>}
@@ -94,8 +96,6 @@ export default function Book() {
               <div className="sumrow"><span>{t("דמי שירות")}</span><span>0 ₪</span></div>
               <div className="sumrow total"><span>{t("לתשלום אחרי אישור")}</span><span>{ils(price)}</span></div>
               <div className="sumrow muted"><span>{t("פיקדון (תפיסת מסגרת, לא חיוב)")}</span><span>{ils(l.deposit)}</span></div>
-              <div className="sumrow muted"><span>{t("איחור בלי אישור, לכל יום עסקים")}</span><span>{late === null ? t("עוד לא נקבע") : late === 0 ? t("בלי תשלום") : ils(late)}</span></div>
-              {late > 0 && <p className="muted small" style={{ margin: 0 }}>{t("עד גובה הפיקדון.")} {LATE_NOT_YET}</p>}
             </>
           )}
         </section>
