@@ -10,7 +10,7 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, quality, gallery, filters, lateness, questions, trial, seo, cookies, tour or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, quality, gallery, filters, lateness, questions, trial, confirm, seo, cookies, tour or pages. Empty = all of them
 # Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -1005,6 +1005,61 @@ async def cookie_checks(new_context, base):
     check('no script errors', not bad, bad[:5])
 
 
+# Confirming the email at sign-up (off in Supabase until after the trial of January 2027): the waiting screen, sending again,
+# signing in before and after, and the link itself.
+async def confirm_checks(b, base):
+    def check(name, ok, extra=''): print('confirm', name, 'OK' if ok else 'FAIL', extra)
+    seen = []; server = {'confirmed': False, 'known': False}
+    async def auth(route):
+        r = route.request; path = urllib.parse.urlparse(r.url).path
+        if r.method == 'OPTIONS': return await handle(route)
+        seen.append(path.split('/')[-1] + ' ' + (r.post_data or '')[:400])
+        def out(status, body): return route.fulfill(status=status, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(body))
+        fresh_user = {**SESSION['user'], 'identities': [] if server['known'] else [{'id': 'x', 'provider': 'email'}]}
+        if path.endswith('/signup'): return await out(200, fresh_user)   # no session: the email has to be confirmed first
+        if path.endswith('/resend'): return await out(200, {})
+        if path.endswith('/token'): return await (out(200, SESSION) if server['confirmed'] else out(400, {'code': 400, 'error_code': 'email_not_confirmed', 'msg': 'Email not confirmed'}))
+        if path.endswith('/verify'):
+            good = 'good' in (r.post_data or ''); server['confirmed'] = server['confirmed'] or good
+            return await out(200 if good else 403, SESSION if good else {'code': 403, 'error_code': 'otp_expired', 'msg': 'Email link is invalid or has expired'})
+        await handle(route)
+    async def fresh(vp=(390, 844), lang='he'):
+        c = await b.new_context(viewport={'width': vp[0], 'height': vp[1]})
+        await c.route('https://test.supabase.co/**', handle); await c.route('https://test.supabase.co/auth/v1/**', auth); await c.route('wss://test.supabase.co/**', lambda r: r.abort())
+        p = await c.new_page(); p.set_default_timeout(8000); await p.goto(base + 'robots.txt')
+        await p.evaluate(f"localStorage.setItem('lidress_lang', '{lang}'); localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_cookies', 'no'); localStorage.setItem('lidress_tour', 'done')")
+        return c, p
+    async def fill(p):
+        await p.goto(base + 'login?mode=signup&next=%2Ffavorites'); await p.locator('input[autocomplete=given-name]').fill('מאיה')
+        await p.locator('input[list=cities]').fill('חיפה'); await p.locator('input[type=tel]').fill('050-1234567'); await p.locator('input[type=email]').fill('maya@example.com')
+        await p.locator('input[type=password]').fill('secret1'); await p.locator('.check input').first.check(); await p.locator('form button.btn-primary').click()
+    path_of = lambda p: urllib.parse.urlparse(p.url).path
+    for lang, vp in (('he', (390, 844)), ('en', (390, 844)), ('fr', (390, 844)), ('he', (1366, 860)), ('en', (1366, 860))):
+        server.update(confirmed=False, known=False); seen.clear(); c, p = await fresh(vp, lang); await fill(p)
+        box = p.locator('.confirm-mail'); await box.wait_for(); await shot(p, f'{lang}_{vp[0]}_confirm_wait'); words = await box.inner_text()
+        wide = await p.evaluate('document.documentElement.scrollWidth - innerWidth')
+        check(f'waiting {lang} {vp[0]}', 'maya@example.com' in words and wide <= 0 and await p.locator('form').count() == 0 and (lang == 'he' or not re.search('[\u0590-\u05FF]', words)), f'wide {wide}')
+        await box.locator('.btn-primary').click(); await box.locator('.errbox').wait_for(); early = await box.locator('.errbox').inner_text()
+        await box.locator('.btn-outline').click(); await box.locator('.okbox').wait_for(); again = [x for x in seen if x.startswith('resend')]
+        check(f'too early, and sent again {lang} {vp[0]}', bool(early) and len(again) == 1 and '"type":"signup"' in again[0] and 'maya@example.com' in again[0], early)
+        q = await c.new_page(); await q.goto(base + 'confirm?token_hash=good&type=email'); await q.locator('.okbox').wait_for(); await shot(q, f'{lang}_{vp[0]}_confirm_good')
+        clean = 'token_hash' not in q.url; await q.wait_for_url('**/favorites'); check(f'the link signs in and goes where she wanted {lang} {vp[0]}', clean, path_of(q)); await c.close()
+    # confirmed on another device: the button in the first one signs her in, and goes on to the page she wanted
+    server.update(confirmed=False); c, p = await fresh(); await fill(p); await p.locator('.confirm-mail').wait_for(); server['confirmed'] = True
+    await p.locator('.confirm-mail .btn-primary').click(); await p.wait_for_url('**/favorites'); check('confirmed on another device', True); await c.close()
+    # an address that already has an account
+    server.update(confirmed=False, known=True); c, p = await fresh(); await fill(p); await p.locator('.errbox').wait_for(); check('address already has an account', await p.locator('.confirm-mail').count() == 0, await p.locator('.errbox').inner_text()); await c.close()
+    # signing in to an account that was never confirmed: she can ask for the email, and go back
+    server.update(known=False); seen.clear(); c, p = await fresh(); await p.goto(base + 'login'); await p.locator('input[type=email]').fill('maya@example.com'); await p.locator('input[type=password]').fill('secret1'); await p.locator('form button.btn-primary').click()
+    await p.locator('.confirm-mail').wait_for(); await shot(p, 'he_390_confirm_login'); one = await p.locator('.confirm-mail .btn').count(); await p.locator('.confirm-mail .btn-primary').click(); await p.locator('.confirm-mail .okbox').wait_for()
+    check('signing in before confirming', one == 1 and any(x.startswith('resend') for x in seen) and await p.locator('.confirm-mail .btn').count() == 2)
+    await p.locator('.confirm-mail .btn-link').click(); check('back to the form', await p.locator('input[type=email]').input_value() == 'maya@example.com'); await c.close()
+    # a link that was used or expired, a page opened with no link, and the page for somebody who is signed in
+    c, p = await fresh(); await p.goto(base + 'confirm?token_hash=bad&type=email'); await p.locator('.errbox').wait_for(); await shot(p, 'he_390_confirm_bad'); await p.locator('main a.btn-primary').click(); await p.locator('input[type=email]').wait_for(); check('used link', path_of(p) == '/login')
+    await p.goto(base + 'confirm'); await p.locator('.errbox').wait_for(); check('no link', True)
+    await p.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})"); await p.goto(base + 'confirm?token_hash=bad&type=email'); await p.locator('.okbox').wait_for(); check('already signed in', await p.locator('.errbox').count() == 0); await c.close()
+
+
 # The guided tour: every stop lights a real button, the bubble is whole and beside it, and the ways out work.
 async def tour_checks(new_context, base):
     def check(name, ok, extra=''): print('tour', name, 'OK' if ok else 'FAIL', extra)
@@ -1240,6 +1295,7 @@ async def main():
         if ONLY == 'quality': await quality_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'questions': await question_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'trial': await trial_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
+        if ONLY == 'confirm': await confirm_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'filters': await filter_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'lateness': await lateness_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'gallery': await gallery_checks(b, base); print('ERRORS', errs[:10]); return await b.close()

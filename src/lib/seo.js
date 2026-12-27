@@ -21,7 +21,7 @@ export const PAGES = [
   { path: '/terms', title: t('תנאי שימוש ופרטיות'), noindex: true },
 ];
 // Pages of the site itself, with nothing for Google. They get a file only so the address opens as usual.
-export const APP_PATHS = ['/login', '/swipe', '/welcome', '/reset', '/favorites', '/orders', '/closet', '/calendar', '/publish', '/me', '/notifications', '/chats', '/settings', '/admin'];
+export const APP_PATHS = ['/login', '/swipe', '/welcome', '/reset', '/confirm', '/favorites', '/orders', '/closet', '/calendar', '/publish', '/me', '/notifications', '/chats', '/settings', '/admin'];
 
 export const pageAt = (path) => PAGES.find((p) => p.path === path);
 export const fullTitle = (title) => (title ? `${title} · ${BRAND}` : 'LiDress Showroom');
