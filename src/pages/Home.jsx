@@ -76,7 +76,7 @@ export default function Home() {
                 <Link to="/how" className="btn btn-light btn-sm">{t("איך זה עובד?")}</Link>
               </div>
             </div>
-            <img src={import.meta.env.BASE_URL + 'brand/banner.jpg'} alt="" />
+            <img src={import.meta.env.BASE_URL + 'brand/home-banner.jpg'} alt="" />
           </section>
         )}
 

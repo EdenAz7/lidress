@@ -240,6 +240,9 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   sitting (with a lawyer). Don't write final legal text.
 - Handover and return are arranged on the booking page: one side suggests a date, time and place, the other
   confirms. The place is seen only by the two sides and the team.
+- Home banner (Eden, 2026-12-27): the picture is Eden's own drawing, `public/brand/home-banner.jpg` (1024x892, cut from a square
+  original). It shows as long as no banner is saved in the admin (site_settings.banner_url is empty). A new picture gets
+  a new file name, so that phones don't keep showing the old one.
 - Home page: no date and city search box. The spec (3.2, 06) asks for one, but Eden had it removed (2026-12-22).
   Dates and city are chosen in the catalog filters.
 - A paid booking can be cancelled on the site until the day before the rental starts (Eden, 2026-12-23); after that only the team cancels.
