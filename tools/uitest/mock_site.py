@@ -1124,6 +1124,42 @@ async def question_checks(b, base):
         wide = await pg.evaluate('document.documentElement.scrollWidth > innerWidth'); print(' sideways scroll:', wide, '(False) errors:', errs)
         del QUESTION_MSGS['q2'][2:]
         await ctx.close()
+    # trying on: marked in the form, shown on the dress, arranged on the booking page. And the renter's rating next to her request
+    day = lambda n: time.strftime('%Y-%m-%d', time.localtime(time.time() + n * 86400))
+    for lang, size in (('he', (390, 844)), ('en', (390, 844)), ('he', (1366, 860))):
+        name = f"try_{lang}_{'desk' if size[0] > 1000 else 'phone'}"
+        ctx = await b.new_context(viewport={'width': size[0], 'height': size[1]}, device_scale_factor=1)
+        await ctx.route('https://test.supabase.co/**', handle); await ctx.route('wss://test.supabase.co/**', lambda r: r.abort())
+        await ctx.add_init_script(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', '{lang}'); localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        LISTINGS[0].update(owner_id=U, deposit=0, late_fee=40)
+        await pg.goto(base + 'publish/' + LISTINGS[0]['id']); await pg.wait_for_timeout(900)
+        for _ in range(2): await pg.locator('.actionbar .btn-primary').click(); await pg.wait_for_timeout(500)
+        dep = pg.locator('input[aria-describedby=deposit-hint]')
+        print(name, 'deposit 0 warning:', await pg.locator('[role=status] strong').count(), '(1)'); await dep.scroll_into_view_if_needed(); await shot(pg, name + '_deposit')
+        await dep.fill('500'); print(' with a deposit:', await pg.locator('[role=status] strong').count(), '(0)')
+        await pg.locator('label.check input').check(); await pg.locator('label.check').scroll_into_view_if_needed(); await shot(pg, name + '_form')
+        SAVED.clear(); await pg.locator('.actionbar .btn-primary').click(); await pg.wait_for_timeout(400); await pg.locator('.actionbar .btn').first.click(); await pg.wait_for_timeout(900)
+        print(' saved: try_on', SAVED.get('try_on'), 'deposit', SAVED.get('deposit'))
+        LISTINGS[0].update(owner_id=O, deposit=500, try_on=True)
+        await pg.goto(base + 'd/' + LISTINGS[0]['id']); await pg.wait_for_timeout(900)
+        print(' dress row:', (await pg.locator('.info-row').nth(3).inner_text()).replace('\n', ' | ')); await pg.locator('.info-row').nth(3).scroll_into_view_if_needed(); await shot(pg, name + '_dress')
+        paid = {**rental('t1', 'LD-30001', 'paid'), 'renter_id': U, 'start_date': day(10), 'end_date': day(11)}; paid['listing'] = {**paid['listing'], 'try_on': True}
+        ask = {**rental('t2', 'LD-30002', 'pending'), 'owner_id': U, 'start_date': day(10), 'end_date': day(11), 'respond_by': day(1) + 'T10:00:00Z'}
+        RENTALS.extend([paid, ask]); calls.clear()
+        await pg.goto(base + 'r/t1'); await pg.wait_for_timeout(900)
+        box = pg.locator('.infobox', has=pg.locator('strong', has_text='מדידה' if lang == 'he' else 'Try'))
+        print(' fitting box:', (await box.first.inner_text()).replace('\n', ' | ')); await box.first.locator('button').click()
+        dt = pg.locator('.sheet input[type=date]'); print(' dates:', await dt.get_attribute('min') == day(0), await dt.get_attribute('max') == day(9), '(True True)')
+        await dt.fill(day(5)); await pg.locator('.sheet input[type=time]').fill('18:00'); await pg.locator('.sheet input[maxlength]').fill('אצלי'); await shot(pg, name + '_sheet')
+        await pg.locator('.sheet .btn-primary').click(); await pg.wait_for_timeout(500); print(' sent:', [c for c in calls if 'propose_meeting' in c])
+        await box.first.scroll_into_view_if_needed(); await shot(pg, name + '_box')
+        paid['listing']['try_on'] = False; await pg.goto(base + 'r/t1'); await pg.wait_for_timeout(700); print(' not marked: boxes', await box.count(), '(0)')
+        for rated in (True, False):
+            RATED['v'] = rated; await pg.goto(base + 'r/t2'); await pg.wait_for_timeout(900)
+            bx = pg.locator('.infobox', has=pg.locator('a[href^="/u/"]')); print(f' rating {rated}:', (await bx.first.inner_text()).replace('\n', ' | ')); await bx.first.scroll_into_view_if_needed(); await shot(pg, name + f'_rating_{rated}')
+        wide = await pg.evaluate('document.documentElement.scrollWidth > innerWidth'); print(' sideways scroll:', wide, '(False) errors:', errs)
+        LISTINGS[0].pop('try_on'); LISTINGS[0].pop('late_fee'); RENTALS.remove(paid); RENTALS.remove(ask); await ctx.close()
     # signed out: the button leads to sign-in and back to the dress with the question open
     ctx = await b.new_context(viewport={'width': 390, 'height': 844}); await ctx.route('https://test.supabase.co/**', handle)
     await ctx.add_init_script("localStorage.setItem('lidress_access_code', '300100')")

@@ -6,7 +6,8 @@ import { useAuth } from '../lib/auth.jsx';
 import { addDays, fmtDay, ilParts, ilToIso, todayIL } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
-const TITLE = { handover: t("מסירת השמלה"), return: t("החזרת השמלה") };
+const TITLE = { fitting: t("מדידה לפני ההשכרה"), handover: t("מסירת השמלה"), return: t("החזרת השמלה") };
+const HINT = { fitting: t("אפשר למדוד את השמלה לפני ההשכרה. הציעי תאריך, שעה ומקום."), handover: t("עוד לא נקבע. הציעי תאריך, שעה ומקום."), return: t("אפשר לקבוע כבר עכשיו, או אחרי האירוע.") };
 const later = (a, b) => (a > b ? a : b);
 
 // When and where the two sides meet: one proposes, the other confirms or proposes something else.
@@ -33,14 +34,14 @@ export default function Meetings({ r, other }) {
 
   const today = todayIL();
   // the same limits the database checks
-  const limits = (stage) => (stage === 'handover'
+  const limits = (stage) => (stage === 'fitting' ? { min: today, max: addDays(r.start_date, -1) } : stage === 'handover'
     ? { min: later(addDays(r.start_date, -1), today), max: r.end_date }
     : { min: later(r.start_date, today), max: addDays(later(r.end_date, today), 7) });
 
   function open(stage) {
     const m = rows?.find((x) => x.stage === stage);
     const p = m ? ilParts(m.at) : null;
-    setF({ day: p?.day || later(stage === 'handover' ? r.start_date : r.end_date, limits(stage).min), time: p?.time || '', place: m?.place || '' });
+    setF({ day: p?.day || (stage === 'fitting' ? '' : later(stage === 'handover' ? r.start_date : r.end_date, limits(stage).min)), time: p?.time || '', place: m?.place || '' });
     setErr(''); setEdit(stage);
   }
 
@@ -63,7 +64,9 @@ export default function Meetings({ r, other }) {
     load();
   }
 
-  const stages = r.status === 'paid' ? ['handover', 'return'] : ['return'];
+  // trying the dress on: only before the rental starts, and only when the owner marked it on the dress
+  const fitting = r.status === 'paid' && (rows?.some((x) => x.stage === 'fitting') || (r.listing?.try_on && today < r.start_date));
+  const stages = r.status === 'paid' ? [...(fitting ? ['fitting'] : []), 'handover', 'return'] : ['return'];
   return (
     <section className="stack10" aria-label={t("תיאום מסירה והחזרה")}>
       <h2 className="h2">{t("תיאום מסירה והחזרה")}</h2>
@@ -82,10 +85,10 @@ export default function Meetings({ r, other }) {
                 <span className="row gap8"><Icon name="clock" size={18} /> {fmtDay(p.day, { weekday: 'long', day: 'numeric', month: 'long' })}, <span dir="ltr">{p.time}</span></span>
                 <span className="row gap8"><Icon name="pin" size={18} /> {m.place}</span>
               </>
-            ) : <span className="muted small">{stage === 'handover' ? t("עוד לא נקבע. הציעי תאריך, שעה ומקום.") : t("אפשר לקבוע כבר עכשיו, או אחרי האירוע.")}</span>}
+            ) : <span className="muted small">{HINT[stage]}</span>}
             <div className="row gap10 wrap">
-              {m && !m.confirmed_at && !mine && <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => confirm(m)}>{t("מתאים לי")}</button>}
-              <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => open(stage)}>{!m ? t("הצעת מועד") : t("הצעת מועד אחר")}</button>
+              {m && !m.confirmed_at && !mine && (stage !== 'fitting' || today < r.start_date) && <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => confirm(m)}>{t("מתאים לי")}</button>}
+              {(stage !== 'fitting' || today < r.start_date) && <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => open(stage)}>{!m ? t("הצעת מועד") : t("הצעת מועד אחר")}</button>}
             </div>
           </div>
         );

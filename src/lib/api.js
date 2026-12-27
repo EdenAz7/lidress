@@ -1,7 +1,7 @@
 import { supabase } from './supabase.js';
 import { t } from './i18n.js';
 
-export const LISTING_FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, area_note, late_fee, model_height, bust, waist, hips, min_days, max_days, status, is_sample, hidden_at, hidden_reason, created_at, listing_images(id, url, thumb_url, position), owner:profiles!listings_owner_id_fkey(first_name, city, created_at, avatar_url)';
+export const LISTING_FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, area_note, late_fee, try_on, model_height, bust, waist, hips, min_days, max_days, status, is_sample, hidden_at, hidden_reason, created_at, listing_images(id, url, thumb_url, position), owner:profiles!listings_owner_id_fkey(first_name, city, created_at, avatar_url)';
 
 const like = (v) => `%${String(v).replace(/[%,()*]/g, ' ').trim()}%`;
 
@@ -54,7 +54,7 @@ export async function fetchBusy(listingId) {
   return data || [];
 }
 
-export const RENTAL_FIELDS = '*, listing:listings(id, title, listing_images(url, position)), renter:profiles!rentals_renter_id_fkey(first_name, city), owner:profiles!rentals_owner_id_fkey(first_name, city)';
+export const RENTAL_FIELDS = '*, listing:listings(id, title, try_on, listing_images(url, position)), renter:profiles!rentals_renter_id_fkey(first_name, city), owner:profiles!rentals_owner_id_fkey(first_name, city)';
 
 // Compress a photo on the phone before upload: longest side 1400px, JPEG.
 // A file the browser can't open (an iPhone HEIC photo on a computer, a damaged file) would be saved as a

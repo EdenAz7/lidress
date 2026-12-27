@@ -9,7 +9,7 @@ import { t, lang } from '../lib/i18n.js';
 
 // [group in the database, title, what is in it, is there an email for it]
 const GROUPS = [
-  ['requests', t("בקשות ואישורים"), t("בקשה חדשה, אישור, דחייה ופקיעה"), true],
+  ['requests', t("בקשות ואישורים"), t("בקשה חדשה, שאלה על שמלה, אישור, דחייה ופקיעה"), true],
   ['rentals', t("מהלך ההשכרה"), t("תשלום, תיאום מועד, מסירה והחזרה"), true],
   ['reminders', t("תזכורות"), t("לפני מסירה, החזרה ומועד אחרון לתשובה"), true],
   ['chat', t("הודעות בצ׳אט"), '', false],

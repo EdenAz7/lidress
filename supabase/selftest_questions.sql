@@ -27,6 +27,7 @@ begin
     from (values (a, 'qu-a@lidress.local', 'נועה'), (b, 'qu-b@lidress.local', 'דנה'), (c, 'qu-c@lidress.local', 'רות'),
                  (m, 'qu-m@lidress.local', 'שירות')) as u(id, mail, nm);
   update public.profile_private set staff_role = 'service' where id = m;
+  if not exists (select 1 from public.email_templates where kind = 'question' and enabled) then raise exception 'FAIL: no email for a question'; end if;
 
   step := 'two dresses, one can be tried on';
   execute 'set local role authenticated';
@@ -95,7 +96,7 @@ begin
   select unread into n from public.my_questions();
   if n <> 1 then raise exception 'FAIL: the answer is not unread %', n; end if;
   if not exists (select 1 from public.notifications where user_id = b and kind = 'question' and title = 'תשובה על שמלת שאלות') then raise exception 'FAIL: no notice for the answer'; end if;
-  if public.notif_group('question') <> 'chat' then raise exception 'FAIL: group'; end if;
+  if public.notif_group('question') <> 'requests' then raise exception 'FAIL: group'; end if;
   ok := ok || 'answer ';
 
   step := 'nobody else sees it, and the team does';

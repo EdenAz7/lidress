@@ -8,6 +8,7 @@ import { RENTAL_FIELDS, sendChatPhoto, signChatPhotos } from '../lib/api.js';
 import { Handover, RentalPhotos, ReviewBox } from '../components/RentalExtras.jsx';
 import Meetings from '../components/Meetings.jsx';
 import Delay from '../components/Delay.jsx';
+import RenterRating from '../components/RenterRating.jsx';
 import { CancelSheet, DisputeBox, DisputeSheet } from '../components/RentalProblems.jsx';
 import { useNotifications } from '../lib/notifications.jsx';
 import { useAuth } from '../lib/auth.jsx';
@@ -232,6 +233,7 @@ export default function Rental() {
         </section>
 
         {r.message && <blockquote className="quote">{t("״{0}״", [r.message])}</blockquote>}
+        {isOwner && ['pending', 'approved'].includes(r.status) && <RenterRating id={r.renter_id} name={other?.first_name} />}
 
         {r.paid_at && !isOwner && <Delay r={r} other={other} onChanged={load} />}
         {['paid', 'handed_over'].includes(r.status) && <Meetings r={r} other={other} />}

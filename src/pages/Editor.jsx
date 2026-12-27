@@ -16,7 +16,7 @@ const STEPS = [t("תמונות"), t("פרטים"), t("מחיר ותנאים"), t
 const MEASURES = [['bust', t("חזה")], ['waist', t("מותן")], ['hips', t("ירכיים")]];
 const BLANK = {
   title: '', description: '', category: '', sizes: [], color: '', length: '', sleeve: '', modest: false, brand: '', condition: 'כמו חדשה',
-  price_event: '', price_extra_day: '', deposit: '', cleaning: 'included', city: '', area_note: '', late_fee: '', model_height: '', bust: '', waist: '', hips: '',
+  price_event: '', price_extra_day: '', deposit: '', cleaning: 'included', city: '', area_note: '', late_fee: '', try_on: false, model_height: '', bust: '', waist: '', hips: '',
   min_days: '', max_days: '',
 };
 
@@ -217,7 +217,7 @@ export default function Editor() {
       if (await hasContact()) { setErrs({ contact: CONTACT }); setStep(1); setSaving(''); return; }
       const row = {
         title: f.title.trim(), description: f.description.trim(), category: f.category || 'ערב', sizes: f.sizes.length ? f.sizes : ['מידה אחת'],
-        color: f.color.trim(), length: f.length || null, sleeve: f.sleeve || null, modest: !!f.modest, brand: f.brand.trim() || null,
+        color: f.color.trim(), length: f.length || null, sleeve: f.sleeve || null, modest: !!f.modest, try_on: !!f.try_on, brand: f.brand.trim() || null,
         condition: f.condition, price_event: Number(f.price_event) || 50, price_extra_day: Number(f.price_extra_day) || 0,
         deposit: Number(f.deposit) || 0, cleaning: f.cleaning, city: f.city || profile?.city || 'לא צוין', area_note: f.area_note.trim() || null,
         late_fee: f.late_fee === '' ? null : Number(f.late_fee), model_height: f.model_height === '' ? null : Number(f.model_height),
@@ -432,14 +432,14 @@ export default function Editor() {
               {errs.days && <span className="err-text">{errs.days}</span>}
             </fieldset>
             <label className="field">{t("פיקדון")}
-              <span className="money"><input inputMode="numeric" value={f.deposit} onChange={num('deposit')} /><span>₪</span></span>
-              <span className="hint">{t("נתפס כמסגרת באשראי של השוכרת לפני המסירה, ולא חיוב.")}</span>
+              <span className="money"><input inputMode="numeric" value={f.deposit} onChange={num('deposit')} aria-describedby="deposit-hint" /><span>₪</span></span>
+              <span className="hint" id="deposit-hint">{t("נתפס כמסגרת באשראי של השוכרת לפני המסירה, ולא חיוב.")}</span>
+              {Number(f.price_event) > 0 && !Number(f.deposit) && <span className="hint" role="status"><strong>{t("שימי לב: בלי פיקדון לא יהיה ממה לגבות באתר על נזק או על איחור.")}</strong></span>}
               {errs.deposit && <span className="err-text">{errs.deposit}</span>}
             </label>
             <label className="field">{t("מחיר לכל יום איחור")}
               <span className="money"><input inputMode="numeric" value={f.late_fee} onChange={num('late_fee')} placeholder={t("אפשר גם 0")} aria-describedby="late-hint" /><span>₪</span></span>
               <span className="hint" id="late-hint">{t("לכל יום עסקים שהשמלה חוזרת אחרי המועד בלי שאישרת, עד גובה הפיקדון. ימים נוספים שמזמינים מראש הם לפי ״כל יום עסקים נוסף״.")} {t("כל הסכום שלך, בלי עמלה.")} {LATE_NOT_YET}</span>
-              {Number(f.late_fee) > 0 && !Number(f.deposit) && <span className="hint" role="status"><strong>{t("בלי פיקדון לא יהיה ממה לקחת תשלום על איחור. כדאי לקבוע פיקדון.")}</strong></span>}
               {errs.late_fee && <span className="err-text">{errs.late_fee}</span>}
             </label>
             <fieldset className="fs">
@@ -458,6 +458,8 @@ export default function Editor() {
               <label className="field">{t("אזור כללי (לא חובה)")}<input value={f.area_note} onChange={set('area_note')} maxLength={40} placeholder={t("למשל: צפון העיר")} /></label>
             </div>
             <p className="muted small">{t("הכתובת המדויקת לא מוצגת. תשלחי אותה בצ׳אט אחרי שהשוכרת שילמה.")}</p>
+            <label className="check"><input type="checkbox" checked={!!f.try_on} onChange={set('try_on')} />
+              <span>{t("אפשר למדוד אצלי את השמלה לפני ההשכרה")}<br /><span className="muted small">{t("רק אחרי שהשוכרת שילמה. קובעות מועד ומקום בעמוד ההזמנה.")}</span></span></label>
           </>
         )}
 

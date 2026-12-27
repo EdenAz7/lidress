@@ -45,6 +45,12 @@ export default function ListingDetails({ l, children }) {
           <div><strong>{l.cleaning === 'included' ? t("ניקוי כלול במחיר") : t("מחזירים אחרי ניקוי יבש · {0} ימי עסקים נוספים חינם", [CLEANING_FREE_DAYS])}</strong><br />
             <span className="muted">{l.cleaning === 'included' ? t("מחזירים בלי ניקוי. המשכירה דואגת לניקוי.") : t("השוכרת דואגת לניקוי יבש לפני ההחזרה, ולכן המחיר כולל {0} ימי עסקים במקום {1}.", [includedDays(l), BASE_DAYS])}</span></div>
         </div>
+        {l.try_on && (
+          <div className="info-row">
+            <Icon name="hanger" style={{ color: '#782345', flexShrink: 0 }} />
+            <div><strong>{t("אפשר למדוד לפני ההשכרה")}</strong><br /><span className="muted">{t("קובעות מדידה עם המשכירה בעמוד ההזמנה, אחרי התשלום.")}</span></div>
+          </div>
+        )}
         <div className="info-row">
           <Icon name="pin" style={{ color: '#782345', flexShrink: 0 }} />
           <div><strong>{t("איסוף עצמי,")} {l.city}{l.area_note ? ` (${l.area_note})` : ''}</strong><br /><span className="muted">{t("הכתובת המדויקת והטלפון נמסרים רק אחרי תשלום.")}</span></div>

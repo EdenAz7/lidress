@@ -153,13 +153,24 @@ begin
   end if;
 end $$;
 
--- A question is a chat message for her notification settings, and a newer message on an unread notice is pushed again.
+-- One email for a conversation, until she reads it (the same template for a question and for an answer).
+insert into public.email_templates (kind, label, subject, body, button, subject_en, body_en, button_en, subject_fr, body_fr, button_fr) values
+  ('question', 'שאלה על שמלה לפני הזמנה, או תשובה עליה',
+   '{שם הצד השני} כתבה לך על {שמלה}',
+   'היי {שם}, {שם הצד השני} כתבה לך על "{שמלה}".' || chr(10) || 'אפשר לקרוא ולענות באתר.', 'לשיחה',
+   '{שם הצד השני} wrote to you about {שמלה}',
+   'Hi {שם}, {שם הצד השני} wrote to you about "{שמלה}".' || chr(10) || 'You can read and answer on the site.', 'Open the chat',
+   '{שם הצד השני} vous a écrit au sujet de {שמלה}',
+   'Bonjour {שם}, {שם הצד השני} vous a écrit au sujet de « {שמלה} ».' || chr(10) || 'Vous pouvez lire et répondre sur le site.', 'Ouvrir la discussion')
+on conflict (kind) do nothing;
+
+-- In her notification settings a question goes with the requests. A newer message on an unread notice is pushed again.
 create or replace function public.notif_group(p_kind text) returns text
 language sql immutable as $$
   select case
-    when p_kind in ('request', 'approved', 'declined', 'expired') then 'requests'
+    when p_kind in ('request', 'question', 'approved', 'declined', 'expired') then 'requests'
     when p_kind in ('paid', 'handed_over', 'returned', 'completed', 'meeting') then 'rentals'
-    when p_kind in ('chat', 'question') then 'chat'
+    when p_kind = 'chat' then 'chat'
     when p_kind like 'reminder%' then 'reminders'
     when p_kind = 'review' then 'reviews' end;
 $$;
