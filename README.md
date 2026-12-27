@@ -23,7 +23,7 @@
 - סינון בקטלוג וב-Swipe לפי כל מה שהמשכירה ממלאת, עם בחירה של כמה אפשרויות בכל סינון (כמה ערים, כמה סוגי אירוע, כמה מידות וכו׳), מיון, ״עוד שמלות״, והסינון נשמר בכתובת.
 - גובה מי שמצולמת בשמלה, וסינון ״הגובה שלי״.
 - שושבינה כסוג אירוע.
-- שחזור סיסמה במייל, כניסה עם Google (כבויה עד ההגדרה, ראו למטה) ומסך השלמת פרטים.
+- שחזור סיסמה במייל, כניסה עם Google ומסך השלמת פרטים.
 - באנר עמוד הבית ניתן לעריכה בממשק הניהול (1600×600).
 - תצוגה מלאה למחשב, והתקנה כאפליקציה (PWA) עם עמוד ״הורדת האפליקציה״.
 - רשימת צ׳אטים עם הודעות שלא נקראו, ושליחת תמונות בצ׳אט (קבצים פרטיים לשני הצדדים ולצוות).
@@ -66,11 +66,12 @@
 - `send-push`: התראות לטלפון. יוצרת לבד את זוג המפתחות (VAPID) בפעם הראשונה ושומרת אותו בטבלה `push_keys`. Verify JWT כבוי.
 
 ## כניסה עם Google
-מוגדרת ופעילה (פרויקט LiDress ב-Google Cloud, בחשבון edenaz31@gmail.com).
-1. ב-Google Cloud Console ליצור OAuth Client מסוג Web, ולהוסיף ל-Authorized redirect URIs את `https://tbqlrlnftwwufwmdmybt.supabase.co/auth/v1/callback`.
+מוגדרת ופעילה (פרויקט LiDress ב-Google Cloud, בחשבון edenaz31@gmail.com). האתר פונה לגוגל בעצמו (`src/lib/google.js`), ולכן במסך של גוגל כתוב li-dress.com.
+1. ב-Google Cloud Console ליצור OAuth Client מסוג Web, ולהוסיף ל-Authorized redirect URIs את `https://li-dress.com/` (בדיוק כך, עם הלוכסן בסוף) ואת `https://tbqlrlnftwwufwmdmybt.supabase.co/auth/v1/callback`.
 2. ב-Supabase: Authentication → Sign In / Providers → Google, להדביק Client ID ו-Secret.
 3. ב-Authentication → URL Configuration להוסיף ל-Redirect URLs את `https://li-dress.com/` ואת `https://li-dress.com/preview/`.
-4. ב-`src/config.js` לשנות `GOOGLE_LOGIN = true`.
+4. ב-`src/config.js` לשנות `GOOGLE_LOGIN = true` ולמלא את ה-Client ID ב-`GOOGLE_CLIENT_ID` (הוא לא סוד). כשהוא ריק הכניסה עוברת דרך Supabase, ואז גוגל מציגה את הכתובת של Supabase.
+5. כדי שיוצגו השם LiDress Showroom והלוגו צריך אימות מיתוג של גוגל (Google Auth Platform → Branding → Verify branding). הוא חינם, אבל דורש מדיניות פרטיות אמיתית ב-li-dress.com וקישור אליה מעמוד הבית, גם למי שאין לה קוד כניסה.
 
 ## בדיקה עצמית של השרת
 ב-SQL Editor להריץ את `supabase/selftest.sql`. הוא מריץ את כל תהליך ההשכרה עם שלוש משתמשות מדומות ומבטל הכול בסוף. ההודעה `SELFTEST OK` (שמופיעה כשגיאה) אומרת שכל הבדיקות עברו. `supabase/selftest_admin.sql` בודק באותה דרך את ממשק הניהול, `supabase/selftest_features.sql` את מה שנוסף ב-`features.sql`, `supabase/selftest_more.sql` את מה שנוסף ב-`more.sql`, ו-`supabase/selftest_extras.sql` את מה שנוסף ב-`extras.sql`, `supabase/selftest_commitments.sql` את `commitments.sql`, `supabase/selftest_launch.sql` את `launch.sql`, `supabase/selftest_quality.sql` את `quality.sql`, `supabase/selftest_polish.sql` את `polish.sql`, `supabase/selftest_contact.sql` את `contact.sql`, `supabase/selftest_start_day.sql` את `start_day.sql`, `supabase/selftest_lateness.sql` את `lateness.sql`, `supabase/selftest_questions.sql` את `questions.sql`, ו-`supabase/selftest_trial.sql` את `trial.sql`.

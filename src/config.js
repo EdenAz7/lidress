@@ -5,6 +5,9 @@ export const SUPABASE_KEY = 'sb_publishable_9FcztmLWoPzxOb4fH9AFBQ_CpwECBVI';
 // Sign-in with Google. Turn on after setting up the Google provider in Supabase
 // (Authentication → Sign In / Providers → Google). Until then the button stays hidden.
 export const GOOGLE_LOGIN = true;
+// The client ID of LiDress in Google Cloud (not a secret). With it the site asks Google by itself, and Google shows
+// li-dress.com (src/lib/google.js). Empty = through Supabase, and then Google shows the project's supabase.co address.
+export const GOOGLE_CLIENT_ID = '583618352925-efispmgn498p3o8jcsvscu3sv6eeclll.apps.googleusercontent.com';
 
 // Store links for the apps, once they are published. Until then the site offers to install itself
 // on the phone's home screen (it works like an app: its own icon, full screen, notifications later).

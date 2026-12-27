@@ -14,7 +14,7 @@ in the masculine. The site speaks to its users in the feminine.
 
 ## 2. Stack and layout
 - React 18 + Vite 5 + react-router-dom 6 (BrowserRouter, base '/'), @supabase/supabase-js 2. No TypeScript.
-- `src/config.js`: SUPABASE_URL, SUPABASE_KEY (publishable key, not a secret), GOOGLE_LOGIN (true), GA_ID (see 5c),
+- `src/config.js`: SUPABASE_URL, SUPABASE_KEY (publishable key, not a secret), GOOGLE_LOGIN (true), GOOGLE_CLIENT_ID, GA_ID (see 5c),
   SUPPORT_EMAIL, CONTACT_EMAIL, INSTAGRAM_URL, TIKTOK_URL, FACEBOOK_URL (empty = icon with "בקרוב", no link). tools/deploy.sh refuses to run if it doesn't point at the live project.
 - `src/main.jsx` only starts: styles, `loadLang()` (downloads the one dictionary in use), then `src/App.jsx` (routes).
   Book, Rental, Editor, OwnerCalendar and the admin load on their own through `lazyPage()`, which reloads once if
@@ -216,7 +216,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
   the screenshots (/tmp/mockdist_open is the site once it is open, from tools/uitest/open.json.
-  UITEST_ONLY=signup | commit | launch | launchdb | quality | gallery | filters | lateness | questions | trial | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
+  UITEST_ONLY=signup | google | commit | launch | launchdb | quality | gallery | filters | lateness | questions | trial | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.
@@ -240,7 +240,14 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Handover with a 4-digit code the renter gives the owner (5 tries); photos at handover and return;
   after "returned", the owner has 48 hours to confirm or open a review; ratings within 14 days.
 - Sign-in: email + password, and Google (Google Cloud project "LiDress" on edenaz31@gmail.com, app
-  published to production). SMS login is on hold because of its price (WhatsApp chat, 12/2026). To build it later: choose a provider (Twilio is built into
+  published to production). Google writes above the accounts the address its answer goes back to, so since 2026-12-27 the
+  site asks Google by itself (src/lib/google.js, `response_type=id_token`, then `signInWithIdToken` in auth.jsx) and Google
+  shows li-dress.com, not supabase.co (Eden's choice on a card). `https://li-dress.com/` must stay in the client's redirect URIs, exactly so.
+  Accounts didn't change: Supabase knows a woman by her Google id. GOOGLE_CLIENT_ID empty = the old way through Supabase (its callback
+  is still registered). Test: UITEST_ONLY=google. The name "LiDress Showroom" with the logo needs Google's free brand check
+  (Branding → Verify branding): it asks for a real privacy policy on li-dress.com, linked from the home page that everybody sees
+  (now /terms is a placeholder behind the code), so it waits for the lawyer's text. Then: put the new addresses in Branding (they
+  are still /#/terms), and remove the supabase.co callback and domain, which nobody can prove is ours. SMS login is on hold because of its price (WhatsApp chat, 12/2026). To build it later: choose a provider (Twilio is built into
   Supabase, about $0.26 per message to Israel; an Israeli provider needs the Send SMS hook) and open the account.
 - Launch (Eden, 2026-12-22): everyone enters together, no early access for owners; a new dress goes live at once,
   no approval; no "tell me when you open" form on the renovation screen; dresses should appear in Google after the opening.

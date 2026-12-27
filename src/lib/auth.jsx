@@ -1,8 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { arrival, supabase } from './supabase.js';
+import { arrival, errorText, supabase } from './supabase.js';
 
 const AuthCtx = createContext(null);
+
+// Back from Google: sign her in with what it brought. Once, also when the page starts twice.
+let entering = null;
+const enterWithGoogle = () => (entering ||= (async () => {
+  const back = arrival.google;
+  if (!back?.token) return;
+  const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: back.token, nonce: back.nonce });
+  if (error) errorText(error);   // the login page says it in her words; the reason goes to the error log
+})());
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
@@ -21,17 +30,17 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let alive = true;
-    supabase.auth.getSession().then(({ data }) => {
+    enterWithGoogle().catch(() => {}).then(() => supabase.auth.getSession()).then(({ data }) => {
       if (!alive) return;
       setSession(data.session);
       loadProfile(data.session?.user?.id).finally(() => alive && setReady(true));
-      const { recovery, code, error } = arrival;
-      arrival.recovery = false; arrival.code = null; arrival.error = null;
+      const { recovery, code, error, google: back } = arrival;
+      arrival.recovery = false; arrival.code = null; arrival.error = null; arrival.google = null;
       if (recovery) nav('/reset', { replace: true });
       // the link didn't sign her in: it was used, it expired, or it opened on another device or browser
-      else if (!data.session && (code || error)) {
-        let google = null;
-        try { google = sessionStorage.getItem('lidress_next'); sessionStorage.removeItem('lidress_next'); } catch { /* private mode */ }
+      else if (!data.session && (code || error || back)) {
+        let google = back ? '/' : null;
+        try { google = sessionStorage.getItem('lidress_next') ?? google; sessionStorage.removeItem('lidress_next'); } catch { /* private mode */ }
         nav(google === null ? '/reset' : `/login?failed=google&next=${encodeURIComponent(google)}`, { replace: true });
       }
     });

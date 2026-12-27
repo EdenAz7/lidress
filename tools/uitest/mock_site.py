@@ -10,7 +10,7 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, commit, launch, launchdb, quality, gallery, filters, lateness, questions, trial, seo, cookies, tour or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, google, commit, launch, launchdb, quality, gallery, filters, lateness, questions, trial, seo, cookies, tour or pages. Empty = all of them
 # Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -435,6 +435,45 @@ async def signup_checks(b, base):
         await ctx.close()
 
 # What a first visit and a bad day look like: slides, no connection, a broken page, a lost form.
+# "Continue with Google": the site goes to Google by itself and comes back with an ID token (src/lib/google.js)
+async def google_checks(b, base):
+    def check(name, ok, extra=''): print('google', name, 'OK' if ok else 'FAIL', extra)
+    import hashlib
+    async def fresh(lang='he', vp=(390, 844), answer='good', works=True):
+        c = await b.new_context(viewport={'width': vp[0], 'height': vp[1]}); seen = {'google': [], 'token': []}
+        await c.route('https://test.supabase.co/**', handle); await c.route('wss://test.supabase.co/**', lambda r: r.abort())
+        async def google(route):   # what Google does after she chose an account
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(route.request.url).query).items()}; seen['google'].append(q)
+            back = {'good': {'state': q['state'], 'id_token': 'tok', 'authuser': '0'}, 'no': {'error': 'access_denied', 'state': q['state']}, 'stranger': {'state': 'other', 'id_token': 'tok'}}[answer]
+            await route.fulfill(status=200, content_type='text/html', body='<script>location.replace(' + json.dumps(q['redirect_uri'] + '#' + urllib.parse.urlencode(back)) + ')</script>')
+        await c.route('https://accounts.google.com/**', google)
+        async def token(route):
+            if route.request.method == 'OPTIONS': return await handle(route)
+            seen['token'].append((route.request.url, json.loads(route.request.post_data)))
+            await route.fulfill(status=200 if works else 400, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(SESSION if works else {'code': 400, 'error_code': 'bad_jwt', 'msg': 'Bad ID token'}))
+        await c.route('**/auth/v1/token**', token)
+        p = await c.new_page(); p.bad = []; p.on('pageerror', lambda e: p.bad.append(str(e)))
+        await p.goto(base + 'robots.txt'); await p.evaluate(f"localStorage.setItem('lidress_lang', '{lang}'); localStorage.setItem('lidress_access_code', '300100')")
+        return c, p, seen
+    async def press(p, path='login?next=%2Ffavorites'):
+        await p.goto(base + path); await p.locator('.btn-google').click()
+    for lang, vp in (('he', (390, 844)), ('en', (390, 844)), ('he', (1366, 860))):
+        name = f'{lang} {vp[0]}'
+        c, p, seen = await fresh(lang, vp); await press(p); await p.wait_for_url('**/favorites'); await p.wait_for_timeout(500)
+        q, (url, sent) = seen['google'][0], seen['token'][0]
+        check(f'asks for li-dress.com itself {name}', q['redirect_uri'] == base and q['response_type'] == 'id_token' and q['scope'] == 'openid email profile' and 'supabase' not in json.dumps(q))
+        check(f'only this browser can use the answer {name}', 'grant_type=id_token' in url and sent['id_token'] == 'tok' and sent['provider'] == 'google' and hashlib.sha256(sent['nonce'].encode()).hexdigest() == q['nonce'], sent['nonce'][:6] + '…')
+        check(f'signed in, back where she was {name}', len(seen['token']) == 1 and '#' not in p.url and await p.evaluate("!!localStorage.getItem('sb-test-auth-token') && !localStorage.getItem('lidress_google') && !sessionStorage.getItem('lidress_next')") and not p.bad, p.url + ' ' + str(p.bad))
+        await shot(p, f'google_{lang}_{vp[0]}_in'); await p.reload(); await p.wait_for_timeout(500); check(f'stays signed in {name}', urllib.parse.urlparse(p.url).path == '/favorites' and len(seen['token']) == 1); await c.close()
+        # she said no, Supabase refused, or the answer belongs to somebody else's request: the login page explains it
+        for what, kw, asked in (('no', {'answer': 'no'}, 0), ('refused', {'works': False}, 1), ('stranger', {'answer': 'stranger'}, 0)):
+            c, p, seen = await fresh(lang, vp, **kw); await press(p); await p.locator('.errbox').wait_for(); await p.wait_for_timeout(300)
+            check(f'{what} {name}', urllib.parse.urlparse(p.url).path == '/login' and 'next=%2Ffavorites' in p.url and '#' not in p.url and len(seen['token']) == asked and 'Google' in await p.locator('.errbox').inner_text() and not p.bad, p.url + ' ' + await p.locator('.errbox').inner_text()); await shot(p, f'google_{lang}_{vp[0]}_{what}'); await c.close()
+    # an answer nobody here asked for (a link somebody sent, or the app opened Google in another browser)
+    c, p, seen = await fresh(); await p.goto(base + '#id_token=tok&state=x'); await p.locator('.errbox').wait_for(); check('not asked here', urllib.parse.urlparse(p.url).path == '/login' and not seen['token'], p.url); await c.close()
+    # the other answers in the address still work: old links, and the code of a sign-in through Supabase
+    c, p, seen = await fresh(); await p.goto(base + '#/how'); await p.wait_for_timeout(500); check('old links', urllib.parse.urlparse(p.url).path == '/how', p.url); await c.close()
+
 async def launch_checks(b, base):
     def check(name, ok, extra=''): print('launch', name, 'OK' if ok else 'FAIL', extra)
     async def fresh(signed=False, **kw):
@@ -1235,6 +1274,7 @@ async def main():
         await pg.goto(base + ''); await pg.reload(); await pg.wait_for_timeout(1500)
         if ONLY == 'cookies': await cookie_checks(asked_context, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'tour': await tour_checks(asked_context, base); print('ERRORS', errs[:10]); return await b.close()
+        if ONLY == 'google': await google_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'seo': await seo_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launchdb': await launch_db_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'quality': await quality_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
@@ -1276,7 +1316,7 @@ async def main():
         await shot(pg, 'he_a11y')
         print('a11y classes', await pg.evaluate("document.documentElement.className"))
         await pg.get_by_role('button', name='איפוס הגדרות').click(); await pg.keyboard.press('Escape')
-        if ONLY != 'pages': await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await quality_checks(b, base); await gallery_checks(b, base); await filter_checks(b, base); await lateness_checks(b, base); await seo_checks(b, base)
+        if ONLY != 'pages': await google_checks(b, base); await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await quality_checks(b, base); await gallery_checks(b, base); await filter_checks(b, base); await lateness_checks(b, base); await seo_checks(b, base)
         # bookings: arranging a time, cancelling with a reason, reporting a problem, late return
         async def go(route_, name, wait=1100):
             await pg.goto(base + route_); await pg.wait_for_timeout(wait); await pg.screenshot(path=f'{OUT}/{name}.png', full_page=True)

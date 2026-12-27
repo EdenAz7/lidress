@@ -5,7 +5,8 @@ import TermsLink from '../components/TermsLink.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { CITIES, cleanPhone, safeNext, validPhone } from '../lib/format.js';
-import { GOOGLE_LOGIN } from '../config.js';
+import { goToGoogle } from '../lib/google.js';
+import { GOOGLE_CLIENT_ID, GOOGLE_LOGIN } from '../config.js';
 import { t } from '../lib/i18n.js';
 
 // Where Supabase sends people back after Google or an email link (the site's address: the only one Supabase accepts).
@@ -82,6 +83,7 @@ export default function Login() {
             <button type="button" className="btn btn-google btn-block" disabled={busy} onClick={async () => {
               setErr('');
               try { sessionStorage.setItem('lidress_next', next); } catch { /* private mode */ }
+              if (GOOGLE_CLIENT_ID) return goToGoogle().catch((e) => setErr(errorText(e)));
               const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: RETURN_URL } });
               if (error) setErr(errorText(error));
             }}><GoogleLogo /> {t("המשך עם Google")}</button>

@@ -2,6 +2,9 @@ import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
 import { t } from './i18n.js';
 import { reportError } from './errors.js';
+import { takeGoogleAnswer } from './google.js';
+
+const google = takeGoogleAnswer();   // first of all: Supabase's own code below reads the address too
 
 export const configured = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
@@ -15,6 +18,7 @@ export const supabase = configured
 // (the "under construction" page is still on). Remember it, and what else the address brought.
 const arrived = typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search + '&' + window.location.hash.replace(/^#\/?/, ''));
 export const arrival = {
+  google,   // back from Google (google.js): auth.jsx signs her in with it
   recovery: false,
   code: arrived.get('code'),
   error: arrived.get('error_code') || arrived.get('error'),
