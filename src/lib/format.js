@@ -82,6 +82,14 @@ export function priceFor(listing, start, end) {
 }
 export const COMMISSION = 0.18;
 
+// Between one booking of a dress and the next these business days always stay free (gap_days() in the database).
+export const GAP_DAYS = 2;
+// The price the owner set for each late business day, in shekels. null = she hasn't set one yet.
+export const lateFee = (x) => (x?.late_fee === '' || x?.late_fee === undefined ? null : x.late_fee);
+// No card is charged for lateness yet, and the lawyer hasn't approved the rules. Every place that shows the price says so:
+// change it here when payments start.
+export const LATE_NOT_YET = t("עדיין לא גובים באתר תשלום על איחור, והכללים הסופיים יופיעו לפני שזה יתחיל.");
+
 export function imgUrl(url) {
   if (!url) return '';
   if (/^https?:\/\//.test(url)) return url;
