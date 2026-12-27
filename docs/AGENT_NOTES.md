@@ -112,22 +112,6 @@ in the masculine. The site speaks to its users in the feminine.
   the owner has 48 hours, and both answering and paying end at 23:59 of the start day at the latest (start_day_end). The
   notice of a request comes from notify_request (its own trigger) and names the exact time (meta.until). The highest price
   for an event is 1,500. The form also asks for 2 photos before publishing (Editor.jsx only, not the database).
-- two_step.sql: the second step of the staff sign-in, in the database (own TOTP, not Supabase MFA: that one can't lock after
-  wrong codes on this plan and has no backup codes). is_staff() is false until this sign-in (JWT session_id, in
-  staff_sessions, 7 days) passed it, so every admin function, policy and file rule closes together; a new admin function only
-  has to call require_staff() / is_staff() as before. staff_role() alone is not a permission. Off for each one until she
-  turns it on at /admin/security; site_settings.two_step_required makes it a must and only a manager who uses it can set it.
-  Every 5 wrong codes lock it (15 minutes, an hour, then a day), backup codes work also then. Wrong passwords are limited only by Supabase's
-  own limits. Nobody can get in: the SQL line at the top of the file (it deletes a row, so ask Eden). Never scan, type or read a code for Eden.
-  A self-test that acts as staff first sets two_step_required to false (see the first step in selftest_admin.sql).
-- corrections.sql: admin_set_listing_fix sends a dress back (paused + fix_at, fix_reason; notice and email `listing_fix`); when the owner
-  publishes it again the trigger clears that and sets fixed_at. Nothing waits for approval (Eden's decision). admin_edit_listing changes only
-  what describes the dress; price, deposit, days, cleaning, late price and photos stay the owner's (my choice, told to Eden).
-- categories.sql: site_settings.banner_from / banner_to (Israeli days, both included; site_banner() is empty outside them; the admin reads
-  admin_banner()). categories = the event types: `key` never changes (listings.category, ?cat= links, the pages for Google), `name`, name_en,
-  name_fr are shown. On the site use useCategories() / typeName(key) from src/lib/categories.js, not CATEGORIES of format.js (the
-  first list before the answer arrives, and the pages for Google in tools/seo). The first four can be hidden, not deleted. The home page shows the first 5.
-  The guided tour still names the first four in its text.
 - Storage buckets: listing-images (public), rental-photos (private), chat-images (private), site-assets.
 - Local test: `cd tools/dbtest && npm install && node run.mjs` (PGlite + tools/dbtest/stub.sql). Must print
   PASS for every self-test before anything goes live.
@@ -146,7 +130,7 @@ Use the Supabase dashboard in Eden's Chrome (Claude in Chrome):
    Self-tests show their OK message as an error – that is the pass.
 6. Leaving the editor with text in it triggers a "Leave site?" dialog: navigate with force.
 7. Run ALL self-tests on the live database after any migration (selftest.sql, selftest_admin.sql,
-   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, selftest_start_day.sql, selftest_lateness.sql, selftest_questions.sql, selftest_trial.sql, selftest_two_step.sql, selftest_corrections.sql, selftest_categories.sql, and newer ones). Note: the admin self-test's comment line also
+   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, selftest_start_day.sql, selftest_lateness.sql, selftest_questions.sql, selftest_trial.sql, and newer ones). Note: the admin self-test's comment line also
    contains its OK text; read the "Failed to run sql query" line.
 
 ## 4. Edge Functions (deployed from the dashboard)
@@ -232,7 +216,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
   the screenshots (/tmp/mockdist_open is the site once it is open, from tools/uitest/open.json.
-  UITEST_ONLY=signup | google | commit | launch | launchdb | quality | gallery | filters | lateness | questions | trial | admin2 (UITEST_SIZE=390 or 1366: one screen) | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
+  UITEST_ONLY=signup | google | commit | launch | launchdb | quality | gallery | filters | lateness | questions | trial | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.

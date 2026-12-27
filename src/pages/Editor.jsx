@@ -8,8 +8,7 @@ import { supabase, errorText } from '../lib/supabase.js';
 import { LISTING_FIELDS, fetchBusy, openImage, removeListingFiles, uploadListingImage } from '../lib/api.js';
 import { clearDraft, readDraft, writeDraft } from '../lib/draft.js';
 import { useAuth } from '../lib/auth.jsx';
-import { SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, BASE_DAYS, fmtHeight, maxDays, GAP_DAYS, LATE_NOT_YET } from '../lib/format.js';
-import { typeName, useCategories } from '../lib/categories.js';
+import { CATEGORIES, SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, BASE_DAYS, fmtHeight, maxDays, GAP_DAYS, LATE_NOT_YET } from '../lib/format.js';
 import { t, locale } from '../lib/i18n.js';
 import { fetchCommitment, acceptedAt, acceptCommitment } from '../lib/commitments.js';
 
@@ -51,8 +50,6 @@ export default function Editor() {
   const [reading, setReading] = useState(false);
   const opened = useRef('');                        // what the form held when it opened, to know if anything changed
   const draftKey = `dress:${user.id}`;
-  const kept = useRef('');                          // the type of a saved dress stays possible also after the team turned it off
-  const types = useCategories().filter((c) => c.active || c.key === kept.current);
 
   useEffect(() => {
     (async () => {
@@ -70,7 +67,7 @@ export default function Editor() {
       if (data.owner_id !== user.id) return setErr(t("אפשר לערוך רק שמלות שלך."));
       const { listing_images, owner, size, sizes, ...rest } = data;
       setF({ ...BLANK, ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v ?? ''])), sizes: sizes?.length ? sizes : size ? [size] : [] });
-      setStatus(data.status); kept.current = data.category;
+      setStatus(data.status);
       setImages((listing_images || []).sort((a, b) => a.position - b.position).map((im) => ({ id: im.id, url: im.url, thumb_url: im.thumb_url, preview: imgUrl(im.url) })));
       const { data: bl } = await supabase.from('blocks').select('id, start_date, end_date').eq('listing_id', id).order('start_date');
       setBlocks(bl || []);
@@ -151,7 +148,7 @@ export default function Editor() {
     if (s === 0 && publishing && images.length < 2) e.images = t("צריך לפחות 2 תמונות כדי לפרסם, למשל חזית וגב.");
     if (s === 1) {
       if (f.title.trim().length < 2) e.title = t("חסר שם לשמלה.");
-      if (!types.some((c) => c.key === f.category)) e.category = t("בחרי סוג אירוע.");
+      if (!f.category) e.category = t("בחרי סוג אירוע.");
       if (!f.sizes.length) e.sizes = t("בחרי לפחות מידה אחת.");
       if (MEASURES.some(([k]) => f[k] !== '' && (Number(f[k]) < 40 || Number(f[k]) > 200))) e.measures = t("היקף בס״מ, בין 40 ל-200.");
       const mh = Number(f.model_height);
@@ -303,13 +300,6 @@ export default function Editor() {
       </div>
 
       <main className="page pad stack16 has-footer">
-        {f.fix_at && (
-          <section className="errbox stack4" role="status">
-            <strong>{t("צוות LiDress ביקש לתקן בשמלה הזו:")}</strong>
-            <span>{f.fix_reason}</span>
-            <span>{t("אחרי התיקון לוחצים על ״פרסום״ בשלב האחרון, והשמלה חוזרת מיד לקטלוג.")}</span>
-          </section>
-        )}
         {resumed && (
           <div className="okbox row between gap10" role="status">
             <span>{t("המשכנו מהמקום שבו עצרת.")}</span>
@@ -361,7 +351,7 @@ export default function Editor() {
             </label>
             <div className="grid2 gap10">
               <label className="field">{t("סוג אירוע")}
-                <select value={f.category} onChange={set('category')}><option value="">{t("בחירה")}</option>{types.map((c) => <option key={c.key} value={c.key}>{typeName(c.key)}</option>)}</select>
+                <select value={f.category} onChange={set('category')}><option value="">{t("בחירה")}</option>{CATEGORIES.map((c) => <option key={c} value={c}>{t(c)}</option>)}</select>
                 {errs.category && <span className="err-text">{errs.category}</span>}
               </label>
               <label className="field">{t("צבע")}<input value={f.color} onChange={set('color')} maxLength={30} list="colors" placeholder={t("בחירה או הקלדה")} /></label>

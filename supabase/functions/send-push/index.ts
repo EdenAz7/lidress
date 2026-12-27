@@ -46,8 +46,6 @@ const T: Record<string, Record<string, (m: Meta) => [string, string]>> = {
     staff: () => ["Message from the LiDress team", ""],
     review: () => ["You got a new rating", ""],
     listing_deleted: (m) => [`Your dress "${m.dress ?? ""}" was removed`, m.reason ?? ""],
-    listing_fix: (m) => [`Your dress "${m.dress ?? ""}" needs a correction`, m.reason ?? ""],
-    listing_edited: (m) => [`Our team corrected the details of "${m.dress ?? ""}"`, m.reason ?? ""],
   },
   fr: {
     request: (m) => [`Nouvelle demande : ${m.dress ?? "votre robe"}`, `${m.other ?? "Quelqu'un"} souhaite la louer. ${m.until ? `Vous pouvez répondre jusqu'au ${m.until}.` : "Ouvrez la demande pour répondre."}`],
@@ -76,8 +74,6 @@ const T: Record<string, Record<string, (m: Meta) => [string, string]>> = {
     staff: () => ["Message de l'équipe LiDress", ""],
     review: () => ["Vous avez reçu une nouvelle note", ""],
     listing_deleted: (m) => [`Votre robe « ${m.dress ?? ""} » a été retirée`, m.reason ?? ""],
-    listing_fix: (m) => [`Votre robe « ${m.dress ?? ""} » est à corriger`, m.reason ?? ""],
-    listing_edited: (m) => [`Notre équipe a corrigé les détails de « ${m.dress ?? ""} »`, m.reason ?? ""],
   },
 };
 

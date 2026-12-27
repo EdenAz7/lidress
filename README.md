@@ -24,8 +24,7 @@
 - גובה מי שמצולמת בשמלה, וסינון ״הגובה שלי״.
 - שושבינה כסוג אירוע.
 - שחזור סיסמה במייל, כניסה עם Google ומסך השלמת פרטים.
-- באנר עמוד הבית ניתן לעריכה בממשק הניהול (1600×600), עם תאריך התחלה ותאריך סיום.
-- סוגי האירוע (ערב, כלה, בת מצווה, שושבינה ועוד) מנוהלים בממשק הניהול: הוספה, שינוי שם, סדר והסתרה, עם שמות בשלוש השפות.
+- באנר עמוד הבית ניתן לעריכה בממשק הניהול (1600×600).
 - תצוגה מלאה למחשב, והתקנה כאפליקציה (PWA) עם עמוד ״הורדת האפליקציה״.
 - רשימת צ׳אטים עם הודעות שלא נקראו, ושליחת תמונות בצ׳אט (קבצים פרטיים לשני הצדדים ולצוות).
 - התראות דחיפה לטלפון ולמחשב (Web Push, דרך הפונקציה `send-push`). באייפון אחרי הוספה למסך הבית.
@@ -42,7 +41,6 @@
 - מסך ״תקלות באתר״ בניהול: תקלות שקרו למבקרות, בלי פרטים מזהים.
 - בפנייה לתמיכה אפשר לצרף תמונה ולבחור הזמנה.
 - מחיקת שמלה לצמיתות על ידי מנהלת, עם סיבה שנשלחת לבעלת השמלה בהודעה ובמייל. חסום כל עוד יש הזמנה מאושרת או ששולמה.
-- החזרת שמלה לתיקון: הצוות כותב מה לתקן, השמלה יורדת מהקטלוג, המשכירה מקבלת התראה ומייל, מתקנת ומפרסמת מחדש בעצמה. הצוות יכול גם לתקן בעצמו את פרטי התיאור (לא מחיר, פיקדון, ימים, ניקוי או תמונות).
 
 ## מה עוד לא אמיתי
 - התחייבות לתשלום דרך האתר (תיבת סימון לפני פרסום שמלה ובבקשת השכרה): פעילה מ-22.12.2026 באישור זמני, עד שעורך הדין יאשר נוסח סופי (`commitments.sql`).
@@ -52,14 +50,13 @@
 - כניסה בנייד עם קוד SMS: צריך ספק SMS. כרגע כניסה במייל וסיסמה.
 
 ## ממשק ניהול
-בכתובת `/admin`. תפקידים: מנהלת (הכל), שירות (משתמשות, שמלות, הזמנות, בירורים, דיווחים), כספים (לוח בקרה, הזמנות, כספים), תוכן (שמלות, באנר, סוגי אירוע, מיילים).
-כניסה בשני שלבים לצוות: קוד מאפליקציה בטלפון, נעילה אחרי 5 קודים שגויים, ו-8 קודי גיבוי. כל אחת מפעילה לעצמה במסך ״כניסה בשני שלבים״, ומנהלת יכולה לקבוע שזו חובה לכל הצוות. ההגנה נמצאת במסד הנתונים, ולא רק במסך.
+בכתובת `/admin`. תפקידים: מנהלת (הכל), שירות (משתמשות, שמלות, הזמנות, בירורים, דיווחים), כספים (לוח בקרה, הזמנות, כספים), תוכן (שמלות).
 כל ההרשאות נבדקות במסד הנתונים. פעולות רגישות דורשות סיבה ונרשמות ביומן פעולות שאי אפשר לערוך.
 המנהלת הראשונה מוגדרת פעם אחת ב-SQL Editor:
 `update public.profile_private set staff_role = 'manager' where id = (select id from auth.users where email = 'המייל@שלך');`
 
 ## הקמה
-1. פרויקט חדש ב-Supabase. ב-SQL Editor להריץ לפי הסדר: `supabase/schema.sql`, `supabase/admin.sql` (ממשק ניהול) `supabase/sizes.sql` (כמה מידות לשמלה ושלושה סוגי אירוע), `supabase/site.sql` (מצב שיפוצים עם קוד כניסה), `supabase/features.sql` (התראות, קוד מסירה, תמונות, דירוגים, ימי עסקים, שושבינה, באנר), `supabase/email.sql` (מיילים), `supabase/more.sql` (שפה, צ׳אטים ותמונות בצ׳אט, התראות דחיפה, פניות שירות, מחיקת שמלה), ואז `supabase/extras.sql` (תיאום מסירה והחזרה, תזכורות אוטומטיות, סיבת ביטול, דיווח על בעיה, הגדרות התראות, היקפים בס״מ, שמלות אהובות, עדיפות לפניות), ואחריו `supabase/commitments.sql` (התחייבות לתשלום דרך האתר), אחריו `supabase/launch.sql` (יומן תקלות, תיעוד הסכמה לדיוור וקישור הסרה, משך השכרה, תמונות קטנות, תמונה בפנייה), אחריו `supabase/quality.sql` (תיקוני ה-QA: הסתרת פרטי קשר גם בטקסט של שמלה, מחיקה אמיתית של תמונות, רשימת המיילים האחרונים בניהול), אחריו `supabase/polish.sql` (השכרה של שישי ושבת בלבד, תרגום הבאנר), אחריו `supabase/contact.sql` (סוגי הפניות של טופס יצירת הקשר), אחריו `supabase/start_day.sql` (חסימת ביטול של הזמנה ששולמה מיום תחילת ההשכרה), אחריו `supabase/lateness.sql` (מחיר ליום איחור, בקשת איחור, 2 ימי עסקים בין הזמנות), `supabase/questions.sql` (שאלה למשכירה לפני בקשה, מדידה לפני ההשכרה), `supabase/trial.sql` (הזמנה גם לאותו יום, 48 שעות לתשובה, מחיר עד 1,500 ₪), `supabase/two_step.sql` (כניסה בשני שלבים לצוות), `supabase/corrections.sql` (החזרת שמלה לתיקון ועריכה בידי הצוות), ולבסוף `supabase/categories.sql` (תאריכי הבאנר וסוגי האירוע).
+1. פרויקט חדש ב-Supabase. ב-SQL Editor להריץ לפי הסדר: `supabase/schema.sql`, `supabase/admin.sql` (ממשק ניהול) `supabase/sizes.sql` (כמה מידות לשמלה ושלושה סוגי אירוע), `supabase/site.sql` (מצב שיפוצים עם קוד כניסה), `supabase/features.sql` (התראות, קוד מסירה, תמונות, דירוגים, ימי עסקים, שושבינה, באנר), `supabase/email.sql` (מיילים), `supabase/more.sql` (שפה, צ׳אטים ותמונות בצ׳אט, התראות דחיפה, פניות שירות, מחיקת שמלה), ואז `supabase/extras.sql` (תיאום מסירה והחזרה, תזכורות אוטומטיות, סיבת ביטול, דיווח על בעיה, הגדרות התראות, היקפים בס״מ, שמלות אהובות, עדיפות לפניות), ואחריו `supabase/commitments.sql` (התחייבות לתשלום דרך האתר), אחריו `supabase/launch.sql` (יומן תקלות, תיעוד הסכמה לדיוור וקישור הסרה, משך השכרה, תמונות קטנות, תמונה בפנייה), אחריו `supabase/quality.sql` (תיקוני ה-QA: הסתרת פרטי קשר גם בטקסט של שמלה, מחיקה אמיתית של תמונות, רשימת המיילים האחרונים בניהול), אחריו `supabase/polish.sql` (השכרה של שישי ושבת בלבד, תרגום הבאנר), אחריו `supabase/contact.sql` (סוגי הפניות של טופס יצירת הקשר), אחריו `supabase/start_day.sql` (חסימת ביטול של הזמנה ששולמה מיום תחילת ההשכרה), אחריו `supabase/lateness.sql` (מחיר ליום איחור, בקשת איחור, 2 ימי עסקים בין הזמנות), `supabase/questions.sql` (שאלה למשכירה לפני בקשה, מדידה לפני ההשכרה), ולבסוף `supabase/trial.sql` (הזמנה גם לאותו יום, 48 שעות לתשובה, מחיר עד 1,500 ₪).
 2. Authentication → Sign In / Providers → Email: "Confirm email" דולק, עם המייל מ-`supabase/auth/confirmation.html` (הסבר ב-`docs/AGENT_NOTES.md`).
 3. למלא ב-`src/config.js` את כתובת הפרויקט ואת ה-publishable key.
 4. `npm install` ואז `npm run dev` לפיתוח, או `npm run build` לבנייה לתיקייה `dist`.
@@ -77,7 +74,7 @@
 5. כדי שיוצגו השם LiDress Showroom והלוגו צריך אימות מיתוג של גוגל (Google Auth Platform → Branding → Verify branding). הוא חינם, אבל דורש מדיניות פרטיות אמיתית ב-li-dress.com וקישור אליה מעמוד הבית, גם למי שאין לה קוד כניסה.
 
 ## בדיקה עצמית של השרת
-ב-SQL Editor להריץ את `supabase/selftest.sql`. הוא מריץ את כל תהליך ההשכרה עם שלוש משתמשות מדומות ומבטל הכול בסוף. ההודעה `SELFTEST OK` (שמופיעה כשגיאה) אומרת שכל הבדיקות עברו. `supabase/selftest_admin.sql` בודק באותה דרך את ממשק הניהול, `supabase/selftest_features.sql` את מה שנוסף ב-`features.sql`, `supabase/selftest_more.sql` את מה שנוסף ב-`more.sql`, ו-`supabase/selftest_extras.sql` את מה שנוסף ב-`extras.sql`, `supabase/selftest_commitments.sql` את `commitments.sql`, `supabase/selftest_launch.sql` את `launch.sql`, `supabase/selftest_quality.sql` את `quality.sql`, `supabase/selftest_polish.sql` את `polish.sql`, `supabase/selftest_contact.sql` את `contact.sql`, `supabase/selftest_start_day.sql` את `start_day.sql`, `supabase/selftest_lateness.sql` את `lateness.sql`, `supabase/selftest_questions.sql` את `questions.sql`, `supabase/selftest_trial.sql` את `trial.sql`, `supabase/selftest_two_step.sql` את `two_step.sql`, `supabase/selftest_corrections.sql` את `corrections.sql`, ו-`supabase/selftest_categories.sql` את `categories.sql`.
+ב-SQL Editor להריץ את `supabase/selftest.sql`. הוא מריץ את כל תהליך ההשכרה עם שלוש משתמשות מדומות ומבטל הכול בסוף. ההודעה `SELFTEST OK` (שמופיעה כשגיאה) אומרת שכל הבדיקות עברו. `supabase/selftest_admin.sql` בודק באותה דרך את ממשק הניהול, `supabase/selftest_features.sql` את מה שנוסף ב-`features.sql`, `supabase/selftest_more.sql` את מה שנוסף ב-`more.sql`, ו-`supabase/selftest_extras.sql` את מה שנוסף ב-`extras.sql`, `supabase/selftest_commitments.sql` את `commitments.sql`, `supabase/selftest_launch.sql` את `launch.sql`, `supabase/selftest_quality.sql` את `quality.sql`, `supabase/selftest_polish.sql` את `polish.sql`, `supabase/selftest_contact.sql` את `contact.sql`, `supabase/selftest_start_day.sql` את `start_day.sql`, `supabase/selftest_lateness.sql` את `lateness.sql`, `supabase/selftest_questions.sql` את `questions.sql`, ו-`supabase/selftest_trial.sql` את `trial.sql`.
 
 ## פרסום
 האתר מתפרסם ב-GitHub Pages מהענף `gh-pages`, שמכיל את תוכן `dist`. גרסת תצוגה נמצאת בתיקייה `preview/` באותו ענף (li-dress.com/preview/).

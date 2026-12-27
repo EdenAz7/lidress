@@ -7,7 +7,7 @@ import { BottomNav, ListingCard, Loader, ErrorBox } from '../components/ui.jsx';
 import { fetchListings, fetchPopular } from '../lib/api.js';
 import { errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
-import { typeName, useCategories } from '../lib/categories.js';
+import { CATEGORIES } from '../lib/format.js';
 import { Bell, ChatsLink } from './Notifications.jsx';
 import LangSwitch from '../components/LangSwitch.jsx';
 import SiteFooter from '../components/SiteFooter.jsx';
@@ -22,7 +22,6 @@ export default function Home() {
 
   const [popular, setPopular] = useState([]);
   const [banner, setBanner] = useState(null);
-  const types = useCategories().filter((c) => c.active);
   useEffect(() => {
     fetchListings({ limit: 8 }).then(setItems).catch((e) => setErr(errorText(e)));
     fetchPopular(4).then(setPopular).catch(() => {});   // an extra row: the page works without it
@@ -82,10 +81,10 @@ export default function Home() {
         )}
 
         <section aria-label={t("קטגוריות")} className="cats">
-          {types.slice(0, 5).map(({ key: c }) => (
+          {CATEGORIES.slice(0, 5).map((c) => (
             <Link key={c} to={`/catalog?cat=${encodeURIComponent(c)}`} className="cat">
               <span className="cat-circle"><Icon name="dress" size={28} width={1.6} /></span>
-              {typeName(c)}
+              {t(c)}
             </Link>
           ))}
         </section>

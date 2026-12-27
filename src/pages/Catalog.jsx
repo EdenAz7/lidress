@@ -4,14 +4,12 @@ import { BottomNav, ListingCard, Loader, ErrorBox, Empty } from '../components/u
 import { useFilters, fetchFiltered, ActiveFilters, Choices, FilterButton, FilterSheet } from '../components/Filters.jsx';
 import { PAGE_SIZE } from '../lib/api.js';
 import { errorText } from '../lib/supabase.js';
-import { SORTS } from '../lib/format.js';
-import { typeName, useCategories } from '../lib/categories.js';
+import { CATEGORIES, SORTS } from '../lib/format.js';
 import { pageData } from '../lib/pageData.js';
 import { t } from '../lib/i18n.js';
 
 export default function Catalog() {
   const { f, update, reset, active, key } = useFilters();
-  const types = useCategories().filter((c) => c.active).map((c) => c.key);
   const [q, setQ] = useState(f.q);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState(() => (key ? null : pageData('/catalog')?.listings) || null);
@@ -59,7 +57,7 @@ export default function Catalog() {
           </label>
           <FilterButton active={active} onClick={() => setOpen(true)} />
         </div>
-        <Choices className="chips-row" role="group" aria-label={t("סוג אירוע")} options={types} label={typeName} value={f.cat} onChange={(cat) => update({ cat })} withAll />
+        <Choices className="chips-row" role="group" aria-label={t("סוג אירוע")} options={CATEGORIES} value={f.cat} onChange={(cat) => update({ cat })} withAll />
       </header>
       <main className="page wide pad stack12">
         <h1 className="sr-only">{t("קטלוג שמלות להשכרה")}</h1>

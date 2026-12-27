@@ -4,7 +4,6 @@ import { supabase, errorText } from '../../lib/supabase.js';
 import { agorot, todayIL } from '../../lib/format.js';
 import { rangePreset, can } from '../../lib/admin.js';
 import { Head, Seg, ListState, useRole } from './kit.jsx';
-import { useGate } from './TwoStep.jsx';
 
 function Kpi({ label, value, sub, to, alert }) {
   const body = (<><span className="kpi-label">{label}</span><span className="kpi-value">{value}</span>{sub && <span className="kpi-sub">{sub}</span>}</>);
@@ -40,7 +39,6 @@ function GmvChart({ daily }) {
 
 export default function Dashboard() {
   const role = useRole();
-  const { gate } = useGate();
   const [preset, setPreset] = useState('30');
   const [range, setRange] = useState(rangePreset('30'));
   const [s, setS] = useState(null);
@@ -74,7 +72,6 @@ export default function Dashboard() {
           </>
         )}
       </Head>
-      {!gate.enabled && <p className="adm-note">הכניסה בשני שלבים עוד לא מופעלת בחשבון שלך. היא שומרת על הפרטים של המשתמשות גם אם מישהו גילה את הסיסמה. <Link to="/admin/security">להפעלה</Link></p>}
       <ListState loading={!s && !err} error={err} onRetry={load} />
       {s && (
         <>

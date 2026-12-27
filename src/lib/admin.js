@@ -20,10 +20,8 @@ export const SECTIONS = [
   { to: '/admin/errors', label: 'תקלות באתר', icon: 'info', roles: ['manager', 'service'] },
   { to: '/admin/finance', label: 'כספים ודוחות', icon: 'card', roles: ['manager', 'finance'] },
   { to: '/admin/content', label: 'באנר בעמוד הבית', icon: 'camera', roles: ['manager', 'content'] },
-  { to: '/admin/categories', label: 'סוגי אירוע', icon: 'hanger', roles: ['manager', 'content'] },
   { to: '/admin/emails', label: 'מיילים ללקוחות', icon: 'send', roles: ['manager', 'content'] },
   { to: '/admin/staff', label: 'צוות ומצב האתר', icon: 'access', roles: ['manager'] },
-  { to: '/admin/security', label: 'כניסה בשני שלבים', icon: 'shield', roles: ['manager', 'service', 'finance', 'content'] },
 ];
 
 export const can = (role, ...roles) => !!role && roles.includes(role);
@@ -46,7 +44,7 @@ export const ERROR_KIND = {
   script: { label: 'תקלה בעמוד', tone: 'warn' },
   promise: { label: 'פעולה שנכשלה', tone: 'warn' },
 };
-export const TARGET_LABEL = { listing: 'שמלה', user: 'משתמשת', rental: 'הזמנה', review: 'דירוג', category: 'סוג אירוע' };
+export const TARGET_LABEL = { listing: 'שמלה', user: 'משתמשת', rental: 'הזמנה', review: 'דירוג' };
 export const TICKET_CATEGORY = { technical: 'תקלה טכנית', account: 'חשבון וכניסה', rental: 'הזמנה', payment: 'תשלום', other: 'אחר',
   question: 'שאלה לפני הרשמה', partner: 'שיתוף פעולה', press: 'עיתונות', supplier: 'הצעה מספק', general: 'אחר (יצירת קשר)' };
 // The kinds of the contact form: they reach contact@, and the rest reach support@ (as in the Edge Function send-email).
@@ -69,24 +67,7 @@ export const ACTION_LABEL = {
   'export.rentals': 'ייצוא הזמנות',
   'export.marketing': 'ייצוא רשימת הדיוור',
   'site.settings': 'שינוי מצב האתר',
-  'site.banner': 'שינוי הבאנר',
-  'site.banner_dates': 'תאריכי הבאנר',
-  'site.two_step': 'כניסה בשני שלבים לכל הצוות',
-  'staff.two_step_on': 'הפעלת כניסה בשני שלבים',
-  'staff.two_step_off': 'כיבוי כניסה בשני שלבים',
-  'staff.two_step_new_phone': 'החלפת הטלפון לקודים',
-  'staff.two_step_codes': 'קודי גיבוי חדשים',
-  'staff.two_step_reset': 'איפוס כניסה בשני שלבים',
-  'staff.recovery_used': 'כניסה עם קוד גיבוי',
-  'staff.locked': 'נעילה אחרי קודים שגויים',
   'listing.delete': 'מחיקת שמלה לצמיתות',
-  'listing.fix': 'החזרת שמלה לתיקון',
-  'listing.fix_cancel': 'ביטול החזרה לתיקון',
-  'listing.edit': 'עריכת פרטי שמלה',
-  'category.add': 'הוספת סוג אירוע',
-  'category.edit': 'שינוי סוג אירוע',
-  'category.order': 'סידור סוגי האירוע',
-  'category.delete': 'מחיקת סוג אירוע',
   'ticket.open': 'פתיחה מחדש של פנייה',
   'ticket.in_progress': 'לקיחת פנייה לטיפול',
   'ticket.closed': 'סגירת פנייה',

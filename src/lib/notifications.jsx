@@ -54,7 +54,7 @@ export function useNotifications() {
 export const NOTIF_ICON = {
   request: 'calendar', approved: 'check', declined: 'close', expired: 'clock', paid: 'card', cancelled: 'close',
   handed_over: 'dress', returned: 'hanger', completed: 'check', disputed: 'shield', chat: 'chat', question: 'chat', staff: 'info', review: 'star',
-  listing_deleted: 'trash', listing_fix: 'edit', listing_edited: 'edit', staff_lock: 'shield', meeting: 'pin', reminder_reply: 'clock', reminder_pay: 'clock', reminder_pickup: 'clock', reminder_return: 'clock', late: 'clock',
+  listing_deleted: 'trash', meeting: 'pin', reminder_reply: 'clock', reminder_pay: 'clock', reminder_pickup: 'clock', reminder_return: 'clock', late: 'clock',
   delay_request: 'clock', delay_approved: 'check', delay_declined: 'close',
 };
 
@@ -87,8 +87,6 @@ const TEXT = {
     staff: (m, n) => ['Message from the LiDress team', n.body],
     review: (m, n) => ['You got a new rating', n.body],
     listing_deleted: (m) => [`Your dress "${m.dress ?? ''}" was removed from the site`, m.reason ?? ''],
-    listing_fix: (m) => [`Your dress "${m.dress ?? ''}" needs a correction`, `${m.reason ?? ''} Until you correct it and publish it again, it is not in the catalog.`],
-    listing_edited: (m) => [`Our team corrected the details of "${m.dress ?? ''}"`, m.reason ?? ''],
   },
   fr: {
     request: (m) => [`Nouvelle demande : ${m.dress ?? 'votre robe'}`, `${m.other ?? "Quelqu'un"} souhaite la louer. ${m.until ? `Vous pouvez répondre jusqu'au ${m.until}.` : 'Ouvrez la demande pour répondre.'}`],
@@ -117,8 +115,6 @@ const TEXT = {
     staff: (m, n) => ["Message de l'équipe LiDress", n.body],
     review: (m, n) => ['Vous avez reçu une nouvelle note', n.body],
     listing_deleted: (m) => [`Votre robe « ${m.dress ?? ''} » a été retirée du site`, m.reason ?? ''],
-    listing_fix: (m) => [`Votre robe « ${m.dress ?? ''} » est à corriger`, `${m.reason ?? ''} Tant qu'elle n'est pas corrigée et republiée, elle n'apparaît pas dans le catalogue.`],
-    listing_edited: (m) => [`Notre équipe a corrigé les détails de « ${m.dress ?? ''} »`, m.reason ?? ''],
   },
 };
 

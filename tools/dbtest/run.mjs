@@ -3,14 +3,13 @@
 // Usage: cd tools/dbtest && npm install && node run.mjs
 import { PGlite } from '@electric-sql/pglite';
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
-import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SB = path.resolve(here, '../../supabase');
-const db = new PGlite({ extensions: { btree_gist, pgcrypto } });
+const db = new PGlite({ extensions: { btree_gist } });
 const read = (f) => fs.readFileSync(path.join(SB, f), 'utf8').replace(/create extension if not exists (pg_net|pg_cron)[^;]*;/g, '');
 
 await db.exec(fs.readFileSync(path.join(here, 'stub.sql'), 'utf8'));

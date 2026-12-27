@@ -1,13 +1,11 @@
 import Icon from './Icon.jsx';
 import { eventDays, ils, sizeLabel, includedDays, maxDays, minDays, fmtHeight, lateFee, CLEANING_FREE_DAYS, BASE_DAYS, LATE_NOT_YET } from '../lib/format.js';
-import { typeName, useCategories } from '../lib/categories.js';
 import { t } from '../lib/i18n.js';
 
 // The dress's details. The same on its page and in the preview before publishing.
 export default function ListingDetails({ l, children }) {
   const body = [['bust', t("חזה")], ['waist', t("מותן")], ['hips', t("ירכיים")]].filter(([k]) => l[k]);
   const late = lateFee(l);
-  useCategories();   // draws the type again when the names arrive
   return (
     <>
       <div className="stack6">
@@ -18,7 +16,7 @@ export default function ListingDetails({ l, children }) {
       </div>
       <div className="wrap8">
         <span className="tag">{sizeLabel(l)}</span>
-        {l.category && <span className="tag">{typeName(l.category)}</span>}
+        {l.category && <span className="tag">{t(l.category)}</span>}
         {l.color && <span className="tag">{t(l.color)}</span>}
         {l.length && <span className="tag">{t(l.length)}</span>}
         {l.sleeve && <span className="tag">{t("שרוול:")} {t(l.sleeve)}</span>}

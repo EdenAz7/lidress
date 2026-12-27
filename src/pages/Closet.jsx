@@ -71,16 +71,15 @@ export default function Closet() {
                 {img ? <img src={imgUrl(img)} alt="" /> : <span className="ocard-noimg"><Icon name="camera" /></span>}
               </Link>
               <div className="stack4 grow minw0">
-                {l.hidden_at ? <Chip tone="err">{t("הוסתרה ע״י הצוות")}</Chip> : l.fix_at ? <Chip tone="err">{t("מחכה לתיקון שלך")}</Chip> : <Chip tone={st?.tone}>{st?.label}</Chip>}
+                {l.hidden_at ? <Chip tone="err">{t("הוסתרה ע״י הצוות")}</Chip> : <Chip tone={st?.tone}>{st?.label}</Chip>}
                 <strong>{l.title}</strong>
                 {l.hidden_at && <span className="small" style={{ color: 'var(--red)' }}>{t("הסיבה:")} {l.hidden_reason}{t(". לשאלות אפשר לפנות לשירות.")}</span>}
-                {!l.hidden_at && l.fix_at && <span className="small" style={{ color: 'var(--red)' }}>{t("מה לתקן:")} {l.fix_reason}<br />{t("עד אז השמלה לא מופיעה בקטלוג.")}</span>}
                 <span className="muted small">{ils(l.price_event)} {t("לאירוע ·")} {sizeLabel(l)}</span>
                 {l.late_fee === null && <span className="small">{t("עוד לא קבעת מחיר לכל יום איחור.")} <Link to={`/publish/${l.id}`} state={{ step: 2 }} className="link-strong">{t("לקביעת המחיר")}</Link></span>}
                 <div className="row gap14 small wrap">
-                  <Link to={`/publish/${l.id}`} className="link-strong">{!l.hidden_at && l.fix_at ? t("לתיקון ולפרסום מחדש") : t("עריכה")}</Link>
+                  <Link to={`/publish/${l.id}`} className="link-strong">{t("עריכה")}</Link>
                   {!l.hidden_at && l.status === 'active' && <button type="button" className="btn-link" onClick={() => setStatus(l, 'paused')}>{t("השהיה")}</button>}
-                  {!l.hidden_at && !l.fix_at && l.status === 'paused' && <button type="button" className="btn-link" onClick={() => setStatus(l, 'active')}>{t("החזרה לפרסום")}</button>}
+                  {!l.hidden_at && l.status === 'paused' && <button type="button" className="btn-link" onClick={() => setStatus(l, 'active')}>{t("החזרה לפרסום")}</button>}
                   <button type="button" className="btn-link muted" onClick={() => setDel(l)}>{t("מחיקה")}</button>
                 </div>
               </div>

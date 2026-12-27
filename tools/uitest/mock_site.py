@@ -10,7 +10,7 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, google, commit, launch, launchdb, quality, gallery, filters, lateness, questions, trial, admin2, confirm, seo, cookies, tour or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, google, commit, launch, launchdb, quality, gallery, filters, lateness, questions, trial, confirm, seo, cookies, tour or pages. Empty = all of them
 # Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -93,14 +93,6 @@ TEXTS = commitment_texts()
 SAVED = {}   # the last dress that was saved
 BUSY = []    # what busy_ranges answers
 DELAYS, DELAY_DATES = {}, {}   # requests to return later, and the dates she may ask for, by booking
-# the admin: the second step of the sign-in, the event types and the banner, as the database keeps them
-GATE = {'role': 'manager', 'ok': True, 'enabled': False, 'enabled_at': None, 'required': False, 'locked_until': None, 'recovery_left': 0}
-GATE_START = dict(GATE)
-TWO_STEP = {'code': '123456', 'wrong': 0, 'list': [], 'backup': ['ABCDE-FGH2%d' % i for i in range(8)]}
-TYPES = [{'key': k, 'name': k, 'name_en': en, 'name_fr': fr, 'active': True, 'base': True, 'dresses': n} for k, en, fr, n in
-         (('ערב', 'Evening', 'Soirée', 7), ('כלה', 'Bridal', 'Mariée', 0), ('בת מצווה', 'Bat Mitzvah', 'Bat Mitzvah', 1), ('שושבינה', 'Bridesmaid', "Demoiselle d'honneur", 0))]
-BANNER = {}
-HISTORY = []
 COMMIT = {'active': True, 'accepted': None}   # active False = the texts are still drafts
 
 async def handle(route):
@@ -134,8 +126,6 @@ async def handle(route):
         calls.append(f'ACTION listing {req.method} status=' + body['status'])
         if 'min_days' in body: SAVED.update(body)
         return await ok({'id': LISTINGS[0]['id']}, 201)
-    if path == '/rest/v1/categories':
-        return await ok(TYPES)
     if path == '/rest/v1/listing_images' or path.startswith(('/storage/v1/object/listing-images/', '/storage/v1/object/support-images/')) and req.method == 'POST':
         if path == '/rest/v1/listing_images' and req.method == 'POST': calls.append('ACTION image ' + (req.post_data or ''))
         return await ok({'Key': 'x'})
@@ -213,48 +203,6 @@ async def handle(route):
           {'id': 3, 'kind': 'listing_deleted', 'title': 'השמלה "שמלת מוקה" הוסרה מהאתר', 'body': 'התמונות לא שלך', 'link': '/closet', 'rental_id': None, 'created_at': '2026-12-19T10:00:00Z', 'read_at': '2026-12-19T11:00:00Z', 'meta': {'dress': 'שמלת מוקה', 'reason': 'התמונות לא שלך'}}])
     if path.startswith('/rest/v1/rpc/'):
         fn = path.split('/')[-1]
-        if fn == 'staff_gate': return await ok({**GATE, 'role': ROLE['v']})
-        if fn.startswith(('staff_two_step', 'admin_two_step', 'admin_set_two_step')):
-            x = json.loads(req.post_data or '{}'); code = x.get('p_code'); calls.append('ACTION ' + fn + ' ' + (req.post_data or ''))
-            if fn == 'staff_two_step_start': return await ok('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP')
-            if fn == 'staff_two_step_codes': GATE['recovery_left'] = 8; return await ok(TWO_STEP['backup'])
-            if fn == 'admin_two_step_list': return await ok(TWO_STEP['list'])
-            if fn == 'admin_two_step_reset': TWO_STEP['list'] = [y for y in TWO_STEP['list'] if y['user_id'] != x['p_user']]
-            if fn == 'admin_set_two_step_required': GATE['required'] = x['p_on']
-            if fn == 'staff_two_step_recover':
-                if code != TWO_STEP['backup'][0]: return await ok({'ok': False})
-                GATE.update(ok=True, recovery_left=7); return await ok({'ok': True, 'left': 7})
-            if code is None: return await route.fulfill(status=204, headers={'access-control-allow-origin': '*'})
-            if code != TWO_STEP['code']:
-                TWO_STEP['wrong'] += 1
-                if TWO_STEP['wrong'] % 5: return await ok({'ok': False, **({} if fn.endswith('confirm') else {'left': 5 - TWO_STEP['wrong'] % 5})})
-                return await ok({'ok': False, 'locked_until': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + 900))})
-            if fn == 'staff_two_step_off': GATE.update(GATE_START)
-            else: GATE.update(ok=True, enabled=True, enabled_at='2026-12-28T08:00:00Z')
-            if fn == 'staff_two_step_confirm': GATE['recovery_left'] = 8; TWO_STEP['list'] = [{'user_id': U, 'enabled_at': '2026-12-28T08:00:00Z', 'locked_until': None, 'recovery_left': 8}]; return await ok({'ok': True, 'codes': TWO_STEP['backup']})
-            return await ok({'ok': True})
-        if fn == 'admin_categories': return await ok(TYPES)
-        if fn in ('admin_save_category', 'admin_order_categories', 'admin_delete_category'):
-            x = json.loads(req.post_data); calls.append('ACTION ' + fn + ' ' + req.post_data)
-            if fn == 'admin_order_categories': TYPES.sort(key=lambda y: x['p_keys'].index(y['key']))
-            elif fn == 'admin_delete_category': TYPES[:] = [y for y in TYPES if y['key'] != x['p_key']]
-            else:
-                if any(y['name'] == x['p_name'].strip() and y['key'] != x['p_key'] for y in TYPES): return await ok({'code': 'P0001', 'message': 'כבר יש סוג אירוע בשם הזה'}, 400)
-                new = {'name': x['p_name'].strip(), 'name_en': x['p_name_en'], 'name_fr': x['p_name_fr'], 'active': x['p_active']}
-                if x['p_key']: next(y for y in TYPES if y['key'] == x['p_key']).update(new)
-                else: TYPES.append({'key': new['name'], 'base': False, 'dresses': 0, **new})
-            return await ok(x.get('p_key') or x.get('p_name'))
-        if fn in ('site_banner', 'admin_banner'): return await ok(BANNER)
-        if fn == 'admin_set_banner': x = json.loads(req.post_data); calls.append('ACTION ' + fn + ' ' + req.post_data); BANNER.update({k: x['p_' + k] for k in ('url', 'title', 'button', 'link')}); return await ok(None)
-        if fn == 'admin_set_banner_dates': x = json.loads(req.post_data); calls.append('ACTION ' + fn + ' ' + req.post_data); BANNER.update({'from': x['p_from'], 'to': x['p_to']}); return await ok(None)
-        if fn == 'admin_listing_history': return await ok(HISTORY)
-        if fn in ('admin_set_listing_fix', 'admin_edit_listing'):
-            x = json.loads(req.post_data); calls.append('ACTION ' + fn + ' ' + req.post_data); l_ = next(y for y in LISTINGS if y['id'] == x['p_listing'])
-            back = x.get('p_return')
-            if fn == 'admin_edit_listing': l_.update(x['p_changes'])
-            else: l_.update(fix_at='2026-12-28T09:00:00Z' if back else None, fix_reason=x['p_reason'] if back else None, status='paused' if back else 'active')
-            HISTORY.insert(0, {'at': f'2026-12-28T09:0{len(HISTORY)}:00Z', 'who': 'עדן', 'action': 'listing.edit' if fn == 'admin_edit_listing' else 'listing.fix' if back else 'listing.fix_cancel', 'reason': x['p_reason']})
-            return await route.fulfill(status=204, headers={'access-control-allow-origin': '*'})
         if fn == 'has_contact':
             return await ok('050' in (req.post_data or ''))
         if fn == 'busy_ranges':
@@ -1369,88 +1317,6 @@ async def trial_checks(b, base):
         print(' sideways scroll:', await pg.evaluate('document.documentElement.scrollWidth > innerWidth'), '(False) errors:', errs)
         await ctx.close()
 
-async def admin2_checks(b, base):
-    # the second step of the sign-in, sending a dress back and correcting it, the days of the banner, the event types
-    types0, dress0 = [dict(x) for x in TYPES], dict(LISTINGS[0])
-    for size in ((390, 844), (1366, 860)):
-        if os.environ.get('UITEST_SIZE', str(size[0])) != str(size[0]): continue   # 390 or 1366: only that screen, to run both side by side
-        name = 'a2_' + ('desk' if size[0] > 1000 else 'phone'); GATE.update(GATE_START); TWO_STEP.update(wrong=0, list=[]); BANNER.clear(); HISTORY.clear()
-        TYPES[:] = [dict(x) for x in types0]; LISTINGS[0].clear(); LISTINGS[0].update(dress0)
-        ctx = await b.new_context(viewport={'width': size[0], 'height': size[1]}, device_scale_factor=1)
-        await ctx.route('https://test.supabase.co/**', handle); await ctx.route('wss://test.supabase.co/**', lambda r: r.abort())
-        await ctx.add_init_script(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', 'he'); localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
-        pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
-        def check(what, good): print(name, 'ok  ' if good else 'FAIL', what)
-        def sent(fn): return [c for c in calls if c.startswith('ACTION ' + fn + ' ')]
-        async def go(path): await pg.goto(base + path); await pg.wait_for_timeout(900)
-        async def wide(where): check('no sideways scroll: ' + where, not await pg.evaluate('document.documentElement.scrollWidth > innerWidth'))
-        async def text(sel): return (await pg.locator(sel).first.inner_text()).strip()
-        btn = lambda t, **k: pg.get_by_role('button', name=t, exact=True, **k)
-        # turning it on
-        await go('admin'); check('a note on the dashboard', await pg.locator('.adm-note a[href$="/admin/security"]').count() == 1); await shot(pg, name + '_dash')
-        await pg.locator('.adm-note a[href$="/admin/security"]').click(); await btn('להפעלה').click(); await pg.locator('.setup-qr').wait_for(); await shot(pg, name + '_setup'); await wide('setup')
-        await pg.locator('.setup-steps summary').click(); check('the key for typing', (await text('.setup-key')).startswith('JBSW Y3DP'))
-        await pg.locator('.code-input').fill('111 111'); await btn('הפעלה').click(); await pg.wait_for_timeout(300); check('a wrong first code: ' + (await text('.errbox'))[:40], not GATE['enabled'])
-        await pg.locator('.code-input').fill('123456'); await btn('הפעלה').click(); await pg.locator('.backup-codes').wait_for(); await shot(pg, name + '_codes')
-        check('8 backup codes, and "done" waits for the box', await pg.locator('.backup-codes li').count() == 8 and await btn('סיום').is_disabled())
-        await pg.locator('label.check input').check(); await btn('סיום').click(); await pg.wait_for_timeout(400); check('on: ' + (await text('.okbox')), await pg.get_by_text('פעילה בחשבון שלך').count() == 1); await shot(pg, name + '_on')
-        # the next sign-in
-        GATE['ok'] = False; TWO_STEP['wrong'] = 0; calls.clear(); await go('admin/listings?id=' + LISTINGS[0]['id']); await shot(pg, name + '_code'); await wide('code')
-        check('nothing of the admin before the code', await pg.locator('.adm-side, .drawer').count() == 0 and not any('admin_' in c or '/rest/v1/reports' in c for c in calls))
-        for i in range(5):
-            await pg.locator('.code-input').fill('00000%d' % i); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(250)
-            if i in (0, 3): print('   ', (await text('.errbox'))[:60])
-        check('locked: ' + await text('.errbox'), await pg.locator('.code-input').count() == 0); await shot(pg, name + '_locked')
-        await pg.get_by_text('כניסה עם קוד גיבוי').click(); await pg.locator('.code-input').fill('abcde-fgh29'); await btn('כניסה').click(); await pg.wait_for_timeout(300); check('a wrong backup code: ' + await text('.errbox'), not GATE['ok']); await shot(pg, name + '_backup')
-        await pg.locator('.code-input').fill('abcde-fgh20'); await btn('כניסה').click(); await pg.locator('.drawer').wait_for(); check('a backup code opens the page she asked for', True)
-        GATE['ok'] = False; TWO_STEP['wrong'] = 0; await go('admin/users'); await pg.locator('.code-input').fill('123456'); await btn('כניסה').click(); await pg.locator('.adm-side').wait_for(); check('the right code opens it', await pg.locator('.tbl tbody tr').count() > 0 or await pg.locator('.tbl').count() >= 0)
-        # the team
-        TWO_STEP['list'] += [{'user_id': O, 'enabled_at': '2026-12-28T08:00:00Z', 'locked_until': '2026-12-28T10:00:00Z', 'recovery_left': 5}]; USERS[1]['staff_role'] = 'service'
-        await go('admin/staff'); await wide('staff'); await pg.get_by_role('heading', name='כניסה בשני שלבים').scroll_into_view_if_needed(); await shot(pg, name + '_staff')
-        await btn('חובה לכל הצוות').click(); await pg.wait_for_timeout(200); await shot(pg, name + '_required'); await btn('חובה לכולן').click(); await pg.wait_for_timeout(400); check('required', GATE['required'] and await btn('ביטול החובה').count() == 1)
-        await btn('איפוס').click(); await pg.locator('.dialog textarea').fill('הטלפון אבד'); await pg.locator('.dialog .btn-danger').click(); await pg.wait_for_timeout(400); check('reset: ' + sent('admin_two_step_reset')[-1][29:], len(TWO_STEP['list']) == 1)
-        USERS[1]['staff_role'] = None; GATE.update(GATE_START, required=True, ok=False); await go('admin'); await pg.locator('.setup-qr').wait_for(); await shot(pg, name + '_must'); check('required and not on yet: the setup and nothing else', await pg.locator('.adm-side').count() == 0)
-        GATE.update(GATE_START, enabled=True, enabled_at='2026-12-28T08:00:00Z', recovery_left=2)
-        await go('admin/security'); check('few codes left', await pg.locator('.warnbox').count() == 1); await btn('קודי גיבוי חדשים').click(); await btn('קודים חדשים').click(); await pg.locator('.backup-codes').wait_for(); await pg.locator('label.check input').check(); await btn('סיום').click(); await pg.wait_for_timeout(300)
-        await btn('כיבוי').click(); await pg.locator('.code-input').fill('123456'); await btn('כיבוי').last.click(); await pg.wait_for_timeout(400); check('off: ' + await text('.okbox'), not GATE['enabled'])
-        # a dress
-        await go('admin/listings?id=' + LISTINGS[0]['id']); await shot(pg, name + '_dress'); await btn('החזרה לתיקון').click(); await pg.locator('.dialog textarea').fill('התמונה השנייה מטושטשת. צריך תמונה ברורה.'); await shot(pg, name + '_fixask')
-        await pg.locator('.dialog .btn-primary').click(); await pg.wait_for_timeout(500); check('sent back: ' + await text('.warnbox'), await pg.locator('.drawer .chip', has_text='מחכה לתיקון').count() == 1); await shot(pg, name + '_fix')
-        await btn('ביטול ההחזרה לתיקון').click(); await pg.locator('.dialog textarea').fill('טעות'); await pg.locator('.dialog .btn-primary').click(); await pg.wait_for_timeout(500); check('and cancelled', await pg.locator('.drawer .warnbox').count() == 0 and await pg.locator('.timeline li').count() == 2)
-        await btn('עריכת הפרטים').click(); await pg.wait_for_timeout(200); await shot(pg, name + '_edit'); await btn('שמירת התיקון').click(); await pg.wait_for_timeout(100); check('nothing changed: ' + await text('.edit-grid .errbox'), True)
-        await pg.get_by_label('שם השמלה', exact=True).fill('שמלת פוקסיה ארוכה'); await pg.get_by_label('סוג אירוע').select_option('שושבינה'); await btn('42').click(); await pg.get_by_label('ירכיים בס״מ').fill('20'); await btn('שמירת התיקון').click(); await pg.wait_for_timeout(100); check('hips: ' + await text('.edit-grid .errbox'), True)
-        await pg.get_by_label('ירכיים בס״מ').fill('96'); await btn('שמירת התיקון').click(); await pg.wait_for_timeout(100); check('a reason: ' + await text('.edit-grid .errbox'), True)
-        await pg.get_by_label('מה תוקן ולמה').fill('סוג האירוע לא התאים'); await pg.locator('.drawer-body').evaluate('e => e.scrollTo(0, 9999)'); await shot(pg, name + '_edit2'); await wide('edit'); await btn('שמירת התיקון').click(); await pg.wait_for_timeout(500)
-        got = json.loads(sent('admin_edit_listing')[-1].split(' ', 2)[2])['p_changes']; check('only what changed: ' + json.dumps(got, ensure_ascii=False), sorted(got) == ['category', 'hips', 'sizes', 'title'] and got['hips'] == 96); await shot(pg, name + '_edited')
-        await go('admin/listings'); await wide('dresses'); await shot(pg, name + '_dresses')
-        # the banner
-        day = lambda n: time.strftime('%Y-%m-%d', time.localtime(time.time() + 2 * 3600 + n * 86400))
-        await go('admin/content'); print('   ', await text('form .chip')); await pg.locator('input[type=file]').set_input_files(DIST + '/samples/d_pink.jpg'); await pg.get_by_label('מתאריך').fill(day(3)); await pg.get_by_label('עד תאריך, כולל').fill(day(1)); await btn('שמירה ופרסום').click(); await pg.wait_for_timeout(300)
-        check('dates in the wrong order are not saved', not sent('admin_set_banner_dates')); await pg.get_by_label('עד תאריך, כולל').fill(day(9)); await pg.locator('form').evaluate('f => { f.noValidate = true }'); await btn('שמירה ופרסום').click(); await pg.wait_for_timeout(700)
-        check('for later: ' + await text('.okbox') + ' / ' + await text('form .chip'), sent('admin_set_banner_dates')[-1].endswith(f'"p_from":"{day(3)}","p_to":"{day(9)}"' + '}')); await pg.locator('.okbox').scroll_into_view_if_needed(); await shot(pg, name + '_banner'); await wide('banner')
-        BANNER.update({'from': day(-9), 'to': day(-1)}); await go('admin/content'); print('   ', await text('form .chip')); BANNER.update({'from': None, 'to': day(0)}); await go('admin/content'); print('   ', await text('form .chip')); await shot(pg, name + '_banner2')
-        check('links by the event types', await pg.get_by_label('לאן הכפתור מוביל').locator('option').count() == 4 + 4); BANNER.clear()
-        # the event types, and how they show on the site
-        await go('admin/categories'); await shot(pg, name + '_types'); await wide('types'); await btn('הוספת סוג אירוע').click(); await pg.get_by_label('שם', exact=True).first.fill('כלה'); await btn('הוספה').click(); await pg.wait_for_timeout(400); check('a name that exists: ' + await text('.errbox'), len(TYPES) == 4)
-        await pg.get_by_label('שם', exact=True).first.fill('חינה'); await pg.get_by_label('באנגלית').first.fill('Henna'); await btn('הוספה').click(); await pg.wait_for_timeout(500); check('added: ' + await text('.okbox'), len(TYPES) == 5)
-        await pg.get_by_label('הזזת חינה למעלה').click(); await pg.wait_for_timeout(400); check('moved up', [x['key'] for x in TYPES][3] == 'חינה')
-        await btn('הסתרה').nth(1).click(); await pg.wait_for_timeout(400); check('hidden: ' + await text('.okbox'), not TYPES[1]['active']); await pg.locator('.type-row').nth(2).get_by_label('שם', exact=True).fill('בת ובר מצווה'); await btn('שמירת השמות').nth(2).click(); await pg.wait_for_timeout(400); await pg.locator('.type-row').nth(1).scroll_into_view_if_needed(); await shot(pg, name + '_types2')
-        await go(''); print('    home:', [x.replace('\n', ' ') for x in await pg.locator('.cats a').all_inner_texts()]); await pg.locator('.cats').scroll_into_view_if_needed(); await shot(pg, name + '_home'); await wide('home')
-        await go('publish'); await pg.locator('input[type=file]').first.set_input_files([DIST + '/samples/d_pink.jpg', DIST + '/samples/d_silver.jpg']); await pg.wait_for_timeout(900); await pg.locator('.actionbar .btn-primary').click(); await pg.wait_for_timeout(500); print('    form:', await pg.locator('main select').first.locator('option').all_inner_texts())
-        await pg.evaluate("localStorage.setItem('lidress_lang', 'en')"); ctx2 = await b.new_context(viewport={'width': size[0], 'height': size[1]}); await ctx2.route('https://test.supabase.co/**', handle); await ctx2.add_init_script("localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', 'en')"); en = await ctx2.new_page(); await en.goto(base); await en.wait_for_timeout(1200); print('    home, English:', [x.replace('\n', ' ') for x in await en.locator('.cats a').all_inner_texts()]); await ctx2.close()
-        await go('admin/categories'); await btn('מחיקה').click(); await btn('מחיקה').last.click(); await pg.wait_for_timeout(500); check('deleted: ' + await text('.okbox'), len(TYPES) == 4)
-        # her side: what she sees when a dress came back
-        for l_ in (MINE, LISTINGS[0]): l_.update(status='paused', fix_at='2026-12-28T09:00:00Z', fix_reason='התמונה השנייה מטושטשת.')
-        await go('closet'); check('closet: ' + (await text('.ocard:has-text("לתיקון ולפרסום מחדש")')).replace('\n', ' / '), await pg.get_by_text('החזרה לפרסום').count() == 1); await shot(pg, name + '_closet'); await go('publish/' + MINE['id']); await shot(pg, name + '_editor'); print('    editor:', (await text('.errbox')).replace('\n', ' / ')); MINE.update(status='active', fix_at=None, fix_reason=None)
-        print(name, 'errors:', errs); await ctx.close()
-        # on a phone the setup opens the app itself; and her closet in English
-        c = await b.new_context(viewport={'width': 390, 'height': 844}, user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Version/26.1 Mobile/15E148 Safari/604.1'); await c.route('https://test.supabase.co/**', handle)
-        await c.add_init_script(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', 'en'); localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
-        pg = await c.new_page(); LISTINGS[0].update(status='paused', fix_at='2026-12-28T09:00:00Z', fix_reason='התמונה השנייה מטושטשת.')
-        await go('closet'); await shot(pg, name + '_closet_en'); GATE.update(GATE_START); await go('admin/security'); await btn('להפעלה').click(); await pg.locator('.setup-qr').wait_for(); await shot(pg, name + '_setup_iphone')
-        link = await pg.locator('.setup-steps a').get_attribute('href'); check('the link to the app: ' + link, link.startswith('otpauth://totp/LiDress%3A') and 'secret=JBSWY3DP' in link); await c.close()
-    TYPES[:] = types0; LISTINGS[0].clear(); LISTINGS[0].update(dress0); GATE.update(GATE_START)
-
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
@@ -1479,7 +1345,6 @@ async def main():
         if ONLY == 'quality': await quality_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'questions': await question_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'trial': await trial_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
-        if ONLY == 'admin2': await admin2_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'confirm': await confirm_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'filters': await filter_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'lateness': await lateness_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
