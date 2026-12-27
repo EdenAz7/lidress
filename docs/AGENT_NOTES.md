@@ -299,11 +299,13 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   Its link is `/reset?token_hash={{ .TokenHash }}&type=recovery`, which `Reset.jsx` accepts on any device. The default link
   (`{{ .ConfirmationURL }}`) works only in the browser that asked, because Auth uses PKCE.
   The Resend account with the domain is edenaz31@gmail.com's; its key "lidress" is the one send-email uses.
-- Confirming the email at sign-up: Eden decided on 2026-12-27 that it is on from the opening, and turned on only AFTER the trial.
-  The site is ready for both states: `ConfirmMail.jsx` (the waiting screen in `Login.jsx`) and `Confirm.jsx` (`/confirm?token_hash=…&type=email`),
-  tested by `UITEST_ONLY=confirm`. To turn it on: copy `supabase/auth/confirmation.html` to Authentication → Emails → Templates → Confirm signup
-  (subject: אישור המייל שלך ב-LiDress), raise the limit of auth emails (30 an hour by default), then switch on "Confirm email" in
-  Sign In / Providers → Email, and sign up once with a real address. Accounts made while it was off stay confirmed.
+- Confirming the email at sign-up is ON since 2026-12-27 (Eden, during the trial): Sign In / Providers → "Confirm email". It concerns
+  sign-up with a password only (Google has confirmed its own). `ConfirmMail.jsx` is the waiting screen in `Login.jsx`, `Confirm.jsx` is
+  `/confirm?token_hash=…&type=email`; test: `UITEST_ONLY=confirm`. The email is `supabase/auth/confirmation.html`, copied to
+  Emails → Templates → Confirm sign up (subject: אישור המייל שלך ב-LiDress). The link is good for an hour. In a browser that doesn't know the
+  site's code the renovation screen comes first, and the link works after it. Limit: 30 auth emails an hour (Rate Limits): raise it before the opening.
+- The email is the account's fixed name (Eden, 2026-12-27): the site has no way to change it, and shouldn't get one. The password is changed in
+  the settings through the same emailed link as "forgot password".
 - On a phone `:hover` stays after a tap, so a hover style must not hide the chosen state (it happened to the end day in the calendar).
 - `supabase.rpc(...)` / query builders are lazy: without `await` or `.then()` nothing is sent.
 - PostgREST embeds of profiles from listings must name the FK: `owner:profiles!listings_owner_id_fkey(...)`.
