@@ -15,17 +15,17 @@ export function FavoritesProvider({ children }) {
     supabase.from('favorites').select('listing_id').then(({ data }) => { setIds(new Set((data || []).map((r) => r.listing_id))); setLoaded(true); });
   }, [user]);
 
+  // Says whether the server kept the change. If not, only this dress goes back to how it was.
   const toggle = useCallback(async (listingId) => {
     if (!user) return false;
     const on = ids.has(listingId);
-    const next = new Set(ids);
-    on ? next.delete(listingId) : next.add(listingId);
-    setIds(next);
+    const mark = (yes) => setIds((now) => { const next = new Set(now); yes ? next.add(listingId) : next.delete(listingId); return next; });
+    mark(!on);
     const { error } = on
       ? await supabase.from('favorites').delete().eq('user_id', user.id).eq('listing_id', listingId)
       : await supabase.from('favorites').insert({ user_id: user.id, listing_id: listingId });
-    if (error) setIds(ids);
-    return true;
+    if (error) mark(on);
+    return !error;
   }, [ids, user]);
 
   return <FavCtx.Provider value={{ ids, toggle, loaded }}>{children}</FavCtx.Provider>;

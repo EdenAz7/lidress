@@ -38,6 +38,8 @@ in the masculine. The site speaks to its users in the feminine.
 - Filters (Filters.jsx, the catalog and Swipe): every filter that is a list takes any number of values (Eden, 2026-12-27).
   Within a filter one match is enough, between filters all must match. In the address the values are joined with commas,
   so a value may never contain one; links with a single value still work. `fetchListings()` takes one value or a list.
+- Swipe (Swipe.jsx): saving moves on at once and the server is told meanwhile; a dress that wasn't saved comes back at the end.
+  "להתחיל מחדש" shows the dresses that are already loaded, without a reload, and is hidden when everything left is saved.
 - Page files, Google and AI engines: see section 5b. `index.html` is only the mold; its `<!--page-->` part is rewritten.
 - `src/pages/*` public pages; `src/pages/admin/*` the admin (Hebrew only, `dir="rtl"`); `src/components/*`;
   `src/lib/*` (supabase, auth, api, format, notifications, push, install, i18n, admin).
@@ -216,7 +218,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
   the screenshots (/tmp/mockdist_open is the site once it is open, from tools/uitest/open.json.
-  UITEST_ONLY=signup | google | commit | launch | launchdb | quality | gallery | filters | lateness | questions | trial | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
+  UITEST_ONLY=signup | google | commit | launch | launchdb | quality | gallery | swipe | filters | lateness | questions | trial | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.
@@ -306,6 +308,8 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   site's code the renovation screen comes first, and the link works after it. Limit: 30 auth emails an hour (Rate Limits): raise it before the opening.
 - The email is the account's fixed name (Eden, 2026-12-27): the site has no way to change it, and shouldn't get one. The password is changed in
   the settings through the same emailed link as "forgot password".
+- What sticks out of the page on its end side (left in Hebrew, right in English) makes the page wider, and then an Android phone
+  slides the whole page with its fixed bars. `.shell` has `overflow-x: clip` against it. It shows in a test only with `is_mobile=True`.
 - On a phone `:hover` stays after a tap, so a hover style must not hide the chosen state (it happened to the end day in the calendar).
 - `supabase.rpc(...)` / query builders are lazy: without `await` or `.then()` nothing is sent.
 - PostgREST embeds of profiles from listings must name the FK: `owner:profiles!listings_owner_id_fkey(...)`.

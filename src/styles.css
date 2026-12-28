@@ -14,7 +14,9 @@ img { display: block; max-width: 100%; }
 :focus-visible { outline: 2px solid var(--bordeaux); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.shell { max-width: var(--shell); margin: 0 auto; min-height: 100vh; min-height: 100dvh; background: #fff; position: relative; box-shadow: 0 0 40px rgba(36, 33, 39, .06); }
+/* clip: what sticks out to the side (a dress dragged in Swipe) doesn't make the page wider. On a phone a wider page slides
+   away together with its bars. "hidden" would stop the sticky bars */
+.shell { max-width: var(--shell); margin: 0 auto; min-height: 100vh; min-height: 100dvh; background: #fff; position: relative; overflow-x: clip; box-shadow: 0 0 40px rgba(36, 33, 39, .06); }
 .page { padding-bottom: 100px; }
 .page.has-footer { padding-bottom: 110px; }
 .pad { padding-inline: 16px; padding-top: 14px; }

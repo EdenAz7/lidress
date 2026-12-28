@@ -10,7 +10,7 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, google, commit, launch, launchdb, quality, gallery, filters, lateness, questions, trial, confirm, seo, cookies, tour or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, google, commit, launch, launchdb, quality, gallery, swipe, filters, lateness, questions, trial, confirm, seo, cookies, tour or pages. Empty = all of them
 # Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -1317,6 +1317,77 @@ async def trial_checks(b, base):
         print(' sideways scroll:', await pg.evaluate('document.documentElement.scrollWidth > innerWidth'), '(False) errors:', errs)
         await ctx.close()
 
+# Swipe: the page stays in its place while a dress is dragged to either side, saving doesn't wait for the server,
+# and "start over" brings the dresses back at once. A real phone (is_mobile): only there does a page that is too wide move.
+async def swipe_checks(b, base):
+    def check(name, ok, extra=''): print('swipe', name, 'OK' if ok else 'FAIL', extra)
+    rows = [{**listing(i, img, f'שמלה {i}'), 'owner': None} for i, img in ((1, 'd_pink'), (2, 'd_silver'), (3, 'd_champ'))]
+    st = {'favs': [], 'fail': False, 'slow': 0, 'asked': 0}
+    async def server(route):
+        req = route.request; url = urllib.parse.urlparse(req.url); h = {'access-control-allow-origin': '*'}
+        if req.method == 'OPTIONS' or url.path not in ('/rest/v1/listings', '/rest/v1/favorites'): return await handle(route)
+        await asyncio.sleep(st['slow'])
+        try:
+            if url.path == '/rest/v1/listings':
+                st['asked'] += 1; return await route.fulfill(status=200, content_type='application/json', body=json.dumps(rows, ensure_ascii=False), headers=h)
+            if req.method == 'GET': return await route.fulfill(status=200, content_type='application/json', body=json.dumps([{'listing_id': x} for x in st['favs']]), headers=h)
+            if st['fail']: return await route.fulfill(status=500, content_type='application/json', body='{"message": "x"}', headers=h)
+            if req.method == 'POST': st['favs'].append(json.loads(req.post_data)['listing_id'])
+            await route.fulfill(status=201, content_type='application/json', body='null', headers=h)
+        except Exception: pass   # the page was closed meanwhile
+    async def fresh(vp, lang, user=True):
+        st.update(favs=[], fail=False, slow=0, asked=0); phone = vp[0] < 500
+        c = await b.new_context(viewport={'width': vp[0], 'height': vp[1]}, has_touch=phone, is_mobile=phone)
+        await c.route('https://test.supabase.co/**', server); await c.route('wss://test.supabase.co/**', lambda r: r.abort())
+        p = await c.new_page(); p.on('pageerror', lambda e: check('no page error', False, str(e))); await p.goto(base + 'robots.txt')
+        await p.evaluate(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', '{lang}')")
+        if user: await p.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        await p.goto(base + 'swipe'); await p.locator('.deck-card').wait_for(); await p.wait_for_timeout(400); return c, p
+    PLACE = """(() => { const r = (s) => { const e = document.querySelector(s); if (!e || !e.offsetWidth) return null; const b = e.getBoundingClientRect(), v = visualViewport; return [Math.round(b.left - v.offsetLeft), Math.round(b.top - v.offsetTop)]; };
+        const d = document.documentElement; return JSON.stringify({ bar: r('.topbar'), nav: r('.bottomnav'), a11y: r('.a11y-btn'), wide: d.scrollWidth - d.clientWidth, inner: [innerWidth, innerHeight], x: scrollX }); })()"""
+    async def drag(p, touch, dx, hold=None):   # drags the card, looks at the page while it is held, and lets go
+        r = await p.locator('.deck-card').bounding_box(); x, y = r['x'] + r['width'] / 2, r['y'] + r['height'] / 2
+        if touch:
+            cdp = await p.context.new_cdp_session(p); send = lambda kind, pts: cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': pts})
+            await send('touchStart', [{'x': x, 'y': y}])
+            for i in range(1, 11): await send('touchMove', [{'x': x + dx * i / 10, 'y': y}]); await p.wait_for_timeout(16)
+        else:
+            await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx, y, steps=10)
+        await p.wait_for_timeout(250); held = await p.evaluate(PLACE)
+        if hold: await shot(p, hold)
+        if touch: await send('touchEnd', [])
+        else: await p.mouse.up()
+        return held
+    title = lambda p: p.locator('.deck-info strong').inner_text()
+    for vp, lang in (((390, 844), 'he'), ((390, 844), 'en'), ((1366, 860), 'he'), ((1366, 860), 'en')):
+        name = f"{lang}_{'phone' if vp[0] < 500 else 'desktop'}"; touch = vp[0] < 500; far = 185 if touch else 640
+        c, p = await fresh(vp, lang); before = await p.evaluate(PLACE)
+        for side, dx in (('save', -far), ('skip', far)):
+            st['slow'] = 2; held = await drag(p, touch, dx, f'{name}_swipe_{side}'); check(f'{name} the page stays in place: {side}', held == before, f'{before} -> {held}')
+            want = 'שמלה 2' if side == 'save' else 'שמלה 3'; await p.wait_for_timeout(120)
+            check(f'{name} the next dress comes at once: {side}', await title(p) == want, await title(p)); after = await p.evaluate(PLACE); check(f'{name} the page is in place after: {side}', after == before, after)
+            await p.wait_for_timeout(2200)
+        check(f'{name} the dress was saved', st['favs'] == [rows[0]['id']], st['favs'])
+        # the last dress, and then again from the start
+        await p.locator('.sw-skip').click(); await p.wait_for_timeout(100); check(f'{name} nothing says it is over before the server answered', await p.locator('.empty').count() == 0)
+        await p.locator('.empty').wait_for(); await shot(p, f'{name}_swipe_over'); again = p.locator('.empty button.btn-link'); st['asked'] = 0
+        await again.click(); await p.wait_for_timeout(100)
+        check(f'{name} start over works at once', await p.locator('.deck-card').count() == 1 and await title(p) == 'שמלה 2' and st['asked'] == 0, st['asked']); await shot(p, f'{name}_swipe_again')
+        await p.locator('.sw-save').click(); await p.wait_for_timeout(100); check(f'{name} the round goes on', await title(p) == 'שמלה 3')
+        await p.locator('.sw-save').click(); await p.locator('.empty').wait_for(); await p.wait_for_timeout(2200)
+        check(f'{name} all saved: no button that does nothing', len(st['favs']) == 3 and await again.count() == 0, st['favs']); await shot(p, f'{name}_swipe_all_saved'); await c.close()
+    # saving fails: she is told, and the dress comes back
+    c, p = await fresh((390, 844), 'he'); st['fail'] = True; await p.locator('.sw-save').click(); await p.wait_for_timeout(400)
+    check('a failed save is told', await p.locator('.errbox').count() == 1 and await p.locator('[role=status]', has_text='נשמר במועדפים').count() == 0); await shot(p, 'swipe_save_failed'); st['fail'] = False
+    seen = []
+    for _ in range(3): seen.append(await title(p)); await p.locator('.sw-save').click(); await p.wait_for_timeout(250)
+    check('the dress that was not saved comes back', seen == ['שמלה 2', 'שמלה 3', 'שמלה 1'] and len(st['favs']) == 3 and await p.locator('.errbox').count() == 0, seen); await c.close()
+    # without an account: skipping and starting over work, saving asks to sign in
+    c, p = await fresh((390, 844), 'he', user=False)
+    for _ in range(3): await p.locator('.sw-skip').click(); await p.wait_for_timeout(80)
+    await p.locator('.empty button.btn-link').click(); await p.wait_for_timeout(100); check('start over without an account', await title(p) == 'שמלה 1')
+    await p.locator('.sw-save').click(); await p.wait_for_timeout(300); check('saving without an account', '/login' in p.url, p.url); await c.close()
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
@@ -1346,6 +1417,7 @@ async def main():
         if ONLY == 'questions': await question_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'trial': await trial_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'confirm': await confirm_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
+        if ONLY == 'swipe': await swipe_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'filters': await filter_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'lateness': await lateness_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'gallery': await gallery_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
@@ -1382,7 +1454,7 @@ async def main():
         await shot(pg, 'he_a11y')
         print('a11y classes', await pg.evaluate("document.documentElement.className"))
         await pg.get_by_role('button', name='איפוס הגדרות').click(); await pg.keyboard.press('Escape')
-        if ONLY != 'pages': await google_checks(b, base); await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await quality_checks(b, base); await gallery_checks(b, base); await filter_checks(b, base); await lateness_checks(b, base); await seo_checks(b, base)
+        if ONLY != 'pages': await google_checks(b, base); await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await quality_checks(b, base); await gallery_checks(b, base); await swipe_checks(b, base); await filter_checks(b, base); await lateness_checks(b, base); await seo_checks(b, base)
         # bookings: arranging a time, cancelling with a reason, reporting a problem, late return
         async def go(route_, name, wait=1100):
             await pg.goto(base + route_); await pg.wait_for_timeout(wait); await pg.screenshot(path=f'{OUT}/{name}.png', full_page=True)
