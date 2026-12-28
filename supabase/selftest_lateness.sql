@@ -64,15 +64,15 @@ begin
   update public.listings set late_fee = 70 where id = lid;
   insert into public.blocks (listing_id, start_date, end_date) values (lid, sun + 21, sun + 21);
 
-  -- a booking from Tuesday to Thursday
+  -- a booking from Tuesday to Thursday. Its late price is the price of an extra day (one_price.sql), not the old late_fee
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
   r := public.request_rental(lid, sun + 2, sun + 4, null); rid := r.id;
-  if r.snapshot->>'late_fee' <> '70' or r.snapshot->>'gap_days' <> '2' then raise exception 'FAIL: the booking does not keep the late price: %', r.snapshot; end if;
+  if r.snapshot->>'late_fee' <> '50' or r.snapshot->>'gap_days' <> '2' then raise exception 'FAIL: the booking does not keep the late price: %', r.snapshot; end if;
   if r.hold <> daterange(sun + 2, sun + 8, '[]') then raise exception 'FAIL: hold %', r.hold; end if;
   if r.rent_amount <> 40000 then raise exception 'FAIL: the late price changed the rent: %', r.rent_amount; end if;
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
-  update public.listings set late_fee = 200 where id = lid;
-  if (select snapshot->>'late_fee' from public.rentals where id = rid) <> '70' then raise exception 'FAIL: the price of a booking changed later'; end if;
+  update public.listings set price_extra_day = 200 where id = lid;
+  if (select snapshot->>'late_fee' from public.rentals where id = rid) <> '50' then raise exception 'FAIL: the price of a booking changed later'; end if;
   perform public.rental_action(rid, 'approve');
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
   perform public.rental_action(rid, 'pay');
