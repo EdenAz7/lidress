@@ -40,7 +40,7 @@ begin
 
   step := 'switch on';
   execute 'reset role';
-  update public.commitment_texts set active = true where version = 1;
+  update public.commitment_texts set active = true where version = 1 and kind in ('owner', 'renter');   -- the text of the photos is checked in selftest_legal.sql
   execute 'set local role authenticated';
   select count(*) into n from public.commitment_texts;
   if n <> 2 then raise exception 'FAIL: % active texts visible', n; end if;

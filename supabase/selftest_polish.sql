@@ -34,6 +34,9 @@ begin
   if exists (select 1 from public.commitment_texts where kind = 'owner' and active) then
     perform public.accept_commitment('owner', (select max(version) from public.commitment_texts where kind = 'owner' and active), l.id, 'he');
   end if;
+  if exists (select 1 from public.commitment_texts where kind = 'photos' and active) then
+    perform public.accept_commitment('photos', (select max(version) from public.commitment_texts where kind = 'photos' and active), l.id, 'he');
+  end if;
   update public.listings set status = 'active' where id = l.id;
 
   step := 'Friday to Saturday counts as one day';
