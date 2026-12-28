@@ -39,7 +39,9 @@ in the masculine. The site speaks to its users in the feminine.
   Within a filter one match is enough, between filters all must match. In the address the values are joined with commas,
   so a value may never contain one; links with a single value still work. `fetchListings()` takes one value or a list.
 - Swipe (Swipe.jsx): saving moves on at once and the server is told meanwhile; a dress that wasn't saved comes back at the end.
-  "להתחיל מחדש" shows the dresses that are already loaded, without a reload, and is hidden when everything left is saved.
+  "להתחיל מחדש" shows the dresses that are already loaded, without a reload, and is hidden when everything left is saved. Eden asked for a
+  circle with "נטען" from the moment of the press (2026-12-28): it stays 0.4 seconds, also when all is ready. The same circle stands in
+  the place of a photo that isn't here yet; the next three photos are brought ahead of time.
 - Page files, Google and AI engines: see section 5b. `index.html` is only the mold; its `<!--page-->` part is rewritten.
 - `src/pages/*` public pages; `src/pages/admin/*` the admin (Hebrew only, `dir="rtl"`); `src/components/*`;
   `src/lib/*` (supabase, auth, api, format, notifications, push, install, i18n, admin).

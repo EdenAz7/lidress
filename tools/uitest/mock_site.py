@@ -1371,11 +1371,20 @@ async def swipe_checks(b, base):
         # the last dress, and then again from the start
         await p.locator('.sw-skip').click(); await p.wait_for_timeout(100); check(f'{name} nothing says it is over before the server answered', await p.locator('.empty').count() == 0)
         await p.locator('.empty').wait_for(); await shot(p, f'{name}_swipe_over'); again = p.locator('.empty button.btn-link'); st['asked'] = 0
-        await again.click(); await p.wait_for_timeout(100)
+        await again.click(); await p.wait_for_timeout(60); circle = await p.locator('.deck-wait .spinner').count(); await shot(p, f'{name}_swipe_wait'); await p.locator('.deck-card').wait_for(timeout=700)
+        check(f'{name} a circle from the moment of the press', circle == 1 and await p.locator('.empty').count() == 0)
         check(f'{name} start over works at once', await p.locator('.deck-card').count() == 1 and await title(p) == 'שמלה 2' and st['asked'] == 0, st['asked']); await shot(p, f'{name}_swipe_again')
         await p.locator('.sw-save').click(); await p.wait_for_timeout(100); check(f'{name} the round goes on', await title(p) == 'שמלה 3')
         await p.locator('.sw-save').click(); await p.locator('.empty').wait_for(); await p.wait_for_timeout(2200)
         check(f'{name} all saved: no button that does nothing', len(st['favs']) == 3 and await again.count() == 0, st['favs']); await shot(p, f'{name}_swipe_all_saved'); await c.close()
+    # slow photos: a circle until the photo is here, and the next photos are brought ahead of time
+    c, p = await fresh((390, 844), 'he'); await c.close(); c = await b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, service_workers='block'); late = {'n': 0}
+    async def photo(r): late['n'] += 1; await asyncio.sleep(1.5); await r.continue_()
+    await c.route('https://test.supabase.co/**', server); await c.route('wss://test.supabase.co/**', lambda r: r.abort()); await c.route('**/samples/**', photo)
+    p = await c.new_page(); await p.goto(base + 'robots.txt'); await p.evaluate("localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', 'he')")
+    await p.goto(base + 'swipe'); await p.locator('.deck-card').wait_for(); await p.wait_for_timeout(500); check('a circle until the photo is here', await p.locator('.deck-photo .spinner').count() == 1 and 'נטען' in await p.locator('.deck-photo .loader').inner_text()); await shot(p, 'swipe_photo_wait')
+    await p.wait_for_timeout(2200); check('the photo is here', await p.locator('.deck-photo .spinner').count() == 0); before = late['n']
+    await p.locator('.sw-skip').click(); await p.wait_for_timeout(60); check('the next photo was brought ahead', await title(p) == 'שמלה 2' and await p.locator('.deck-photo .spinner').count() == 0 and late['n'] == before == 3, late['n']); await c.close()
     # saving fails: she is told, and the dress comes back
     c, p = await fresh((390, 844), 'he'); st['fail'] = True; await p.locator('.sw-save').click(); await p.wait_for_timeout(400)
     check('a failed save is told', await p.locator('.errbox').count() == 1 and await p.locator('[role=status]', has_text='נשמר במועדפים').count() == 0); await shot(p, 'swipe_save_failed'); st['fail'] = False
@@ -1385,7 +1394,7 @@ async def swipe_checks(b, base):
     # without an account: skipping and starting over work, saving asks to sign in
     c, p = await fresh((390, 844), 'he', user=False)
     for _ in range(3): await p.locator('.sw-skip').click(); await p.wait_for_timeout(80)
-    await p.locator('.empty button.btn-link').click(); await p.wait_for_timeout(100); check('start over without an account', await title(p) == 'שמלה 1')
+    await p.locator('.empty button.btn-link').click(); await p.locator('.deck-card').wait_for(); check('start over without an account', await title(p) == 'שמלה 1')
     await p.locator('.sw-save').click(); await p.wait_for_timeout(300); check('saving without an account', '/login' in p.url, p.url); await c.close()
 
 async def main():

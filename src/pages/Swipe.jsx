@@ -14,6 +14,20 @@ const BATCH = 80;
 const HOW = t("החליקי שמאלה, לכיוון הלב, כדי לשמור, וימינה כדי לדלג. אפשר גם בכפתורים.");
 const readSkipped = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
 
+const photoOf = (l) => { const im = l?.listing_images?.slice().sort((a, b) => a.position - b.position)[0]; return im ? imgUrl(im.url) : null; };
+
+// The photo of a dress. Until it is here, a turning circle in its place.
+function Photo({ src }) {
+  const [ready, setReady] = useState(false);
+  const here = () => setReady(true);
+  return (
+    <div className="deck-photo">
+      <img src={src} alt="" draggable="false" ref={(el) => { if (el?.complete) here(); }} onLoad={here} onError={here} />
+      {!ready && <Loader text={t("נטען…")} />}
+    </div>
+  );
+}
+
 export default function Swipe() {
   const { user, ready } = useAuth();
   const { ids: favIds, toggle, loaded } = useFavActions();
@@ -25,6 +39,7 @@ export default function Swipe() {
   const [dx, setDx] = useState(0);
   const [round, setRound] = useState(0);        // the batch is over: look for more
   const [open, setOpen] = useState(false);
+  const [wait, setWait] = useState(false);      // "start over" was pressed: the circle shows at once
   const drag = useRef(null);
   const passed = useRef([]);                    // skipped in this visit, also when the device keeps nothing
   const all = useRef([]);                       // everything the last search brought, also what she already passed
@@ -55,6 +70,13 @@ export default function Swipe() {
   const over = deck?.length > 0 && i >= deck.length;
   useEffect(() => { if (over) setRound((n) => n + 1); }, [over]);
 
+  // The next photos are brought ahead of time: those of the dresses to come, or at the end those of "start over".
+  useEffect(() => {
+    if (!deck) return;
+    (card ? deck.slice(i + 1, i + 4) : again().slice(0, 3)).map(photoOf).filter(Boolean).forEach((src) => { new Image().src = src; });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deck, i]);
+
   // The next dress comes at once, and the server is told meanwhile. If it didn't work the dress comes back at the end.
   async function save() {
     if (!card) return;
@@ -70,12 +92,14 @@ export default function Swipe() {
     try { localStorage.setItem(KEY, JSON.stringify([...readSkipped(), card.id].slice(-500))); } catch { /* private mode */ }
     setMsg(t("דילגת. מה ששמרת נשאר במועדפים.")); setErr(''); setI(i + 1); setDx(0);
   }
-  // The dresses are already here, so she sees them at once. What she saved stays in the favorites.
+  // The dresses are already here. The circle stays for a moment, so that she sees that the press was taken.
+  // What she saved stays in the favorites.
   const again = () => all.current.filter((l) => !favIds.has(l.id));
   function restart() {
     try { localStorage.removeItem(KEY); } catch { /* private mode */ }
     passed.current = [];
     setMsg(HOW); setErr(''); setDeck(again()); setI(0); setDx(0);
+    setWait(true); setTimeout(() => setWait(false), 400);
   }
 
   const onDown = (e) => { drag.current = { x: e.clientX, moved: false }; e.currentTarget.setPointerCapture?.(e.pointerId); };
@@ -87,7 +111,7 @@ export default function Swipe() {
     if (dx < -110) save(); else if (dx > 110) skip(); else { setDx(0); if (!moved && card) nav(`/d/${card.id}`); }
   };
 
-  const img = card?.listing_images?.slice().sort((a, b) => a.position - b.position)[0]?.url;
+  const img = photoOf(card);
 
   return (
     <>
@@ -98,8 +122,14 @@ export default function Swipe() {
       <main className="page pad swipe-page">
         {active > 0 && <div className="swipe-filters"><ActiveFilters f={f} update={update} /></div>}
         <ErrorBox>{err}</ErrorBox>
-        {(!deck || over) && !err && <Loader />}
-        {deck && card && (
+        {(!deck || over || wait) && !err && (
+          <div className="deck">
+            <div className="deck-back2" aria-hidden="true" />
+            <div className="deck-back1" aria-hidden="true" />
+            <div className="deck-wait"><Loader text={t("נטען…")} /></div>
+          </div>
+        )}
+        {deck && card && !wait && (
           <>
             <div className="deck">
               <div className="deck-back2" aria-hidden="true" />
@@ -107,7 +137,7 @@ export default function Swipe() {
               <div className="deck-card" style={{ transform: `translateX(${dx}px) rotate(${dx / 22}deg)` }}
                 onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; setDx(0); }}
                 role="group" aria-label={t("{0}, {1} לאירוע, {2}", [card.title, ils(card.price_event), sizeLabel(card)])}>
-                {img ? <img src={imgUrl(img)} alt="" draggable="false" /> : <div className="noimg"><Icon name="dress" size={48} /></div>}
+                {img ? <Photo key={card.id} src={img} /> : <div className="noimg"><Icon name="dress" size={48} /></div>}
                 {dx < -40 && <span className="stamp stamp-save">{t("שמירה")}</span>}
                 {dx > 40 && <span className="stamp stamp-skip">{t("דילוג")}</span>}
                 <div className="deck-info">
