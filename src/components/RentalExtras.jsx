@@ -6,7 +6,7 @@ import { supabase, errorText } from '../lib/supabase.js';
 import { uploadRentalPhoto, fetchRentalPhotos } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { fmtTime } from '../lib/format.js';
-import { t } from '../lib/i18n.js';
+import { joined, t } from '../lib/i18n.js';
 
 // ------------------------------------------------------------------ handover with a code
 // The renter sees a 4-digit code. At pickup she gives it to the owner, who types it here.
@@ -52,7 +52,7 @@ export function Handover({ r, isOwner, onDone, onReceived }) {
       <Sheet open={open} title={t("אישור מסירה")} onClose={() => setOpen(false)}
         footer={<button type="submit" form="handover-form" className="btn btn-primary grow" disabled={code.length !== 4 || busy}>{busy ? t("בודקת…") : t("אישור המסירה")}</button>}>
         <form id="handover-form" onSubmit={submit} className="stack12">
-          <p className="muted" style={{ margin: 0 }}>{t("בקשי מ")}{r.renter?.first_name || t("השוכרת")} {t("את קוד המסירה בן 4 הספרות שמופיע אצלה בהזמנה. כדאי גם לצלם את השמלה לפני שהיא יוצאת.")}</p>
+          <p className="muted" style={{ margin: 0 }}>{t("בקשי מ")}{joined(t("בקשי מ"), r.renter?.first_name) || t("השוכרת")} {t("את קוד המסירה בן 4 הספרות שמופיע אצלה בהזמנה. כדאי גם לצלם את השמלה לפני שהיא יוצאת.")}</p>
           <label className="field">{t("קוד מסירה")}
             <input className="gate-input" inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={4} value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))} autoFocus />
@@ -162,7 +162,7 @@ export function ReviewBox({ r, isOwner, other }) {
   if (mine) {
     return (
       <section className="okbox stack4" role="status">
-        <span>{t("תודה! הדירוג שלך ל")}{other?.first_name}:</span>
+        <span>{t("תודה! הדירוג שלך ל")}{joined(t("תודה! הדירוג שלך ל"), other?.first_name)}:</span>
         <Stars value={mine.stars} size={16} />
         {mine.body && <span className="small">{t("״{0}״", [mine.body])}</span>}
       </section>

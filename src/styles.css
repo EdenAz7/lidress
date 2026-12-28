@@ -10,6 +10,8 @@ html, body { margin: 0; }
 body { font-family: Heebo, system-ui, sans-serif; color: var(--charcoal); background: #F1EBEE; font-size: 16px; line-height: 1.5; -webkit-tap-highlight-color: transparent; }
 a { color: var(--bordeaux); }
 button, input, select, textarea { font: inherit; color: inherit; }
+/* An iPhone gives every button 1em of padding on each side, which squeezes the icon of a small one (the accessibility figure was 6px wide). */
+:where(.icon-btn, .round-btn, .heart-btn, .gallery-arrow, .photo-del, .photo-move button, .a11y-btn) { padding: 0; }
 img { display: block; max-width: 100%; }
 :focus-visible { outline: 2px solid var(--bordeaux); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

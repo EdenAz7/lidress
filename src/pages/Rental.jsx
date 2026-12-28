@@ -14,7 +14,7 @@ import { CancelSheet, DisputeBox, DisputeSheet, LateReturnSheet } from '../compo
 import { useNotifications } from '../lib/notifications.jsx';
 import { useAuth } from '../lib/auth.jsx';
 import { STATUS, lateDays, lateFee, lateOwed, notHandedOver, canConfirmReturn, lateLabel, agorot, ils, fmtRange, fmtTime, imgUrl, whatsappUrl, LATE_NOT_YET } from '../lib/format.js';
-import { t } from '../lib/i18n.js';
+import { joined, t } from '../lib/i18n.js';
 
 const PAID = ['paid', 'handed_over', 'returned', 'completed', 'disputed'];
 const OPEN = ['pending', 'approved', 'paid', 'handed_over', 'returned', 'disputed'];
@@ -201,7 +201,7 @@ export default function Rental() {
     <>
       <TopBar title={t("הזמנה {0}", [r.code])} to={isOwner ? '/orders?tab=lend' : '/orders'} />
       <main className="page pad stack14">
-        {params.get('sent') && r.status === 'pending' && <p className="okbox" role="status">{t("הבקשה נשלחה ל")}{r.owner?.first_name}{t(". נעדכן כאן כשתענה.")}</p>}
+        {params.get('sent') && r.status === 'pending' && <p className="okbox" role="status">{t("הבקשה נשלחה ל")}{joined(t("הבקשה נשלחה ל"), r.owner?.first_name)}{t(". נעדכן כאן כשתענה.")}</p>}
         <section className="row gap12">
           {img && <img src={imgUrl(img)} alt="" className="thumb" />}
           <div className="stack4 minw0">

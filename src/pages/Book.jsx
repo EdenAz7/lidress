@@ -7,7 +7,7 @@ import { fetchListing, fetchBusy } from '../lib/api.js';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { coverOf, ils, imgUrl, todayIL, addDays, daysBetween, fmtRange, priceFor, includedDays, eventDays, maxDays, minDays, businessDays, CLEANING_FREE_DAYS, MAX_CALENDAR_DAYS, GAP_DAYS, LATE_NOT_YET, dressLateFee } from '../lib/format.js';
-import { t } from '../lib/i18n.js';
+import { joined, t } from '../lib/i18n.js';
 import { fetchCommitment, acceptCommitment } from '../lib/commitments.js';
 
 export default function Book() {
@@ -106,12 +106,12 @@ export default function Book() {
             <section className="infobox stack8 small">
               <strong className="fs16">{t("מה קורה עכשיו")}</strong>
               <ol className="steps">
-                <li>{t("הבקשה נשלחת ל")}{l.owner?.first_name || t("משכירה")}{t(". עדיין אין חיוב.")}</li>
+                <li>{t("הבקשה נשלחת ל")}{joined(t("הבקשה נשלחת ל"), l.owner?.first_name) || t("משכירה")}{t(". עדיין אין חיוב.")}</li>
                 <li>{soon ? t("יש לה זמן לענות עד סוף יום האיסוף. בלי תשובה בזמן, אין הזמנה.") : t("יש לה עד 48 שעות לענות.")}</li>
                 <li>{start === minDate ? t("אחרי אישור משלמים עד סוף היום, ואז ההזמנה סופית. הזמנה לאותו יום אי אפשר לבטל באתר אחרי התשלום.") : t("אחרי אישור יש לך 12 שעות לשלם, ואז ההזמנה סופית.")}</li>
               </ol>
             </section>
-            <label className="field">{t("הודעה ל")}{l.owner?.first_name || t("משכירה")} {t("(לא חובה)")}
+            <label className="field">{t("הודעה ל")}{joined(t("הודעה ל"), l.owner?.first_name) || t("משכירה")} {t("(לא חובה)")}
               <textarea rows={3} value={message} maxLength={500} onChange={(e) => setMessage(e.target.value)} placeholder={t("למשל: האירוע בערב, אשמח לאסוף ביום חמישי")} />
               <span className="hint">{t("מספרי טלפון וקישורים מוסתרים עד התשלום.")}</span>
             </label>

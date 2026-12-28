@@ -1515,6 +1515,14 @@ async def rating_checks(b, base):
         check('opens after the confirmation', RENTALS[0]['status'] == 'completed' and await pg.get_by_role('button', name=OKS[lang], exact=True).count() == 0); await pg.locator('.stars.pick').scroll_into_view_if_needed(); await shot(pg, f'rating_{name}_form')
         await pg.locator('.stars.pick button').nth(4).click(); await pg.locator('form:has(.stars.pick) .btn-primary').click(); await pg.locator('main .okbox .stars').wait_for(); check('sent once', await pg.locator('.stars.pick').count() == 0 and REVIEWS['rt']['stars'] == 5)
         REVIEWS.clear(); check('and the renter has it too', await see('completed', 'renter_id', 6, 10, day(0) + 'T08:00:00Z') == (1, 0))
+        # a Hebrew letter before a name: a hyphen only when the name is in Latin letters
+        for who in ('David', 'מאיה'):
+            REVIEWS.clear(); RENTALS[0]['owner'] = {'first_name': who}; await pg.goto(base + 'r/rt'); await pg.locator('.stars.pick').wait_for(); txt = await pg.locator('form:has(.stars.pick) strong').inner_text()
+            check(f'the name {who}', {'he': 'מ-David?' if who == 'David' else 'ממאיה?', 'en': f' {who}?', 'fr': f' {who}'}[lang] in txt and (lang == 'he' or '-' + who not in txt), txt)
+        # an iPhone gives every button 1em of padding on each side: the icons keep their size
+        await pg.evaluate("() => { const s = document.createElement('style'); s.textContent = ':where(button) { padding: 0 1em }'; document.head.prepend(s); }")
+        small = await pg.evaluate("() => [...document.querySelectorAll('button svg')].filter((x) => x.closest('button').offsetWidth && x.getBoundingClientRect().width < x.getAttribute('width') - .6).map((x) => x.closest('button').className)")
+        check('icons on an iPhone', not small and await pg.locator('.a11y-btn svg').evaluate('(x) => x.getBoundingClientRect().width') == 24, str(small))
         check('no sideways scroll, no errors', not await pg.evaluate('document.documentElement.scrollWidth > innerWidth') and not errs, str(errs))
         await ctx.close()
     RENTALS[:] = keep

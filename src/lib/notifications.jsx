@@ -124,6 +124,9 @@ const TEXT = {
 
 export function notifText(n) {
   const build = TEXT[lang]?.[n.kind];
-  if (!build) return [n.title, n.body];
+  if (!build) {   // Hebrew: the words the database wrote. It joins ל or מ to a name without a hyphen, so ones in Latin letters get it here.
+    const hyphen = (s) => s?.replace(/(^|[^א-ת])([ולמבכהש])(?=[A-Za-zÀ-ɏ])/g, '$1$2-');
+    return [hyphen(n.title), ['chat', 'question', 'staff', 'review'].includes(n.kind) ? n.body : hyphen(n.body)];   // what women wrote stays as it is
+  }
   return build(n.meta || {}, n);
 }

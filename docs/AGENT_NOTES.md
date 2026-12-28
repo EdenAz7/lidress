@@ -250,6 +250,10 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Notifications are saved in Hebrew; in en/fr the site rebuilds them from notifications.meta
   (src/lib/notifications.jsx TEXT) and send-push has the same table. A new notification kind needs both.
 
+- A Hebrew letter joined to a name (ל, מ, ב…) takes a hyphen before Latin letters: "ל-David", but "לדנה". `t('… ל{0}', [name])` does it by
+  itself; when the name stands outside t(), use `joined(before, name)` from i18n.js. The list of notices fixes what the database wrote
+  (notifText). Emails and phone notices in Hebrew still go out without it ("הודעה חדשה מDavid"): the words are joined in notify_message.
+
 ## 7. Testing in the browser
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
@@ -356,6 +360,9 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   the settings through the same emailed link as "forgot password".
 - What sticks out of the page on its end side (left in Hebrew, right in English) makes the page wider, and then an Android phone
   slides the whole page with its fixed bars. `.shell` has `overflow-x: clip` against it. It shows in a test only with `is_mobile=True`.
+- An iPhone gives every `<button>` 1em of padding on each side (a computer: 6px), so in a small round one the icon is squeezed or gone. A new
+  class for an icon button goes into the `padding: 0` list at the top of styles.css. To see it on a computer, put
+  `:where(button) { padding: 0 1em }` first in the page (UITEST_ONLY=rating does it).
 - On a phone `:hover` stays after a tap, so a hover style must not hide the chosen state (it happened to the end day in the calendar).
 - `supabase.rpc(...)` / query builders are lazy: without `await` or `.then()` nothing is sent.
 - PostgREST embeds of profiles from listings must name the FK: `owner:profiles!listings_owner_id_fkey(...)`.

@@ -35,11 +35,15 @@ if (typeof document !== 'undefined') {
   document.documentElement.dir = dir;
 }
 
+// A Hebrew letter joined to a word (ל, מ, ב, ש…) takes a hyphen before a name in Latin letters: ל-David, but לדנה.
+// before = what is already written, word = what comes right after it.
+export const joined = (before, word) => (/[א-ת]$/.test(before || '') && /^[A-Za-zÀ-ɏ]/.test(word || '') ? `-${word}` : word);
+
 // t('שלום {name}', { name }) or, for texts with parts in order, t('{0} אישרה', [name]).
 export function t(s, vars) {
   if (s == null) return s;
   let out = dict?.[s] || s;
-  if (vars) out = out.replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m));
+  if (vars) out = out.replace(/\{(\w+)\}/g, (m, k, at, all) => (vars[k] == null ? m : joined(all.slice(0, at), vars[k])));
   return out;
 }
 
