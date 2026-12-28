@@ -10,7 +10,7 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, google, commit, launch, launchdb, quality, gallery, swipe, filters, lateness, questions, trial, admin2, confirm, seo, cookies, tour or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, google, commit, launch, launchdb, quality, gallery, swipe, filters, lateness, questions, trial, admin2, photos, confirm, seo, cookies, tour or pages. Empty = all of them
 # Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -842,7 +842,7 @@ async def launch_db_checks(b, base):
     await p.locator('main select').nth(1).select_option('r2'); await p.locator('main input:not([type])').nth(1).fill('בדיקה'); await p.locator('main textarea').fill('טקסט של בדיקה')
     await p.screenshot(path=f'{OUT}/he_support.png', full_page=True)
     await p.get_by_role('button', name='שליחת הפנייה').click(); await p.get_by_text('S-1001').wait_for()
-    sent = [x for x in calls if x.startswith('ACTION')]
+    sent = [x for x in calls if x.startswith('ACTION') and 'log_client_error' not in x]   # the photo that didn't open is in the error log
     check('support photo and booking', len(sent) == 2 and 'LD-10002' in sent[0] and '"p_rental":"r2"' in sent[1] and U + '/' in sent[1], sent[1])
     # the contact form: for visitors too, with its own kinds, no photo and no booking
     for lang, vp in (('he', (390, 844)), ('en', (390, 844)), ('fr', (390, 844)), ('he', (1366, 860)), ('en', (1366, 860))):
@@ -1531,6 +1531,59 @@ async def admin2_checks(b, base):
         link = await pg.locator('.setup-steps a').get_attribute('href'); check('the link to the app: ' + link, link.startswith('otpauth://totp/LiDress%3A') and 'secret=JBSWY3DP' in link); await c.close()
     TYPES[:] = types0; LISTINGS[0].clear(); LISTINGS[0].update(dress0); GATE.update(GATE_START)
 
+# Photos: only our own small copy is used after she chose them, because a phone may lock the chosen file before she publishes (28.12.2026).
+async def photo_checks(b, base):
+    import shutil, tempfile
+    from PIL import Image
+    async def fresh(lang='he', vp=(390, 844)):
+        c = await b.new_context(viewport={'width': vp[0], 'height': vp[1]}, is_mobile=vp[0] < 600, has_touch=vp[0] < 600)
+        await c.route('https://test.supabase.co/**', handle); await c.route('wss://test.supabase.co/**', lambda r: r.abort())
+        # a test can hold the opening of a photo (window.hold) to lock the file in the middle
+        await c.add_init_script(f"localStorage.setItem('lidress_lang', '{lang}'); const real = window.createImageBitmap.bind(window); window.createImageBitmap = async (...x) => {{ await window.hold; return real(...x); }}")
+        p = await c.new_page(); await p.goto(base + 'robots.txt'); await p.evaluate("localStorage.setItem('lidress_access_code', '300100')")
+        await p.evaluate(f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})"); return c, p
+    def gallery():   # photos in the phone's gallery: a big one and a screenshot
+        d = tempfile.mkdtemp(); Image.new('RGB', (4000, 3000), (200, 90, 140)).save(d + '/big.jpg', quality=85); shutil.copy(DIST + '/samples/d_champ.jpg', d + '/shot.jpg'); return d, [d + '/big.jpg', d + '/shot.jpg']
+    def sent(): return len([x for x in calls if x.startswith('POST /storage/v1/object/listing-images/')]), len([x for x in calls if x.startswith('ACTION image')])
+    STAGES = [('phone he', 'he', (390, 844)), ('desktop he', 'he', (1366, 860)), ('phone en', 'en', (390, 844)), ('phone fr', 'fr', (390, 844))]
+    for name, lang, vp in [x for x in STAGES if os.environ.get('UITEST_PHOTOS', x[0]) == x[0]]:
+        def check(what, ok, extra=''): print('photos', name, what, 'OK' if ok else 'FAIL', extra)
+        tag = name.replace(' ', '_'); active = COMMIT['active']; COMMIT['active'] = False
+        async def form(p):   # from the photos to the last step
+            nxt = p.locator('.actionbar .btn-primary'); await nxt.click(); await p.locator('main input').first.fill('Dress' if lang != 'he' else 'שמלה')
+            await p.locator('main select').first.select_option('ערב'); await p.locator('.pill').filter(has_text='38').first.click(); await nxt.click(); await p.locator('.progress-bars .on').nth(2).wait_for()
+            await p.locator('main input[inputmode=numeric]').first.fill('400'); await p.locator('input[aria-describedby=late-hint]').fill('0')
+            await p.locator('main select').filter(has=p.locator('option', has_text='חיפה')).select_option('חיפה'); await nxt.click(); await p.locator('.progress-bars .on').nth(3).wait_for(); return nxt
+        # the files are gone right after she chose them, and the dress is still published
+        c, p = await fresh(lang, vp); d, files = gallery(); calls.clear(); sizes = []
+        async def look(route):
+            if route.request.method == 'POST' and '/listing-images/' in route.request.url:
+                body = route.request.post_data_buffer; at = body.find(b'\xff\xd8\xff')
+                import io; sizes.append(Image.open(io.BytesIO(body[at:])).size)
+            await handle(route)
+        await c.route('**/storage/v1/object/listing-images/**', look)
+        await p.goto(base + 'publish'); await p.locator('.photo.add input').set_input_files(files); await p.locator('.photo img').nth(1).wait_for(); shutil.rmtree(d)
+        pub = await form(p); await pub.click(); await p.wait_for_url('**/d/**'); check('published after the files were locked', sent() == (4, 2) and sorted(sizes) == [(600, 800), (600, 800), (800, 600), (1400, 1050)], f'{sent()} {sizes}'); await c.close()
+        # the same, when the page was closed in the middle and opened again
+        c, p = await fresh(lang, vp); d, files = gallery(); calls.clear()
+        await p.goto(base + 'publish'); await p.locator('.photo.add input').set_input_files(files); await p.locator('.photo img').nth(1).wait_for(); shutil.rmtree(d)
+        await form(p); await p.wait_for_timeout(900); await p.reload(); await p.locator('.progress-bars .on').nth(3).wait_for(); await p.locator('.actionbar .btn-primary').click(); await p.wait_for_url('**/d/**'); check('published from the copy on the device', sent() == (4, 2), sent()); await c.close()
+        # a copy from before this fix: it holds the phone's own files, and one of them is broken
+        c, p = await fresh(lang, vp); await p.goto(base + 'publish'); await p.locator('.photo.add input').wait_for(state='attached'); await p.wait_for_timeout(700)
+        good = await p.evaluate("fetch('/samples/d_pink.jpg').then((r) => r.blob()).then((x) => new Promise((res, rej) => { const o = indexedDB.open('lidress', 1); o.onsuccess = () => { const tx = o.result.transaction('drafts', 'readwrite'); tx.objectStore('drafts').put({ f: { title: 'old copy' }, step: 3, blocks: [], listingId: null, files: [new File([x], 'a.jpg', { type: 'image/jpeg' }), new File(['x'], 'b.jpg', { type: 'image/jpeg' })] }, 'dress:" + U + "'); tx.oncomplete = () => { o.result.close(); res(1); }; tx.onerror = rej; }; }))")
+        await p.reload(); await p.locator('.errbox').wait_for(); check('an old copy goes back to the photos and says why', await p.locator('.photo img').count() == 1 and await p.locator('.progress-bars .on').count() == 1, await p.locator('.errbox').inner_text()); await shot(p, tag + '_old_copy')
+        await p.locator('.actionbar .btn-primary').click(); check('and the details are still there', await p.locator('main input').first.input_value() == 'old copy'); await c.close()
+        # a file that the phone locks while it is being opened: she hears it at once, next to the photos, and the good ones stay
+        c, p = await fresh(lang, vp); d, files = gallery(); calls.clear(); await p.goto(base + 'publish'); await p.locator('.photo.add input').wait_for(state='attached')
+        await p.evaluate("void (window.hold = new Promise((r) => { window.release = r; }))"); await p.locator('.photo.add input').set_input_files(files); await p.wait_for_timeout(200)
+        waits = await p.locator('.actionbar button:disabled').count(); await shot(p, tag + '_reading'); os.remove(files[0]); await p.evaluate("window.release()"); await p.locator('.errbox').wait_for()
+        told = await p.locator('.errbox').inner_text(); check('a locked file is told at once', waits == 2 and await p.locator('.photo img').count() == 1 and '1' in told and '2' in told and {'he': 'המכשיר לא נתן', 'en': 'did not let us read', 'fr': 'ne nous a pas permis'}[lang] in told, told); await shot(p, tag + '_locked')
+        await p.wait_for_timeout(300); logged = [x for x in calls if 'log_client_error' in x and x.startswith('ACTION')]; check('and the team sees why', len(logged) == 1 and 'NotFoundError' in logged[0], logged[0][:140] if logged else ''); await c.close()
+        # a request to the support team with a photo
+        c, p = await fresh(lang, vp); d, files = gallery(); calls.clear(); await p.goto(base + 'support'); await p.locator('main input[type=file]').set_input_files(files[0]); await p.locator('main img.thumb').wait_for(); shutil.rmtree(d)
+        box = p.locator('main form'); await box.locator('input:not([type=file])').nth(2).fill('subject'); await box.locator('textarea').fill('what happened'); await box.locator('button.btn-primary').click(); await p.wait_for_timeout(900)
+        check('support photo', len([x for x in calls if x.startswith('POST /storage/v1/object/support-images/')]) == 1, [x[:90] for x in calls if x.startswith('ACTION')]); await c.close(); COMMIT['active'] = active
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
@@ -1565,6 +1618,7 @@ async def main():
         if ONLY == 'filters': await filter_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'lateness': await lateness_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'gallery': await gallery_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
+        if ONLY == 'photos': await photo_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launch': await launch_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'commit':   # only the commitment checks (faster while working on them)
             await commitment_checks(pg, base); print('ERRORS', errs[:10]); return await b.close()
@@ -1598,7 +1652,7 @@ async def main():
         await shot(pg, 'he_a11y')
         print('a11y classes', await pg.evaluate("document.documentElement.className"))
         await pg.get_by_role('button', name='איפוס הגדרות').click(); await pg.keyboard.press('Escape')
-        if ONLY != 'pages': await google_checks(b, base); await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await quality_checks(b, base); await gallery_checks(b, base); await swipe_checks(b, base); await filter_checks(b, base); await lateness_checks(b, base); await seo_checks(b, base)
+        if ONLY != 'pages': await google_checks(b, base); await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await quality_checks(b, base); await gallery_checks(b, base); await swipe_checks(b, base); await filter_checks(b, base); await lateness_checks(b, base); await seo_checks(b, base); await photo_checks(b, base)
         # bookings: arranging a time, cancelling with a reason, reporting a problem, late return
         async def go(route_, name, wait=1100):
             await pg.goto(base + route_); await pg.wait_for_timeout(wait); await pg.screenshot(path=f'{OUT}/{name}.png', full_page=True)

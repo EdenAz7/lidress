@@ -1,5 +1,6 @@
 import { supabase } from './supabase.js';
 import { t } from './i18n.js';
+import { reportError } from './errors.js';
 
 export const LISTING_FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, area_note, late_fee, try_on, model_height, bust, waist, hips, min_days, max_days, status, is_sample, hidden_at, hidden_reason, fix_at, fix_reason, created_at, listing_images(id, url, thumb_url, position), owner:profiles!listings_owner_id_fkey(first_name, city, created_at, avatar_url)';
 
@@ -56,9 +57,8 @@ export async function fetchBusy(listingId) {
 
 export const RENTAL_FIELDS = '*, listing:listings(id, title, try_on, listing_images(url, position)), renter:profiles!rentals_renter_id_fkey(first_name, city), owner:profiles!rentals_owner_id_fkey(first_name, city)';
 
-// Compress a photo on the phone before upload: longest side 1400px, JPEG.
-// A file the browser can't open (an iPhone HEIC photo on a computer, a damaged file) would be saved as a
-// broken picture, so it stops here with an explanation.
+// Opens a photo she chose. A file the browser can't open (an iPhone HEIC photo on a computer, a damaged file) would be
+// saved as a broken picture, so it stops here with an explanation. The team sees the technical reason in the error log.
 export async function openImage(file) {
   try { return await createImageBitmap(file); } catch { /* older browsers: try a plain <img> */ }
   const url = URL.createObjectURL(file);
@@ -68,9 +68,16 @@ export async function openImage(file) {
     await img.decode();
     return { image: img, width: img.naturalWidth, height: img.naturalHeight };
   } catch {
-    throw new Error(t("לא הצלחנו לפתוח את התמונה. אפשר לשמור אותה כ-JPG ולנסות שוב, או לבחור תמונה אחרת."));
+    // is it the picture itself, or doesn't the phone let the site read the file at all?
+    const locked = await file.arrayBuffer().then((x) => (x.byteLength ? null : { name: 'empty file' }), (e) => e);
+    reportError('promise', new Error(`Photo not opened: ${locked ? locked.name : 'not a picture this browser knows'}, ${file.type || 'no type'}, ${Math.ceil(file.size / 1e6)}MB`));
+    throw new Error(locked ? t("המכשיר לא נתן לנו לקרוא את התמונה. אפשר לבחור אותה שוב. אם היא שמורה רק בענן, קודם מורידים אותה למכשיר.")
+      : t("לא הצלחנו לפתוח את התמונה. אפשר לשמור אותה כ-JPG ולנסות שוב, או לבחור תמונה אחרת."));
   } finally { URL.revokeObjectURL(url); }
 }
+// Makes a photo small on the phone before upload: longest side 1400px, JPEG.
+// A form that is sent later must call this the moment she chooses the photo, and keep only the result: a phone lets the
+// site read a chosen file only for a while, so the file itself may be locked by the time she presses "publish".
 export async function compressImage(file, maxSide = 1400, quality = 0.82) {
   const bmp = await openImage(file);
   const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
@@ -78,29 +85,32 @@ export async function compressImage(file, maxSide = 1400, quality = 0.82) {
   canvas.width = Math.round(bmp.width * scale);
   canvas.height = Math.round(bmp.height * scale);
   canvas.getContext('2d').drawImage(bmp.image || bmp, 0, 0, canvas.width, canvas.height);
-  return new Promise((res) => canvas.toBlob((b) => res(b || file), 'image/jpeg', quality));
+  bmp.close?.();   // the full photo is heavy, and a phone has little memory
+  return new Promise((res, rej) => {
+    canvas.toBlob((b) => (b ? res(b) : rej(new Error(t("לא הצלחנו לפתוח את התמונה. אפשר לשמור אותה כ-JPG ולנסות שוב, או לבחור תמונה אחרת.")))), 'image/jpeg', quality);
+  });
 }
 
 // The path of a file in the photos bucket, from its public address.
 const storagePath = (url) => decodeURIComponent((url || '').split('/listing-images/')[1] || '');
 
-// Returns the addresses of the photo and of its small version.
-export async function uploadListingImage(userId, listingId, file) {
-  const blob = await compressImage(file);
+// Takes a photo that compressImage already made ready. Returns the addresses of the photo and of its small version.
+export async function uploadListingImage(userId, listingId, blob) {
   const path = `${userId}/${listingId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
   const bucket = supabase.storage.from('listing-images');
   const { error } = await bucket.upload(path, blob, { contentType: 'image/jpeg', upsert: false });
   if (error) throw error;
   // and a small one for the lists, so the catalog loads fast on a phone; without it the lists show the full photo
   const small = path.replace('.jpg', '_s.jpg');
-  const res = await bucket.upload(small, await compressImage(blob, 800, 0.75), { contentType: 'image/jpeg', upsert: false });
-  return { url: bucket.getPublicUrl(path).data.publicUrl, thumb_url: res.error ? null : bucket.getPublicUrl(small).data.publicUrl };
+  const tiny = await compressImage(blob, 800, 0.75).catch(() => null);
+  const res = tiny && await bucket.upload(small, tiny, { contentType: 'image/jpeg', upsert: false });
+  return { url: bucket.getPublicUrl(path).data.publicUrl, thumb_url: !res || res.error ? null : bucket.getPublicUrl(small).data.publicUrl };
 }
 
-// A photo for a support request: private, only the team opens it. Returns its path.
-export async function uploadSupportImage(userId, file) {
+// A photo for a support request (already made ready): private, only the team opens it. Returns its path.
+export async function uploadSupportImage(userId, blob) {
   const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-  const { error } = await supabase.storage.from('support-images').upload(path, await compressImage(file), { contentType: 'image/jpeg', upsert: false });
+  const { error } = await supabase.storage.from('support-images').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
   if (error) throw error;
   return path;
 }

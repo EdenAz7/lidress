@@ -1396,5 +1396,8 @@
 "כניסה בשני שלבים לא מופעלת בחשבון הזה": "Two-step sign-in is not on for this account",
 "כניסה בשני שלבים היא חובה לכל הצוות": "Two-step sign-in is required for the whole team",
 "את הכניסה של עצמך משנים במסך ״כניסה בשני שלבים״": "Change your own sign-in on the \"Two-step sign-in\" screen",
-"קודם צריך להפעיל כניסה בשני שלבים בחשבון שלך": "Turn on two-step sign-in in your own account first"
+"קודם צריך להפעיל כניסה בשני שלבים בחשבון שלך": "Turn on two-step sign-in in your own account first",
+"המכשיר לא נתן לנו לקרוא את התמונה. אפשר לבחור אותה שוב. אם היא שמורה רק בענן, קודם מורידים אותה למכשיר.": "Your device did not let us read this photo. You can choose it again. If it is stored only in the cloud, download it to your device first.",
+"{0} מתוך {1} התמונות שבחרת לא נוספו.": "{0} of the {1} photos you chose were not added.",
+"יש תמונות שכבר לא נפתחות, וצריך לבחור אותן שוב. כל שאר הפרטים נשמרו.": "Some photos no longer open, so please choose them again. All the other details were saved."
 }

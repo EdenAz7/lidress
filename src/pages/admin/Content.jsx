@@ -53,6 +53,8 @@ export default function Content() {
     };
     img.src = url;
     setFile(f); setPreview(url);
+    // our own copy: a phone may not let the site read the chosen file again by the time it is saved
+    f.arrayBuffer().then((data) => setFile(new File([data], f.name, { type: f.type })), () => { setFile(null); setPreview(b.url); setErr('המכשיר לא נתן לקרוא את התמונה. אפשר לבחור אותה שוב.'); });
   }
 
   async function save(e) {

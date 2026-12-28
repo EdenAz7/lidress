@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth.jsx';
 import { SocialRow } from '../components/SocialLinks.jsx';
 import { SUPPORT_EMAIL, CONTACT_EMAIL } from '../config.js';
 import { t, lang } from '../lib/i18n.js';
-import { openImage, uploadSupportImage } from '../lib/api.js';
+import { compressImage, uploadSupportImage } from '../lib/api.js';
 import { previousPage } from '../lib/previousPage.js';
 
 const CATS = [
@@ -50,7 +50,7 @@ export default function Support({ contact = false }) {
   async function pickPhoto(file) {
     if (!file) return;
     setErr('');
-    try { (await openImage(file)).close?.(); setPhoto({ file, preview: URL.createObjectURL(file) }); } catch (e) { setErr(e.message); }
+    try { const ready = await compressImage(file); setPhoto({ file: ready, preview: URL.createObjectURL(ready) }); } catch (e) { setErr(e.message); }
   }
 
   useEffect(() => {

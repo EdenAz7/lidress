@@ -5,7 +5,7 @@ import ListingDetails from '../components/ListingDetails.jsx';
 import Icon from '../components/Icon.jsx';
 import { Loader, ErrorBox, Confirm, Sheet, TopBar } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
-import { LISTING_FIELDS, fetchBusy, openImage, removeListingFiles, uploadListingImage } from '../lib/api.js';
+import { LISTING_FIELDS, compressImage, fetchBusy, openImage, removeListingFiles, uploadListingImage } from '../lib/api.js';
 import { clearDraft, readDraft, writeDraft } from '../lib/draft.js';
 import { useAuth } from '../lib/auth.jsx';
 import { SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, BASE_DAYS, fmtHeight, maxDays, GAP_DAYS, LATE_NOT_YET } from '../lib/format.js';
@@ -92,8 +92,15 @@ export default function Editor() {
         createdId.current = data?.id || null;
         up = (data?.listing_images || []).sort((a, b) => a.position - b.position).map((im) => ({ id: im.id, url: im.url, thumb_url: im.thumb_url, preview: imgUrl(im.url) }));
       }
-      setImages([...up, ...d.files.map((file) => ({ file, preview: URL.createObjectURL(file) }))]);
-      setBlocks(d.blocks); setStep(d.step); setResumed(true);
+      const ready = [];
+      for (const file of d.files) {
+        // a copy from before 28.12.2026 holds the phone's own file, which may not open any more
+        try { if (file instanceof File) ready.push(await compressImage(file)); else { (await openImage(file)).close?.(); ready.push(file); } } catch { /* counted below */ }
+      }
+      const lost = ready.length < d.files.length;
+      setImages([...up, ...ready.map((file) => ({ file, preview: URL.createObjectURL(file) }))]);
+      setBlocks(d.blocks); setStep(lost ? 0 : d.step); setResumed(true);
+      if (lost) setErrs({ images: t("יש תמונות שכבר לא נפתחות, וצריך לבחור אותן שוב. כל שאר הפרטים נשמרו.") });
     }
     setF(d ? { ...blank, ...d.f } : blank);
   }
@@ -120,15 +127,17 @@ export default function Editor() {
 
   async function addFiles(list) {
     const files = [...list].slice(0, 8 - images.length);
-    const add = [];
-    let bad = '';
-    setReading(true);
+    let bad = 0, why = '';
+    setReading(true); setErrs({});
     for (const file of files) {
-      try { (await openImage(file)).close?.(); add.push({ file, preview: URL.createObjectURL(file) }); } catch (e) { bad = e.message; }
+      // from here on only our own small copy is used: by the time she publishes, the phone may not let us read the file again
+      try {
+        const ready = await compressImage(file);
+        setImages((xs) => [...xs, { file: ready, preview: URL.createObjectURL(ready) }].slice(0, 8));
+      } catch (e) { bad += 1; why = e.message; }
     }
     setReading(false);
-    setImages((xs) => [...xs, ...add].slice(0, 8));
-    setErrs(bad ? { images: bad } : {});
+    if (bad) setErrs({ images: files.length > 1 ? `${t("{0} מתוך {1} התמונות שבחרת לא נוספו.", [bad, files.length])} ${why}` : why });
   }
   function removeImg(i) {
     const im = images[i];
@@ -532,10 +541,10 @@ export default function Editor() {
         text={id ? t("השינויים שעשית בשמלה לא יישמרו.") : t("מה שמילאת נשמר במכשיר הזה, ואפשר להמשיך מאותו מקום בפעם הבאה.")}
         confirmLabel={t("יציאה")} onConfirm={async () => { if (!id) await keepCopy(); nav(-1); }} onCancel={() => setLeaving(false)} />
       <footer className="actionbar">
-        <button type="button" className="btn btn-outline" disabled={!!saving} onClick={() => save(false)}>{status === 'draft' ? t("שמירת טיוטה") : t("שמירה")}</button>
+        <button type="button" className="btn btn-outline" disabled={!!saving || reading} onClick={() => save(false)}>{status === 'draft' ? t("שמירת טיוטה") : t("שמירה")}</button>
         {step < STEPS.length - 1
-          ? <button type="button" className="btn btn-primary grow" disabled={checking} onClick={next}>{t("המשך:")} {STEPS[step + 1]}</button>
-          : <button type="button" className="btn btn-primary grow" disabled={!!saving} onClick={() => save(true)}>{saving || (status === 'active' ? t("שמירה ופרסום") : t("פרסום"))}</button>}
+          ? <button type="button" className="btn btn-primary grow" disabled={checking || reading} onClick={next}>{t("המשך:")} {STEPS[step + 1]}</button>
+          : <button type="button" className="btn btn-primary grow" disabled={!!saving || reading} onClick={() => save(true)}>{saving || (status === 'active' ? t("שמירה ופרסום") : t("פרסום"))}</button>}
       </footer>
     </>
   );

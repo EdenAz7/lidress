@@ -21,8 +21,12 @@ in the masculine. The site speaks to its users in the feminine.
   the file is gone after a new deploy.
 - Shared behavior to reuse: `useDialog(ref, onClose)` (focus, Tab, Escape) for every window, or simply `Sheet`,
   `Confirm`, `PhotoView` from ui.jsx; `Gallery` for the photos of a dress (dress page and the preview while publishing); `useTitle()` + the TITLES list in PageFrame.jsx (every new route needs a name
-  there); `ErrorBoundary`; `openImage()` in api.js (refuses a file that isn't a readable photo); `lib/draft.js` (the
+  there); `ErrorBoundary`; `compressImage()` / `openImage()` in api.js (refuse a file that can't be read or isn't a photo, and say which); `lib/draft.js` (the
   new-dress form with its photos is kept on the device in IndexedDB until it is saved).
+- Photos: a phone lets the site read a chosen file only for a while. Eden met it on 28.12.2026 (Android, "לא הצלחנו לפתוח את התמונה"
+  on the last step of publishing). So a form that is sent later calls `compressImage()` the moment she chooses the photo and
+  keeps only that small copy; never keep the File itself. A photo that can't be opened is in the error log as "Photo not opened: <reason>".
+  Test: `UITEST_ONLY=photos` (UITEST_PHOTOS='phone he' | 'desktop he' | 'phone en' | 'phone fr' runs one round).
 - A new dress is saved as a draft first and becomes active only after its photos, blocks and commitment are in.
 - localStorage: lidress_gate_ok = the last gate check let her in, so the site opens at once and is checked again in
   the background; lidress_tour = the guided tour was seen on this device (an account remembers it too, see below).
@@ -236,7 +240,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
   the screenshots (/tmp/mockdist_open is the site once it is open, from tools/uitest/open.json.
-  UITEST_ONLY=signup | google | commit | launch | launchdb | quality | gallery | swipe | filters | lateness | questions | trial | admin2 (UITEST_SIZE=390 or 1366: one screen) | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
+  UITEST_ONLY=signup | google | commit | launch | launchdb | quality | gallery | swipe | filters | lateness | questions | trial | photos | admin2 (UITEST_SIZE=390 or 1366: one screen) | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.

@@ -1396,5 +1396,8 @@
 "כניסה בשני שלבים לא מופעלת בחשבון הזה": "La connexion en deux étapes n'est pas activée pour ce compte",
 "כניסה בשני שלבים היא חובה לכל הצוות": "La connexion en deux étapes est obligatoire pour toute l'équipe",
 "את הכניסה של עצמך משנים במסך ״כניסה בשני שלבים״": "Modifiez votre propre connexion dans l'écran « Connexion en deux étapes »",
-"קודם צריך להפעיל כניסה בשני שלבים בחשבון שלך": "Activez d'abord la connexion en deux étapes sur votre compte"
+"קודם צריך להפעיל כניסה בשני שלבים בחשבון שלך": "Activez d'abord la connexion en deux étapes sur votre compte",
+"המכשיר לא נתן לנו לקרוא את התמונה. אפשר לבחור אותה שוב. אם היא שמורה רק בענן, קודם מורידים אותה למכשיר.": "Votre appareil ne nous a pas permis de lire cette photo. Vous pouvez la choisir à nouveau. Si elle est uniquement dans le cloud, téléchargez-la d'abord sur l'appareil.",
+"{0} מתוך {1} התמונות שבחרת לא נוספו.": "{0} des {1} photos choisies n'ont pas été ajoutées.",
+"יש תמונות שכבר לא נפתחות, וצריך לבחור אותן שוב. כל שאר הפרטים נשמרו.": "Certaines photos ne s'ouvrent plus : choisissez-les à nouveau. Tous les autres détails ont été enregistrés."
 }
