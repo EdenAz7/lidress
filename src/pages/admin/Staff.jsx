@@ -1,35 +1,42 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Confirm, ErrorBox } from '../../components/ui.jsx';
+import { Link } from 'react-router-dom';
+import { Chip, Confirm, ErrorBox } from '../../components/ui.jsx';
 import { supabase, errorText } from '../../lib/supabase.js';
 import { useAuth } from '../../lib/auth.jsx';
 import { ROLES, ACTION_LABEL, PAGE, TARGET_LABEL, REPORT_STATUS, fmtDateTime } from '../../lib/admin.js';
 import { STATUS, LISTING_STATUS } from '../../lib/format.js';
-import { Head, Pager, ListState } from './kit.jsx';
+import { Head, Pager, ListState, ReasonDialog } from './kit.jsx';
+import { useGate } from './TwoStep.jsx';
 
 const ROLE_TEXT = {
   manager: 'הכל, כולל צוות ויומן פעולות',
   service: 'משתמשות, שמלות, הזמנות, בירורים ודיווחים',
   finance: 'לוח בקרה, הזמנות (צפייה) וכספים',
-  content: 'שמלות (הסתרה והחזרה)',
+  content: 'שמלות, באנר, סוגי אירוע ומיילים',
 };
 
-const KEY = { maintenance: 'שיפוצים', code_changed: 'קוד הוחלף', status: 'סטטוס', hidden: 'מוסתרת', hidden_at: 'הוסתרה', suspended: 'מושעית', suspended_at: 'הושעתה', reason: 'סיבה', role: 'תפקיד', title: 'שמלה', from: 'מ', to: 'עד' };
+const KEY = { maintenance: 'שיפוצים', code_changed: 'קוד הוחלף', status: 'סטטוס', hidden: 'מוסתרת', hidden_at: 'הוסתרה', suspended: 'מושעית', suspended_at: 'הושעתה', reason: 'סיבה', role: 'תפקיד', title: 'שם', from: 'מ', to: 'עד',
+  description: 'תיאור', category: 'סוג אירוע', sizes: 'מידות', color: 'צבע', length: 'אורך', sleeve: 'שרוול', modest: 'צנועה', brand: 'מותג', condition: 'מצב',
+  model_height: 'גובה', bust: 'חזה', waist: 'מותן', hips: 'ירכיים', city: 'עיר', area_note: 'אזור', name: 'שם', en: 'אנגלית', fr: 'צרפתית', active: 'מוצג',
+  order: 'סדר', required: 'חובה', fails: 'קודים שגויים', locked_until: 'נעולה עד', left: 'קודי גיבוי שנשארו' };
 function val(k, x) {
   if (x === true) return 'כן';
   if (x === false) return 'לא';
   if (x == null) return '—';
   if (k === 'role') return ROLES[x] || x;
   if (k === 'status') return STATUS[x]?.label || LISTING_STATUS[x]?.label || REPORT_STATUS[x]?.label || x;
-  if (/_at$/.test(k)) return fmtDateTime(x);
-  return String(x);
+  if (/_(at|until)$/.test(k)) return fmtDateTime(x);
+  const s = Array.isArray(x) ? x.join(', ') : typeof x === 'object' ? JSON.stringify(x) : String(x);
+  return s.length > 80 ? `${s.slice(0, 80)}…` : s || '—';
 }
-function showVal(v) {
+// The name of the dress already stands in "על", so it is repeated only when it is what changed.
+function showVal(v, a) {
   if (!v) return '';
-  return Object.entries(v).filter(([k]) => k !== 'title').map(([k, x]) => `${KEY[k] || k}: ${val(k, x)}`).join(', ');
+  return Object.entries(v).filter(([k]) => k !== 'title' || (a.after && 'title' in a.after)).map(([k, x]) => `${KEY[k] || k}: ${val(k, x)}`).join(', ');
 }
 function target(a) {
   const label = TARGET_LABEL[a.target_type] || ({ report: 'דיווח', site: 'האתר' })[a.target_type] || a.target_type || '';
-  const name = a.before?.title || (a.target_type === 'rental' ? a.target_id : '');
+  const name = a.before?.title || (a.target_type === 'category' ? a.before?.name || a.target_id : a.target_type === 'rental' ? a.target_id : '');
   return `${label}${name ? ` ${name}` : ''}`;
 }
 
@@ -83,6 +90,35 @@ function SiteSettings({ onSaved }) {
   );
 }
 
+// Two-step sign-in for the whole team. A manager can require it only after she uses it herself.
+function TwoStepRule({ staff, on, onSaved }) {
+  const { gate, reload } = useGate();
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const missing = (staff || []).filter((s) => !on[s.id]).map((s) => s.first_name);
+  async function save() {
+    setBusy(true); setErr('');
+    const { error } = await supabase.rpc('admin_set_two_step_required', { p_on: !gate.required });
+    setBusy(false); setAsk(false);
+    if (error) return setErr(errorText(error));
+    await reload(); onSaved();
+  }
+  return (
+    <section className="adm-card stack12">
+      <h2>כניסה בשני שלבים</h2>
+      <p className="small">{gate.required ? <><strong style={{ color: 'var(--green)' }}>חובה לכל הצוות.</strong> מי שעוד לא הפעילה תתבקש להפעיל בכניסה הבאה לממשק הניהול.</>
+        : <><strong>כל אחת מחליטה לעצמה.</strong> אפשר לקבוע שזו חובה לכל הצוות.</>}</p>
+      {!gate.enabled && !gate.required ? <p className="muted small">קודם מפעילים אותה <Link to="/admin/security">בחשבון שלך</Link>, ורק אז אפשר לקבוע אותה כחובה.</p>
+        : <div><button type="button" className={`btn btn-sm ${gate.required ? 'btn-ghost' : 'btn-primary'}`} disabled={busy} onClick={() => setAsk(true)}>{gate.required ? 'ביטול החובה' : 'חובה לכל הצוות'}</button></div>}
+      <ErrorBox>{err}</ErrorBox>
+      <Confirm open={ask} busy={busy} title={gate.required ? 'לבטל את החובה?' : 'לקבוע חובה לכל הצוות?'}
+        text={gate.required ? 'כל אחת בצוות תוכל לכבות את הכניסה בשני שלבים בחשבון שלה.' : missing.length ? `${missing.join(', ')} עוד לא הפעילו, ולא יוכלו להשתמש בממשק הניהול עד שיפעילו. ההפעלה לוקחת כ-3 דקות.` : 'כל הצוות כבר הפעיל אותה.'}
+        confirmLabel={gate.required ? 'ביטול החובה' : 'חובה לכולן'} onCancel={() => setAsk(false)} onConfirm={save} />
+    </section>
+  );
+}
+
 export default function Staff() {
   const { user, reloadProfile } = useAuth();
   const [staff, setStaff] = useState(null);
@@ -92,6 +128,8 @@ export default function Staff() {
   const [ok, setOk] = useState('');
   const [busy, setBusy] = useState(false);
   const [remove, setRemove] = useState(null);
+  const [two, setTwo] = useState({});   // two-step sign-in, by team member
+  const [reset, setReset] = useState(null);
   const [log, setLog] = useState(null);
   const [logErr, setLogErr] = useState('');
   const [page, setPage] = useState(0);
@@ -101,6 +139,8 @@ export default function Staff() {
     const { data, error } = await supabase.rpc('admin_users', { p_search: null, p_filter: 'staff', p_limit: 100, p_offset: 0 });
     if (error) { setErr(errorText(error)); setStaff([]); return; }
     setStaff(data);
+    const { data: t } = await supabase.rpc('admin_two_step_list');
+    setTwo(Object.fromEntries((t || []).map((x) => [x.user_id, x])));
   }, []);
   const loadLog = useCallback(async () => {
     setLogErr('');
@@ -128,10 +168,19 @@ export default function Staff() {
     if (await setStaffRole(email.trim(), role)) setEmail('');
   }
 
+  async function resetTwoStep(reason) {
+    const { error } = await supabase.rpc('admin_two_step_reset', { p_user: reset.id, p_reason: reason });
+    if (error) return errorText(error);
+    setErr(''); setOk(`הכניסה בשני שלבים של ${reset.first_name} אופסה.`);
+    loadStaff(); loadLog();
+    return '';
+  }
+
   return (
     <>
       <Head title="צוות, מצב האתר ויומן פעולות" text="רק מנהלת יכולה לתת תפקידים ולפתוח את האתר. כל פעולה רגישה נרשמת ביומן ואי אפשר לערוך או למחוק אותו." />
       <SiteSettings onSaved={() => loadLog()} />
+      <TwoStepRule staff={staff} on={two} onSaved={() => loadLog()} />
       <section className="adm-card stack12">
         <h2>הוספת אשת צוות</h2>
         <p className="muted small">היא צריכה להירשם לאתר קודם עם המייל הזה.</p>
@@ -153,7 +202,7 @@ export default function Staff() {
       {staff?.length > 0 && (
         <div className="tbl-wrap">
           <table className="tbl">
-            <thead><tr><th>שם</th><th>מייל</th><th>תפקיד</th><th>כניסה אחרונה</th><th></th></tr></thead>
+            <thead><tr><th>שם</th><th>מייל</th><th>תפקיד</th><th>שני שלבים</th><th>כניסה אחרונה</th><th></th></tr></thead>
             <tbody>
               {staff.map((s) => (
                 <tr key={s.id}>
@@ -165,6 +214,10 @@ export default function Staff() {
                       {Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                     </select>
                   </td>
+                  <td><div className="row gap8 wrap">
+                    {two[s.id]?.locked_until ? <Chip tone="err">נעולה עד {fmtDateTime(two[s.id].locked_until)}</Chip> : two[s.id] ? <Chip tone="ok">מופעלת</Chip> : <Chip>לא מופעלת</Chip>}
+                    {two[s.id] && s.id !== user.id && <button type="button" className="btn-link muted small" onClick={() => setReset(s)}>איפוס</button>}
+                  </div></td>
                   <td className="nowrap">{fmtDateTime(s.last_sign_in_at)}</td>
                   <td><button type="button" className="btn-link muted" onClick={() => setRemove(s)}>הסרה מהצוות</button></td>
                 </tr>
@@ -189,7 +242,7 @@ export default function Staff() {
                     <td>{ACTION_LABEL[a.action] || a.action}</td>
                     <td className="small">{target(a)}</td>
                     <td>{a.reason}</td>
-                    <td className="small muted">{showVal(a.before)}{a.before && a.after ? ' ← ' : ''}{showVal(a.after)}</td>
+                    <td className="small muted">{showVal(a.before, a)}{a.before && a.after ? ' ← ' : ''}{showVal(a.after, a)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -199,6 +252,8 @@ export default function Staff() {
         <Pager page={page} total={total} onPage={setPage} />
       </section>
 
+      <ReasonDialog open={!!reset} onClose={() => setReset(null)} onSubmit={resetTwoStep} title={`לאפס את הכניסה בשני שלבים של ${reset?.first_name}?`}
+        text="זה מתאים כשהטלפון אבד ואין קודי גיבוי. קודם כדאי לוודא בשיחה שזו באמת היא. אחרי האיפוס היא נכנסת רק עם הסיסמה, ומפעילה מחדש." confirmLabel="איפוס" danger />
       <Confirm open={!!remove} title={`להסיר את ${remove?.first_name} מהצוות?`} text="היא תישאר משתמשת רגילה באתר, בלי גישה לממשק הניהול." confirmLabel="הסרה"
         busy={busy} onCancel={() => setRemove(null)} onConfirm={async () => { await setStaffRole(remove.email, null); setRemove(null); }} />
     </>

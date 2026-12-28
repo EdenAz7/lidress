@@ -4,7 +4,8 @@ import Icon from './Icon.jsx';
 import { ErrorBox, Sheet } from './ui.jsx';
 import { fetchListings } from '../lib/api.js';
 import { supabase } from '../lib/supabase.js';
-import { CATEGORIES, SIZES, CITIES, COLORS, LENGTHS, SLEEVES, CONDITIONS, MODEL_HEIGHT, CLEANING_FREE_DAYS, todayIL, addDays, fmtDay } from '../lib/format.js';
+import { SIZES, CITIES, COLORS, LENGTHS, SLEEVES, CONDITIONS, MODEL_HEIGHT, CLEANING_FREE_DAYS, todayIL, addDays, fmtDay } from '../lib/format.js';
+import { typeName, useCategories } from '../lib/categories.js';
 import { t } from '../lib/i18n.js';
 
 // The same filters in the catalog and in Swipe: everything the owner fills in when she publishes.
@@ -154,6 +155,7 @@ function CityPicker({ value, onChange }) {
 // The filter sheet. showCategory adds the event-type choice (Swipe has no category chips row).
 export function FilterSheet({ open, onClose, f, onApply, showCategory = false }) {
   const [d, setD] = useState({ ...EMPTY_FILTERS, ...f });
+  const types = useCategories().filter((c) => c.active).map((c) => c.key);
   useEffect(() => { if (open) setD({ ...EMPTY_FILTERS, ...f }); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = (k) => ({ value: d[k], onChange: (v) => setD({ ...d, [k]: v }) });
@@ -175,7 +177,7 @@ export function FilterSheet({ open, onClose, f, onApply, showCategory = false })
       {showCategory && (
         <fieldset className="fs">
           <legend>{t("סוג אירוע")}</legend>
-          <Choices options={CATEGORIES} {...list('cat')} withAll />
+          <Choices options={types} label={typeName} {...list('cat')} withAll />
         </fieldset>
       )}
       <fieldset className="fs">

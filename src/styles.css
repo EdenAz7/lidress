@@ -435,7 +435,7 @@ img { display: block; max-width: 100%; }
   .banner-text { padding: 40px; }
   .banner-text h2 { font-size: 34px; }
   .hero-text { width: 48%; }
-  .cats { grid-template-columns: repeat(4, 120px); justify-content: flex-start; gap: 18px; }
+  .cats { grid-template-columns: repeat(5, 120px); justify-content: flex-start; gap: 18px; }
   .quicks { grid-template-columns: repeat(2, 280px); }
   .app-promo { max-width: 720px; }
 
