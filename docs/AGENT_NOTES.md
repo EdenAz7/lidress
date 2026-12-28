@@ -150,6 +150,18 @@ in the masculine. The site speaks to its users in the feminine.
 - late_cap.sql (Eden, 2026-12-28): a late day costs at most 30% of the price for an event (`late_day_price()`, and `LATE_MAX_PERCENT` in
   format.js: change both together). An extra day booked in advance has no such limit. Show the late price only through `dressLateFee(l)`,
   never price_extra_day. Bookings from before keep their price.
+- legal.sql (2026-12-28, before the opening): the legal corrections that don't need real payments. It holds the newest
+  handle_new_user, complete_profile (p_adult, p_marketing_version), accept_commitment, guard_listing_commitment, admin_marketing_list and
+  submit_support_ticket (kinds 'cancel' and 'photo' too: the list is also in Support.jsx, lib/admin.js and send-email).
+  - commitment_texts has a third kind, 'photos', ticked by the owner before publishing, like 'owner'. The publish form shows every active text.
+  - profile_private.adult_at = when she confirmed 18+; empty for accounts from before. marketing_version 1 = the old consent (email and SMS
+    only), 2 = also WhatsApp and phone notifications: never send those two to version 1. The wording is in src/lib/marketing.js.
+  - listings.dress_value, promo_ok (may LiDress show the photos in its ads) and listing_images.alt are optional.
+  - rentals.snapshot keeps try_on and dress_value as they were when the booking was made; older bookings don't have them.
+  - `REFUND_DAYS` (2 business days) and `PAY_NOT_YET` are in format.js. What still waits for an answer is in the project's memory, not here:
+    this repository is public, so nothing from the lawyer's letters goes into it.
+  - No limit on the number of active dresses (Eden, 2026-12-28). Private owners only.
+  Test: UITEST_ONLY=legal.
 - Storage buckets: listing-images (public), rental-photos (private), chat-images (private), site-assets.
 - Local test: `cd tools/dbtest && npm install && node run.mjs` (PGlite + tools/dbtest/stub.sql). Must print
   PASS for every self-test before anything goes live.
@@ -168,7 +180,7 @@ Use the Supabase dashboard in Eden's Chrome (Claude in Chrome):
    Self-tests show their OK message as an error – that is the pass.
 6. Leaving the editor with text in it triggers a "Leave site?" dialog: navigate with force.
 7. Run ALL self-tests on the live database after any migration (selftest.sql, selftest_admin.sql,
-   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, selftest_start_day.sql, selftest_lateness.sql, selftest_questions.sql, selftest_trial.sql, selftest_two_step.sql, selftest_corrections.sql, selftest_categories.sql, selftest_one_price.sql, selftest_late_cap.sql, selftest_meeting_chat.sql, and newer ones). Note: the admin self-test's comment line also
+   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, selftest_start_day.sql, selftest_lateness.sql, selftest_questions.sql, selftest_trial.sql, selftest_two_step.sql, selftest_corrections.sql, selftest_categories.sql, selftest_one_price.sql, selftest_late_cap.sql, selftest_meeting_chat.sql, selftest_legal.sql, and newer ones). Note: the admin self-test's comment line also
    contains its OK text; read the "Failed to run sql query" line.
 
 ## 4. Edge Functions (deployed from the dashboard)
@@ -258,7 +270,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
   the screenshots (/tmp/mockdist_open is the site once it is open, from tools/uitest/open.json.
-  UITEST_ONLY=signup | google | commit | launch | launchdb | quality | gallery | swipe | filters | lateness | questions | trial | meeting | photos | whatsapp | rating | admin2 (UITEST_SIZE=390 or 1366: one screen) | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
+  UITEST_ONLY=signup | google | commit | launch | launchdb | quality | gallery | swipe | filters | lateness | questions | trial | meeting | photos | whatsapp | rating | legal | admin2 (UITEST_SIZE=390 or 1366: one screen) | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.
@@ -335,12 +347,12 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Admin: permanent dress deletion (manager only, reason sent to the owner; blocked while a rental is
   approved/paid). A dress with any open rental can't be deleted by anyone (database trigger).
 
-- Commitment to pay only through LiDress (commitments.sql): the owner ticks it before publishing, per dress; the
-  renter's sentence sits next to the rental terms. Version 1 is switched on (2026-12-22): the lawyer said it
-  looks relatively good and to publish it for now, so it is a temporary wording, not the final approval.
+- Commitment to pay only through LiDress (commitments.sql, legal.sql): the owner ticks it before publishing, per dress; the
+  renter's sentence sits next to the rental terms. The owner's text is version 2, the lawyer's own wording (2026-12-28): it adds the
+  right to claim the lost commission, and that the Hebrew text prevails. The renter's is still version 1.
   A text that somebody accepted can't be edited: a change is a new version, and the old one is switched off
   (`update public.commitment_texts set active = ... where version = ...`). Payment itself is still a test button.
-  Eden's decision (2026-12-22): breaking it means removal/suspension only, no payment; it covers only the
+  Eden's decision (2026-12-22): breaking it means removal/suspension, and since version 2 also the right to claim the lost commission; it covers only the
   rental the renter contacted her about through the site (no 12 months); ticked for every dress; the renter commits too.
   Lawyer's document: https://claude.ai/artifact/PCb3NtgyQxWCJzLqUDAqmC (keep its wording the same as the SQL).
 

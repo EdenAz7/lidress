@@ -9,7 +9,7 @@ export const BRAND = 'LiDress';
 // noindex: opened by its address but kept out of Google (texts that aren't final yet).
 // soon: in Google also while the site is closed, with its texts under the "under construction" card (ClosedInfo.jsx).
 export const PAGES = [
-  { path: '/', soon: true, title: t('השכרת שמלות ערב ושמלות לאירועים'), desc: t('השכרת שמלות לאירועים בין נשים בישראל: שמלות ערב, כלה, בת מצווה ושושבינה. מוצאות שמלה לפי מידה, עיר ותאריך, או משכירות את השמלות שבארון.') },
+  { path: '/', soon: true, title: t('השכרת שמלות ערב ושמלות לאירועים'), desc: t('השכרת שמלות לאירועים בישראל, מהארון הפרטי: שמלות ערב, כלה, בת מצווה ושושבינה. מוצאות שמלה לפי מידה, עיר ותאריך, או משכירות את השמלות שבארון.') },
   { path: '/catalog', title: t('קטלוג שמלות להשכרה'), desc: t('כל השמלות להשכרה ב-LiDress: ערב, כלה, בת מצווה ושושבינה. מסננות לפי מידה, צבע, אורך, מחיר, עיר ותאריכים פנויים.') },
   { path: '/how', soon: true, title: t('איך עובדת השכרת שמלה, שלב אחר שלב'), desc: t('איך שוכרות שמלה ואיך משכירות שמלה ב-LiDress: בקשה, אישור, תשלום, מסירה עם קוד אישי, החזרה ודירוג.') },
   { path: '/faq', soon: true, title: t('שאלות נפוצות על השכרת שמלות'), desc: t('תשובות קצרות על השכרת שמלה: כמה זמן היא אצלך, מתי משלמים, מי דואגת לניקוי, כמה עולה לפרסם ומה עושים אם יש בעיה.') },
@@ -18,6 +18,7 @@ export const PAGES = [
   { path: '/contact', title: t('יצירת קשר'), desc: t('שאלה לפני שנרשמות, שיתוף פעולה, עיתונות או הצעה לעסק? כותבות לצוות LiDress ומקבלות תשובה במייל.') },
   { path: '/app', title: t('הורדת האפליקציה'), desc: t('מוסיפות את LiDress למסך הבית בטלפון, ומקבלות עדכון כשמאשרות לך שמלה או כשיש הודעה חדשה.') },
   { path: '/accessibility', title: t('הצהרת נגישות'), noindex: true },
+  { path: '/cancel', title: t('ביטול עסקה'), noindex: true },
   { path: '/terms', title: t('תנאי שימוש ופרטיות'), noindex: true },
 ];
 // Pages of the site itself, with nothing for Google. They get a file only so the address opens as usual.

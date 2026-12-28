@@ -53,6 +53,7 @@ export function Handover({ r, isOwner, onDone, onReceived }) {
         footer={<button type="submit" form="handover-form" className="btn btn-primary grow" disabled={code.length !== 4 || busy}>{busy ? t("בודקת…") : t("אישור המסירה")}</button>}>
         <form id="handover-form" onSubmit={submit} className="stack12">
           <p className="muted" style={{ margin: 0 }}>{t("בקשי מ")}{joined(t("בקשי מ"), r.renter?.first_name) || t("השוכרת")} {t("את קוד המסירה בן 4 הספרות שמופיע אצלה בהזמנה. כדאי גם לצלם את השמלה לפני שהיא יוצאת.")}</p>
+          <p className="muted small" style={{ margin: 0 }}>{t("אפשר לבקש לראות תעודה מזהה, כדי לוודא שזו מי ששכרה. לא מצלמים את התעודה ולא שומרים אותה.")}</p>
           <label className="field">{t("קוד מסירה")}
             <input className="gate-input" inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={4} value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))} autoFocus />

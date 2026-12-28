@@ -100,7 +100,7 @@ export default function Users() {
     if (error) return setErr(errorText(error));
     downloadCsv('lidress-marketing.csv', data, [
       { label: 'שם', key: 'first_name' }, { label: 'מייל', key: 'email' }, { label: 'שפה', key: 'lang' },
-      { label: 'הסכימה בתאריך', get: (r) => fmtDateTime(r.agreed_at) }, { label: 'קישור הסרה אישי', key: 'unsubscribe' },
+      { label: 'הסכימה בתאריך', get: (r) => fmtDateTime(r.agreed_at) }, { label: 'מותר גם בוואטסאפ ובהתראות', get: (r) => (r.wide ? 'כן' : 'לא, רק במייל ובמסרון') }, { label: 'קישור הסרה אישי', key: 'unsubscribe' },
     ]);
   }
 

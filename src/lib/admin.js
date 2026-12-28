@@ -47,7 +47,7 @@ export const ERROR_KIND = {
   promise: { label: 'פעולה שנכשלה', tone: 'warn' },
 };
 export const TARGET_LABEL = { listing: 'שמלה', user: 'משתמשת', rental: 'הזמנה', review: 'דירוג', category: 'סוג אירוע' };
-export const TICKET_CATEGORY = { technical: 'תקלה טכנית', account: 'חשבון וכניסה', rental: 'הזמנה', payment: 'תשלום', other: 'אחר',
+export const TICKET_CATEGORY = { technical: 'תקלה טכנית', account: 'חשבון וכניסה', rental: 'הזמנה', payment: 'תשלום', cancel: 'ביטול הזמנה', photo: 'תמונה בלי רשות', other: 'אחר',
   question: 'שאלה לפני הרשמה', partner: 'שיתוף פעולה', press: 'עיתונות', supplier: 'הצעה מספק', general: 'אחר (יצירת קשר)' };
 // The kinds of the contact form: they reach contact@, and the rest reach support@ (as in the Edge Function send-email).
 export const CONTACT_KINDS = ['question', 'partner', 'press', 'supplier', 'general'];

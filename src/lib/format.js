@@ -100,6 +100,11 @@ export function lateOwed(r) {
 // change it here when payments start.
 export const LATE_NOT_YET = t("עדיין לא גובים באתר תשלום על איחור, והכללים הסופיים יופיעו לפני שזה יתחיל.");
 
+// Cancelling a booking (the lawyer, 28.12.2026): this many business days before the pickup, or more, gives money back.
+export const REFUND_DAYS = 2;
+// The payment on the site is still a test, so no money moves. Shown wherever the site speaks of refunds: remove it when payments start.
+export const PAY_NOT_YET = t("התשלום באתר עדיין לבדיקה בלבד, ולכן כרגע לא נגבה ולא מוחזר כסף.");
+
 export function imgUrl(url) {
   if (!url) return '';
   if (/^https?:\/\//.test(url)) return url;

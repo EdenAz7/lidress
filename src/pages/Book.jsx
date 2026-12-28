@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import Calendar, { rangeHasBusy } from '../components/Calendar.jsx';
 import { TopBar, Loader, Empty, ErrorBox } from '../components/ui.jsx';
 import TermsLink from '../components/TermsLink.jsx';
+import BeforePay from '../components/BeforePay.jsx';
 import { fetchListing, fetchBusy } from '../lib/api.js';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -95,6 +96,7 @@ export default function Book() {
               <div className="sumrow"><span>{t("דמי שירות")}</span><span>0 ₪</span></div>
               <div className="sumrow total"><span>{t("לתשלום אחרי אישור")}</span><span>{ils(price)}</span></div>
               <div className="sumrow muted"><span>{t("פיקדון (תפיסת מסגרת, לא חיוב)")}</span><span>{ils(l.deposit)}</span></div>
+              {l.dress_value > 0 && <div className="sumrow muted"><span>{t("שווי השמלה, לפי המשכירה")}</span><span>{ils(l.dress_value)}</span></div>}
               <div className="sumrow muted"><span>{t("איחור בלי אישור, לכל יום עסקים")}</span><span>{late ? ils(late) : t("בלי תשלום")}</span></div>
               {late > 0 && <p className="muted small" style={{ margin: 0 }}>{t("עד גובה הפיקדון.")} {LATE_NOT_YET}</p>}
             </>
@@ -111,6 +113,7 @@ export default function Book() {
                 <li>{start === minDate ? t("אחרי אישור משלמים עד סוף היום, ואז ההזמנה סופית. הזמנה לאותו יום אי אפשר לבטל באתר אחרי התשלום.") : t("אחרי אישור יש לך 12 שעות לשלם, ואז ההזמנה סופית.")}</li>
               </ol>
             </section>
+            <BeforePay tryOn={l.try_on} start={start} />
             <label className="field">{t("הודעה ל")}{joined(t("הודעה ל"), l.owner?.first_name) || t("משכירה")} {t("(לא חובה)")}
               <textarea rows={3} value={message} maxLength={500} onChange={(e) => setMessage(e.target.value)} placeholder={t("למשל: האירוע בערב, אשמח לאסוף ביום חמישי")} />
               <span className="hint">{t("מספרי טלפון וקישורים מוסתרים עד התשלום.")}</span>

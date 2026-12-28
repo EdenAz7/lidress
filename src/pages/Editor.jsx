@@ -16,14 +16,15 @@ import { fetchCommitment, acceptedAt, acceptCommitment } from '../lib/commitment
 const STEPS = [t("תמונות"), t("פרטים"), t("מחיר ותנאים"), t("זמינות ופרסום")];
 const MEASURES = [['bust', t("חזה")], ['waist', t("מותן")], ['hips', t("ירכיים")]];
 const MAX_PRICE = 1500;   // the same limit as in the database (trial.sql)
+const MAX_VALUE = 50000;  // legal.sql
 const BLANK = {
   title: '', description: '', category: '', sizes: [], color: '', length: '', sleeve: '', modest: false, brand: '', condition: 'כמו חדשה',
-  price_event: '', price_extra_day: '', deposit: '', cleaning: 'included', city: '', area_note: '', try_on: false, model_height: '', bust: '', waist: '', hips: '',
+  price_event: '', price_extra_day: '', deposit: '', cleaning: 'included', city: '', area_note: '', try_on: false, dress_value: '', promo_ok: false, model_height: '', bust: '', waist: '', hips: '',
   min_days: '', max_days: '',
 };
 
 // the whole form as text, to compare two moments
-const form = (f, images, blocks) => JSON.stringify([f, images.map((x) => x.id || x.preview), blocks]);
+const form = (f, images, blocks) => JSON.stringify([f, images.map((x) => [x.id || x.preview, x.alt || '']), blocks]);
 
 export default function Editor() {
   const { id } = useParams();
@@ -32,7 +33,7 @@ export default function Editor() {
   const [step, setStep] = useState(useLocation().state?.step || 0);   // the closet can lead straight to a step
   const [f, setF] = useState(null);
   const [status, setStatus] = useState('draft');
-  const [images, setImages] = useState([]);         // {id?, url?, file?, preview}
+  const [images, setImages] = useState([]);         // {id?, url?, file?, preview, alt}
   const [removedImgs, setRemovedImgs] = useState([]);
   const [booked, setBooked] = useState([]);         // approved rentals of this dress, to warn before blocking over them
   const [blocks, setBlocks] = useState([]);         // {id?, start_date, end_date}
@@ -43,9 +44,8 @@ export default function Editor() {
   const [saving, setSaving] = useState('');
   const [checking, setChecking] = useState(false);
   const [preview, setPreview] = useState(false);
-  const [commit, setCommit] = useState(null);       // the active owner commitment, if there is one
-  const [committed, setCommitted] = useState(null); // when she accepted it for this dress
-  const [agree, setAgree] = useState(false);
+  const [commits, setCommits] = useState([]);       // the texts to accept before publishing: { ...text, accepted: when she did, for this dress }
+  const [agree, setAgree] = useState({});           // the ones she ticked now, by kind
   const createdId = useRef(null);                   // a retry after a failed save updates the same dress
   const [resumed, setResumed] = useState(false);    // the form was filled from the copy on this device
   const [leaving, setLeaving] = useState(false);
@@ -58,9 +58,8 @@ export default function Editor() {
 
   useEffect(() => {
     (async () => {
-      const c = await fetchCommitment('owner');
-      if (c && id) setCommitted(await acceptedAt(c, user.id, id));
-      setCommit(c);
+      const texts = (await Promise.all(['photos', 'owner'].map(fetchCommitment))).filter(Boolean);
+      setCommits(await Promise.all(texts.map(async (c) => ({ ...c, accepted: id ? await acceptedAt(c, user.id, id) : null }))));
     })().catch((e) => setErr(errorText(e)));
   }, [id, user.id]);
 
@@ -73,7 +72,7 @@ export default function Editor() {
       const { listing_images, owner, size, sizes, ...rest } = data;
       setF({ ...BLANK, ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v ?? ''])), sizes: sizes?.length ? sizes : size ? [size] : [] });
       setStatus(data.status); kept.current = data.category;
-      setImages((listing_images || []).sort((a, b) => a.position - b.position).map((im) => ({ id: im.id, url: im.url, thumb_url: im.thumb_url, preview: imgUrl(im.url) })));
+      setImages((listing_images || []).sort((a, b) => a.position - b.position).map((im) => ({ id: im.id, url: im.url, thumb_url: im.thumb_url, alt: im.alt || '', preview: imgUrl(im.url) })));
       const { data: bl } = await supabase.from('blocks').select('id, start_date, end_date').eq('listing_id', id).order('start_date');
       setBlocks(bl || []);
       fetchBusy(id).then((b) => setBooked(b.filter((x) => x.kind === 'booked'))).catch(() => {});
@@ -90,17 +89,18 @@ export default function Editor() {
     if (d) {
       let up = [];
       if (d.listingId) {   // a save that stopped in the middle: go on with the same dress and its uploaded photos
-        const { data } = await supabase.from('listings').select('id, listing_images(id, url, thumb_url, position)').eq('id', d.listingId).eq('owner_id', user.id).maybeSingle();
+        const { data } = await supabase.from('listings').select('id, listing_images(id, url, thumb_url, position, alt)').eq('id', d.listingId).eq('owner_id', user.id).maybeSingle();
         createdId.current = data?.id || null;
-        up = (data?.listing_images || []).sort((a, b) => a.position - b.position).map((im) => ({ id: im.id, url: im.url, thumb_url: im.thumb_url, preview: imgUrl(im.url) }));
+        up = (data?.listing_images || []).sort((a, b) => a.position - b.position).map((im) => ({ id: im.id, url: im.url, thumb_url: im.thumb_url, alt: im.alt || '', preview: imgUrl(im.url) }));
       }
       const ready = [];
-      for (const file of d.files) {
+      for (const [i, file] of d.files.entries()) {
+        const alt = d.alts?.[i] || '';
         // a copy from before 28.12.2026 holds the phone's own file, which may not open any more
-        try { if (file instanceof File) ready.push(await compressImage(file)); else { (await openImage(file)).close?.(); ready.push(file); } } catch { /* counted below */ }
+        try { if (file instanceof File) ready.push({ file: await compressImage(file), alt }); else { (await openImage(file)).close?.(); ready.push({ file, alt }); } } catch { /* counted below */ }
       }
       const lost = ready.length < d.files.length;
-      setImages([...up, ...ready.map((file) => ({ file, preview: URL.createObjectURL(file) }))]);
+      setImages([...up, ...ready.map((x) => ({ ...x, preview: URL.createObjectURL(x.file) }))]);
       setBlocks(d.blocks); setStep(lost ? 0 : d.step); setResumed(true);
       if (lost) setErrs({ images: t("יש תמונות שכבר לא נפתחות, וצריך לבחור אותן שוב. כל שאר הפרטים נשמרו.") });
     }
@@ -113,7 +113,7 @@ export default function Editor() {
     setF({ ...BLANK, city: profile?.city && CITIES.includes(profile.city) ? profile.city : '' });
   }
   const changed = !!f && opened.current !== '' && (form(f, images, blocks) !== opened.current || !!nb.start);
-  const keepCopy = () => (changed ? writeDraft(draftKey, { f, step, blocks: nb.start && nb.end >= nb.start ? [...blocks, { start_date: nb.start, end_date: nb.end }] : blocks, listingId: createdId.current, files: images.map((im) => im.file).filter(Boolean) }) : clearDraft(draftKey));
+  const keepCopy = () => (changed ? writeDraft(draftKey, { f, step, blocks: nb.start && nb.end >= nb.start ? [...blocks, { start_date: nb.start, end_date: nb.end }] : blocks, listingId: createdId.current, files: images.map((im) => im.file).filter(Boolean), alts: images.filter((im) => im.file).map((im) => im.alt || '') }) : clearDraft(draftKey));
   useEffect(() => {
     if (id || !f || saving) return undefined;
     const wait = setTimeout(keepCopy, 500);
@@ -143,7 +143,7 @@ export default function Editor() {
       // from here on only our own small copy is used: by the time she publishes, the phone may not let us read the file again
       try {
         const ready = await compressImage(file);
-        setImages((xs) => [...xs, { file: ready, preview: URL.createObjectURL(ready) }].slice(0, 8));
+        setImages((xs) => [...xs, { file: ready, alt: '', preview: URL.createObjectURL(ready) }].slice(0, 8));
       } catch (e) { bad += 1; why = e.message; }
     }
     setReading(false);
@@ -181,6 +181,7 @@ export default function Editor() {
       if (!p || p < 50 || p > MAX_PRICE) e.price_event = t("מחיר בין 50 ל-1,500 ₪.");
       if (Number(f.price_extra_day) > 1000) e.price_extra_day = t("עד 1,000 ₪ ליום.");
       if (Number(f.deposit) > 10000) e.deposit = t("עד 10,000 ₪.");
+      if (Number(f.dress_value) > MAX_VALUE) e.dress_value = t("עד 50,000 ₪.");
       if (f.min_days && f.max_days && Number(f.min_days) > Number(f.max_days)) e.days = t("המינימום גדול מהמקסימום.");
       if (!f.city) e.city = t("בחרי עיר לאיסוף.");
     }
@@ -229,15 +230,16 @@ export default function Editor() {
     // dates she chose without pressing "block the dates" are blocked too
     if ((nb.start || nb.end) && (!nb.start || !nb.end || nb.end < nb.start)) { setErrs({ block: t("בחרי תאריך התחלה וסיום תקינים.") }); setStep(3); return; }
     const allBlocks = nb.start ? [...blocks, { start_date: nb.start, end_date: nb.end }] : blocks;
-    const mustCommit = publish && commit && !committed;
+    const toAccept = publish ? commits.filter((c) => !c.accepted) : [];
+    const unticked = toAccept.find((c) => !agree[c.kind]);
     const goesLive = target === 'active' && status !== 'active';   // appears in the catalog only once everything is saved
-    if (mustCommit && !agree) { setErrs({ agree: t("כדי לפרסם צריך לקרוא ולאשר את ההתחייבות.") }); setStep(3); return; }
+    if (unticked) { setErrs({ agree: unticked.kind }); setStep(3); return; }
     setErr(''); setSaving(publish ? t("מפרסמת…") : t("שומרת…"));
     try {
       if (await hasContact()) { setErrs({ contact: CONTACT }); setStep(1); setSaving(''); return; }
       const row = {
         title: f.title.trim(), description: f.description.trim(), category: f.category || 'ערב', sizes: f.sizes.length ? f.sizes : ['מידה אחת'],
-        color: f.color.trim(), length: f.length || null, sleeve: f.sleeve || null, modest: !!f.modest, try_on: !!f.try_on, brand: f.brand.trim() || null,
+        color: f.color.trim(), length: f.length || null, sleeve: f.sleeve || null, modest: !!f.modest, try_on: !!f.try_on, promo_ok: !!f.promo_ok, dress_value: Number(f.dress_value) || null, brand: f.brand.trim() || null,
         condition: f.condition, price_event: Number(f.price_event) || 50, price_extra_day: Number(f.price_extra_day) || 0,
         deposit: Number(f.deposit) || 0, cleaning: f.cleaning, city: f.city || profile?.city || 'לא צוין', area_note: f.area_note.trim() || null,
         model_height: f.model_height === '' ? null : Number(f.model_height),
@@ -266,12 +268,12 @@ export default function Editor() {
         if (im.file) {
           setSaving(t("מעלה תמונה {0} מתוך {1}…", [i + 1, images.length]));
           const up = await uploadListingImage(user.id, listingId, im.file);
-          const { data, error } = await supabase.from('listing_images').insert({ listing_id: listingId, ...up, position: i }).select('id').single();
+          const { data, error } = await supabase.from('listing_images').insert({ listing_id: listingId, ...up, position: i, alt: im.alt || null }).select('id').single();
           if (error) throw error;
           // if a later step fails, the next try doesn't upload this one again
-          setImages((xs) => xs.map((x) => (x === im ? { id: data.id, ...up, preview: im.preview } : x)));
+          setImages((xs) => xs.map((x) => (x === im ? { id: data.id, ...up, alt: im.alt, preview: im.preview } : x)));
         } else {
-          const { error } = await supabase.from('listing_images').update({ position: i }).eq('id', im.id);
+          const { error } = await supabase.from('listing_images').update({ position: i, alt: im.alt || null }).eq('id', im.id);
           if (error) throw error;
         }
       }
@@ -284,7 +286,7 @@ export default function Editor() {
         const { error } = await supabase.from('blocks').insert(fresh);
         if (error) throw error;
       }
-      if (mustCommit) await acceptCommitment(commit, listingId);
+      for (const c of toAccept) await acceptCommitment(c, listingId);
       if (goesLive) {
         const { error } = await supabase.from('listings').update({ status: target }).eq('id', listingId);
         if (error) throw error;
@@ -367,7 +369,23 @@ export default function Editor() {
               )}
             </div>
             <ErrorBox>{errs.images}</ErrorBox>
-            <p className="muted small">{t("אני מאשרת שהשמלה שלי ושהתמונות צולמו על ידי או שיש לי זכות להשתמש בהן.")}</p>
+            <p className="muted small">{t("מעלים רק תמונות שצילמת או שיש לך רשות להשתמש בהן. תמונות מקטלוג, מחנות או ממעצבת צריכות רשות בכתב.")}</p>
+            {images.length > 0 && (
+              <details className="faq">
+                <summary><span className="grow">{t("תיאור לתמונות (לא חובה)")}</span><Icon name="down" size={20} /></summary>
+                <div className="stack10 faq-body">
+                  <span className="hint">{t("כמה מילים על מה שרואים בתמונה. קורא מסך מקריא אותן לשוכרות עיוורות.")}</span>
+                  {images.map((im, i) => (
+                    <label key={im.id || im.preview} className="row gap10">
+                      <img src={im.preview} alt="" className="thumb" />
+                      <span className="field grow">{t("תמונה {0}", [i + 1])}
+                        <input value={im.alt || ''} maxLength={120} placeholder={t("למשל: שמלת סאטן ורודה, מבט מהגב")} onChange={(e) => { const v = e.target.value; setImages((xs) => xs.map((x, j) => (j === i ? { ...x, alt: v } : x))); }} />
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </details>
+            )}
           </>
         )}
 
@@ -483,6 +501,11 @@ export default function Editor() {
               {Number(f.price_event) > 0 && !Number(f.deposit) && <span className="hint" role="status"><strong>{t("שימי לב: בלי פיקדון לא יהיה ממה לגבות באתר על נזק או על איחור.")}</strong></span>}
               {errs.deposit && <span className="err-text">{errs.deposit}</span>}
             </label>
+            <label className="field">{t("השווי האמיתי של השמלה (לא חובה)")}
+              <span className="money"><input inputMode="numeric" value={f.dress_value} onChange={num('dress_value')} aria-describedby="value-hint" /><span>₪</span></span>
+              <span className="hint" id="value-hint">{t("כמה היא שווה היום. השוכרת רואה את הסכום לפני ההזמנה, והוא עוזר לצוות להחליט אם יש מחלוקת על נזק.")}</span>
+              {errs.dress_value && <span className="err-text">{errs.dress_value}</span>}
+            </label>
             <fieldset className="fs">
               <legend>{t("ניקוי")}</legend>
               {[['included', t("ניקוי כלול, אני דואגת לו")], ['renter', t("השוכרת מחזירה אחרי ניקוי יבש (מקבלת {0} ימי עסקים נוספים בלי תשלום)", [CLEANING_FREE_DAYS])]].map(([v, t]) => (
@@ -533,22 +556,26 @@ export default function Editor() {
               <span>{images.length} {t("תמונות · איסוף ב")}{f.city || '?'}</span>
               <button type="button" className="btn btn-outline btn-sm" style={{ alignSelf: 'flex-start', marginTop: 6 }} onClick={() => setPreview(true)}>{t("איך השמלה תיראה באתר")}</button>
             </section>
-            {commit && (
-              <section className="infobox commit stack8 small" aria-labelledby="commit-title">
-                <strong className="fs16" id="commit-title">{commit.title}</strong>
-                <dl>{commit.clauses.map((c) => <div key={c.head}><dt>{c.head}</dt><dd>{c.text}</dd></div>)}</dl>
-                {committed
-                  ? <p className="okbox">{t("אישרת את ההתחייבות לשמלה הזו ב-{0}.", [new Date(committed).toLocaleDateString(locale)])}</p>
+            {commits.map((c) => (
+              <section key={c.kind} className="infobox commit stack8 small" aria-labelledby={`commit-${c.kind}`}>
+                <strong className="fs16" id={`commit-${c.kind}`}>{c.title}</strong>
+                <dl>{c.clauses.map((x) => <div key={x.head}><dt>{x.head}</dt><dd>{x.text}</dd></div>)}</dl>
+                {c.accepted
+                  ? <p className="okbox">{t("אישרת את זה לשמלה הזו ב-{0}.", [new Date(c.accepted).toLocaleDateString(locale)])}</p>
                   : (
                     <label className="check commit-check">
-                      <input type="checkbox" checked={agree} aria-invalid={!!errs.agree} aria-describedby={errs.agree ? 'commit-err' : undefined}
-                        onChange={(e) => { setAgree(e.target.checked); setErrs({}); }} />
-                      <span>{commit.checkbox}</span>
+                      <input type="checkbox" checked={!!agree[c.kind]} aria-invalid={errs.agree === c.kind} aria-describedby={errs.agree === c.kind ? 'commit-err' : undefined}
+                        onChange={(e) => { setAgree({ ...agree, [c.kind]: e.target.checked }); setErrs({}); }} />
+                      <span>{c.checkbox}</span>
                     </label>
                   )}
-                {errs.agree && <span className="err-text" id="commit-err" role="alert">{errs.agree}</span>}
+                {errs.agree === c.kind && <span className="err-text" id="commit-err" role="alert">{t("כדי לפרסם צריך לקרוא ולאשר את זה.")}</span>}
+                {c.kind === 'photos' && (
+                  <label className="check"><input type="checkbox" checked={!!f.promo_ok} onChange={set('promo_ok')} />
+                    <span>{t("מותר ל-LiDress להשתמש בתמונות השמלה ברשתות החברתיות ובפרסומות. לא חובה, ואפשר לבטל בכל זמן.")}</span></label>
+                )}
               </section>
-            )}
+            ))}
           </>
         )}
         <ErrorBox>{err}</ErrorBox>
@@ -556,7 +583,7 @@ export default function Editor() {
 
       <Sheet open={preview} title={t("תצוגה מקדימה")} onClose={() => setPreview(false)}
         footer={<button type="button" className="btn btn-primary grow" onClick={() => setPreview(false)}>{t("חזרה לעריכה")}</button>}>
-        <Gallery className="preview-gallery" photos={images.map((im, i) => ({ key: im.id || im.preview, src: im.preview, alt: t("תמונה {0}", [i + 1]) }))} />
+        <Gallery className="preview-gallery" photos={images.map((im, i) => ({ key: im.id || im.preview, src: im.preview, alt: im.alt || t("תמונה {0}", [i + 1]) }))} />
         <ListingDetails l={{ ...f, title: f.title || t("בלי שם"), city: f.city || '?' }} />
       </Sheet>
       <Confirm open={leaving} title={id ? t("לצאת בלי לשמור?") : t("לצאת מהפרסום?")}

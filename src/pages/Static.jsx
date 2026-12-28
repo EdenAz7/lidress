@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { TopBar } from '../components/ui.jsx';
 import { t } from '../lib/i18n.js';
 
@@ -7,7 +8,7 @@ export function Accessibility() {
     <>
       <TopBar title={t("הצהרת נגישות")} />
       <main className="page pad stack14 body">
-        <p>{t("אנחנו ב-LiDress רוצים שכל אחת תוכל להשתמש באתר ובאפליקציה. האתר נבנה לפי התקן הישראלי ת״י 5568, המבוסס על הנחיות WCAG ברמה AA.")}</p>
+        <p>{t("אנחנו ב-LiDress רוצים שכל אחת תוכל להשתמש באתר ובאפליקציה. אנחנו פועלים להתאים אותם לתקן הישראלי ת״י 5568 חלק 1, המבוסס על הנחיות WCAG ברמה AA.")}</p>
         <h2 className="h2">{t("מה עשינו")}</h2>
         <ul className="bullets">
           <li>{t("תפריט נגישות בכל עמוד (כפתור הנגישות בצד המסך): הגדלת טקסט, ניגודיות גבוהה, הדגשת קישורים, גופן קריא, עצירת אנימציות וגווני אפור.")}</li>
@@ -31,13 +32,15 @@ export function TermsText() {
     <>
       <p className="okbox">{t("זו גרסת בדיקה. נוסח התנאים הסופי ייכתב עם עורך דין לפני ההשקה.")}</p>
       <h2 className="h2">{t("תנאי שימוש")}</h2>
+      <p>{t("האתר כתוב בלשון נקבה מטעמי נוחות, ופונה לכל מי שמלאו לו 18.")}</p>
       <p>{t("[נוסח תנאי השימוש: תפקיד LiDress כמתווכת, אחריות המשכירה והשוכרת, עמלה, מדיניות ביטול ואיחורים, נזק ואובדן.]")}</p>
-      <h2 className="h2">{t("מדיניות פרטיות")}</h2>
+      <h2 className="h2" id="privacy">{t("מדיניות פרטיות")}</h2>
       <p>{t("אנחנו שומרים שם פרטי, עיר, מייל ונייד כדי לאפשר השכרה בין משתמשות. הטלפון נחשף רק לצד השני בהזמנה ששולמה. [נוסח מלא לפי חוק הגנת הפרטיות ותיקון 13.]")}</p>
       <h2 className="h2">{t("כללי קהילה")}</h2>
       <ul className="bullets">
         <li>{t("מפרסמות רק שמלות שבבעלותכן, עם תמונות אמיתיות.")}</li>
         <li>{t("מתכתבות בכבוד ומתאמות בתוך האפליקציה.")}</li>
+        <li>{t("אפשר לסרב לבקשה בגלל תאריכים, מידה או דירוג נמוך. אסור לסרב בגלל גזע, דת, לאום, מין, נטייה מינית, השקפה, מעמד אישי, מוגבלות או כל סיבה אחרת שהחוק אוסר.")}</li>
         <li>{t("מחזירות את השמלה בזמן ובמצב שבו התקבלה.")}</li>
       </ul>
     </>
@@ -45,6 +48,8 @@ export function TermsText() {
 }
 
 export function Terms() {
+  const { hash } = useLocation();
+  useEffect(() => { if (hash === '#privacy') document.getElementById('privacy')?.scrollIntoView(); }, [hash]);
   return (
     <>
       <TopBar title={t("תנאי שימוש ופרטיות")} />

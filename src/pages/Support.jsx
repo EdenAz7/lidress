@@ -15,8 +15,15 @@ const CATS = [
   ['account', 'חשבון וכניסה'],
   ['rental', 'הזמנה או השכרה'],
   ['payment', 'תשלום'],
+  ['cancel', 'ביטול הזמנה'],
+  ['photo', 'תמונה שפורסמה בלי רשות'],
   ['other', 'אחר'],
 ];
+// Two kinds that come from a link of their own (the footer and the page of a dress) and also work without an account.
+const PRESET = {
+  cancel: { note: 'מועד הביטול הוא הרגע שבו הפנייה נשלחה. אם יש לך חשבון, הכי מהיר לבטל בעמוד ההזמנה.', body: 'מספר ההזמנה, למשל LD-10003, או שם השמלה והתאריכים. אפשר לכתוב גם למה.' },
+  photo: { note: 'נבדוק את הפנייה תוך 2 ימי עסקים, ותמונה שפורסמה בלי רשות תוסר.', body: 'באיזו שמלה התמונה מופיעה, ומה הקשר שלך אליה.' },
+};
 const CONTACT_CATS = [
   ['question', 'שאלה לפני שנרשמות'],
   ['partner', 'שיתוף פעולה או משפיענית'],
@@ -27,13 +34,17 @@ const CONTACT_CATS = [
 
 // Two forms in one: "support" for women who already use the site (goes to support@li-dress.com), and with
 // `contact` the contact form for everybody else (contact@li-dress.com). Both get a tracking number. The kind
-// decides the mailbox, so the kinds here are the ones in supabase/contact.sql and in the Edge Function send-email.
+// decides the mailbox, so the kinds here are the ones in supabase/legal.sql and in the Edge Function send-email.
 export default function Support({ contact = false }) {
   const cats = contact ? CONTACT_CATS : CATS;
   const title = contact ? t('יצירת קשר') : t('פנייה לתמיכה');
   const { user, profile } = useAuth();
   const [params] = useSearchParams();
-  const [f, setF] = useState({ name: '', email: '', category: cats.some(([k]) => k === params.get('cat')) ? params.get('cat') : cats[0][0], subject: '', body: '' });
+  const subjectOf = (k) => (PRESET[k] ? t(CATS.find(([x]) => x === k)[1]) : '');
+  const [f, setF] = useState(() => {
+    const category = cats.some(([k]) => k === params.get('cat')) ? params.get('cat') : cats[0][0];
+    return { name: '', email: '', category, subject: subjectOf(category), body: '' };
+  });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState('');
@@ -123,14 +134,15 @@ export default function Support({ contact = false }) {
             <label className="field">{t('מייל לתשובה')}<input type="email" dir="ltr" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} maxLength={200} autoComplete="email" /></label>
           </div>
           <label className="field">{t('במה מדובר?')}
-            <select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
+            <select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value, subject: !f.subject || f.subject === subjectOf(f.category) ? subjectOf(e.target.value) : f.subject })}>
               {cats.map(([k, label]) => <option key={k} value={k}>{t(label)}</option>)}
             </select>
+            {PRESET[f.category] && <span className="hint">{t(PRESET[f.category].note)}</span>}
           </label>
           <label className="field">{t('נושא')}<input value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} maxLength={150} placeholder={contact ? t('למשל: שיתוף פעולה באינסטגרם') : t('למשל: לא מצליחה להעלות תמונות')} /></label>
-          <label className="field">{contact ? t('מה תרצי לכתוב לנו?') : t('מה קרה?')}
+          <label className="field">{contact ? t('מה תרצי לכתוב לנו?') : f.category === 'cancel' ? t('איזו הזמנה לבטל?') : t('מה קרה?')}
             <textarea rows={6} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} maxLength={4000}
-              placeholder={contact ? t('ספרי לנו בקצרה מי את ובמה מדובר.') : t('כמה שיותר פרטים: באיזה עמוד, מה ניסית לעשות, ומה הופיע על המסך.')} />
+              placeholder={contact ? t('ספרי לנו בקצרה מי את ובמה מדובר.') : PRESET[f.category] ? t(PRESET[f.category].body) : t('כמה שיותר פרטים: באיזה עמוד, מה ניסית לעשות, ומה הופיע על המסך.')} />
           </label>
           {rentals.length > 0 && (
             <label className="field">{t('על איזו הזמנה מדובר? (לא חובה)')}

@@ -10,7 +10,7 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, google, commit, launch, launchdb, quality, gallery, swipe, filters, lateness, questions, trial, meeting, admin2, photos, whatsapp, rating, confirm, seo, cookies, tour or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, google, commit, launch, launchdb, quality, gallery, swipe, filters, lateness, questions, trial, meeting, admin2, photos, whatsapp, rating, legal, confirm, seo, cookies, tour or pages. Empty = all of them
 # Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -55,7 +55,7 @@ RENTALS.append({**rental('r4', 'LD-10004', 'handed_over'), 'owner_id': U, 'start
 RENTALS.append({**rental('r5', 'LD-10005', 'cancelled'), 'cancelled_by': 'renter', 'cancel_reason': 'מצאתי שמלה אחרת'})
 # paid bookings that already started and nobody marked the handover: she is the owner in one and the renter in the other
 for id_, code_, side in (('r6', 'LD-10006', 'owner_id'), ('r7', 'LD-10007', 'renter_id')): RENTALS.append({**rental(id_, code_, 'paid'), side: U, 'start_date': '2026-12-20', 'end_date': '2026-12-22'})
-MEETINGS = {'r2': [{'stage': 'handover', 'at': '2027-01-21T16:30:00Z', 'place': 'דיזנגוף 50, תל אביב', 'proposed_by': O, 'confirmed_at': None, 'updated_at': '2026-12-20T10:00:00Z'}]}
+MEETINGS = {'r2': [{'stage': 'handover', 'at': '2027-01-21T16:30:00Z', 'day_only': False, 'place': 'דיזנגוף 50, תל אביב', 'proposed_by': O, 'confirmed_at': None, 'updated_at': '2026-12-20T10:00:00Z'}]}
 MEET_MSGS = {'r2': [{'id': 'mm1', 'sender_id': O, 'kind': 'meeting', 'body': 'הצעה למועד המסירה', 'created_at': '2026-12-20T10:00:00Z', 'meeting': {'event': 'proposed', 'stage': 'handover', 'at': '2027-01-21T16:30:00Z', 'day_only': False, 'place': 'דיזנגוף 50, תל אביב'}}]}
 def meeting(rid, event, stage, who, **new):   # as the database does it: the newest state of the stage, and a line in the chat
     now = time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime()) + f'.{len(calls) % 1000:03d}Z'
@@ -95,11 +95,13 @@ calls = []
 import re
 CONTACT = {'renter': '0543334444', 'owner': '0521112222'}   # the phones that rental_contact gives after the payment
 def commitment_texts():
-    sql = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../supabase/commitments.sql'), encoding='utf8').read()
-    vals = re.findall(r"'((?:[^']|'')*)'", sql[sql.rindex("\nvalues ('owner', 1,"):sql.rindex('on conflict (kind, version)')])
     cols = ['kind', 'title', 'body', 'checkbox', 'title_en', 'body_en', 'checkbox_en', 'title_fr', 'body_fr', 'checkbox_fr']
-    assert len(vals) == 2 * len(cols), len(vals)
-    return {row[0]: {**dict(zip(cols, [x.replace("''", "'") for x in row])), 'version': 1, 'active': True} for row in (vals[:10], vals[10:])}
+    def read(file, start, version):
+        sql = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../supabase/' + file), encoding='utf8').read()
+        vals = re.findall(r"'((?:[^']|'')*)'", sql[sql.rindex("\nvalues ('" + start):sql.rindex('on conflict (kind, version)')])
+        assert len(vals) == 2 * len(cols), len(vals)
+        return {row[0]: {**dict(zip(cols, [x.replace("''", "'") for x in row])), 'version': version[row[0]], 'active': True} for row in (vals[:10], vals[10:])}
+    return {**read('commitments.sql', "owner', 1,", {'owner': 1, 'renter': 1}), **read('legal.sql', "owner', 2,", {'owner': 2, 'photos': 1})}
 TEXTS = commitment_texts()
 SAVED = {}   # the last dress that was saved
 BUSY = []    # what busy_ranges answers
@@ -112,6 +114,7 @@ TYPES = [{'key': k, 'name': k, 'name_en': en, 'name_fr': fr, 'active': True, 'ba
          (('ערב', 'Evening', 'Soirée', 7), ('כלה', 'Bridal', 'Mariée', 0), ('בת מצווה', 'Bat Mitzvah', 'Bat Mitzvah', 1), ('שושבינה', 'Bridesmaid', "Demoiselle d'honneur", 0))]
 BANNER = {}
 HISTORY = []
+CONSENT = {'marketing_opt_in': False, 'marketing_version': 1}   # what she agreed to receive; a change in the settings lands here
 COMMIT = {'active': True, 'accepted': None}   # active False = the texts are still drafts
 
 async def handle(route):
@@ -134,8 +137,10 @@ async def handle(route):
         return rows
     if path == '/rest/v1/profiles':
         return await ok({'id': U, 'first_name': 'עדן', 'city': 'ירושלים', 'bio': None, 'avatar_url': None, 'created_at': '2026-12-01T00:00:00Z'})
+    if path == '/rest/v1/profile_private' and req.method == 'PATCH':
+        calls.append('ACTION private ' + req.post_data); CONSENT.update(json.loads(req.post_data)); return await route.fulfill(status=204, headers={'access-control-allow-origin': '*'})
     if path == '/rest/v1/profile_private':
-        return await ok({'phone': '0501234567', 'marketing_opt_in': False, 'staff_role': ROLE['v'], 'suspended_at': None, 'suspended_reason': None, 'terms_accepted_at': '2026-12-01T00:00:00Z', 'email_off': ['chat'], 'push_off': []})
+        return await ok({'phone': '0501234567', **CONSENT, 'staff_role': ROLE['v'], 'suspended_at': None, 'suspended_reason': None, 'terms_accepted_at': '2026-12-01T00:00:00Z', 'email_off': ['chat'], 'push_off': []})
     if path == '/rest/v1/commitment_texts':
         return await ok([TEXTS[q['kind'][0][3:]]] if COMMIT['active'] else [])
     if path == '/rest/v1/commitments':
@@ -423,20 +428,22 @@ async def commitment_checks(pg, base):
     # active: blocked until ticked, then draft -> accept -> active
     COMMIT['active'] = True; calls.clear()
     pub = await fill_dress(pg, base)
-    print('commit: ticked at first', await pg.locator('.commit-check input').is_checked(), '(False)')
-    await pg.locator('.commit').scroll_into_view_if_needed(); await shot(pg, 'he_commit')
+    print('commit: ticked at first', await pg.locator('.commit-check input:checked').count(), 'of', await pg.locator('.commit-check').count(), '(0 of 2)')
+    await pg.locator('.commit').last.scroll_into_view_if_needed(); await shot(pg, 'he_commit')
     await pub.click(); await pg.wait_for_timeout(400)
     print('commit: error', await pg.locator('#commit-err').inner_text(), '| saved', [c for c in calls if c.startswith('ACTION')], '([])')
     await pg.locator('#commit-err').scroll_into_view_if_needed(); await shot(pg, 'he_commit_err')
     await pg.screenshot(path=f'{OUT}/he_commit_full.png', full_page=True)
-    await pg.locator('.commit-check input').check(); await pub.click(); await pg.wait_for_timeout(1500)
+    await pg.locator('.commit-check input').first.check(); await pub.click(); await pg.wait_for_timeout(400)
+    print('commit: the second one is needed too', await pg.locator('.commit:has(#commit-owner) #commit-err').count(), '(1) | saved', [c for c in calls if c.startswith('ACTION')], '([])')
+    await pg.locator('.commit-check input').last.check(); await pub.click(); await pg.wait_for_timeout(1500)
     print('commit: saved', [c for c in calls if c.startswith('ACTION')], 'at', urllib.parse.urlparse(pg.url).path)
     # already accepted for this dress
     COMMIT['accepted'] = '2026-12-22T09:00:00Z'; LISTINGS[0]['owner_id'] = U
     await pg.goto(base + 'publish/' + LISTINGS[0]['id']); await pg.wait_for_timeout(900)
     for _ in range(3): await pg.locator('.actionbar .btn-primary').click()
     await pg.wait_for_timeout(300)
-    print('commit accepted:', await pg.locator('.commit .okbox').inner_text(), '| checkbox', await pg.locator('.commit-check').count(), '(0)')
+    print('commit accepted:', await pg.locator('.commit .okbox').all_inner_texts(), '| checkbox', await pg.locator('.commit-check').count(), '(0)')
     COMMIT['accepted'] = None; LISTINGS[0]['owner_id'] = O
     # the renter's sentence next to the terms
     await pg.goto(base + 'd/' + LISTINGS[0]['id'] + '/book'); await pg.wait_for_timeout(900)
@@ -447,12 +454,12 @@ async def commitment_checks(pg, base):
     print('renter text:', await pg.locator('main label.check').inner_text())
     await pg.locator('main label.check').scroll_into_view_if_needed(); await shot(pg, 'he_commit_renter')
     await pg.set_viewport_size({'width': 1366, 'height': 860})
-    await fill_dress(pg, base); await pg.locator('.commit-check').scroll_into_view_if_needed(); await shot(pg, 'desk_commit')
+    await fill_dress(pg, base); await pg.locator('.commit-check').last.scroll_into_view_if_needed(); await shot(pg, 'desk_commit')
     await pg.set_viewport_size({'width': 390, 'height': 844})
     for lg in ('en', 'fr', 'he'):
         await pg.evaluate("l => localStorage.setItem('lidress_lang', l)", lg); await pg.reload()
         await fill_dress(pg, base); await pg.screenshot(path=f'{OUT}/{lg}_commit_full.png', full_page=True)
-        print(lg, 'commit:', (await pg.locator('.commit').inner_text())[:60].replace('\n', ' / '))
+        print(lg, 'commit:', (await pg.locator('.commit').last.inner_text())[:60].replace('\n', ' / '))
 
 # Reading the terms in the middle of a form must not clear it: email sign-up, the step after Google, a rental request.
 async def terms_keep_form(pg, name, w):
@@ -462,7 +469,7 @@ async def terms_keep_form(pg, name, w):
         await pg.wait_for_timeout(300)
         res[how] = await sheet.count() == 0 and await pg.evaluate(state) == before
     await link.click(); await pg.wait_for_timeout(300); await shot(pg, f'terms_open_{name}')
-    res['opened'] = await sheet.count() == 1 and await sheet.locator('.bullets li').count() == 3
+    res['opened'] = await sheet.count() == 1 and await sheet.locator('.bullets li').count() == 4
     await sheet.locator('p').nth(1).click()
     res['tap inside keeps it open'] = await sheet.count() == 1
     await sheet.locator('.sheet-foot button').click(); await closed('button')
@@ -960,7 +967,7 @@ async def launch_db_checks(b, base):
         c2, q = await fresh(vp, lang, signed=False); calls.clear(); await q.goto(base + ''); await q.locator('.sitefoot').scroll_into_view_if_needed(); await shot(q, f'{lang}_{vp[0]}_footer')
         check('footer has no addresses', '@' not in await q.locator('.sitefoot').inner_text())
         foot = await q.locator('.sitefoot-links > *').evaluate_all("(o) => o.map((e) => [Math.round(e.querySelector('svg').getBoundingClientRect().x), e.querySelector('path').getAttribute('d')])")
-        check('footer links in two straight columns, each with its own icon', len(foot) == 7 and len({x for x, _ in foot}) == 2 and len({d for _, d in foot}) == 7, sorted({x for x, _ in foot}))
+        check('footer links in two straight columns, each with its own icon', len(foot) == 8 and len({x for x, _ in foot}) == 2 and len({d for _, d in foot}) == 8, sorted({x for x, _ in foot}))
         await q.locator('.sitefoot a[href="/contact"]').click(); await q.locator('main form').wait_for(); await q.screenshot(path=f'{OUT}/{lang}_{vp[0]}_contact.png', full_page=True)
         check('contact address on its page', await q.locator('main a[href="mailto:contact@li-dress.com"]').count() == 1)
         kinds = await q.locator('main select option').evaluate_all('o => o.map(x => x.value)'); wide = await q.evaluate('document.documentElement.scrollWidth - innerWidth')
@@ -1234,7 +1241,7 @@ async def confirm_checks(b, base):
     async def fill(p):
         await p.goto(base + 'login?mode=signup&next=%2Ffavorites'); await p.locator('input[autocomplete=given-name]').fill('מאיה')
         await p.locator('input[list=cities]').fill('חיפה'); await p.locator('input[type=tel]').fill('050-1234567'); await p.locator('input[type=email]').fill('maya@example.com')
-        await p.locator('input[type=password]').fill('secret1'); await p.locator('.check input').first.check(); await p.locator('form button.btn-primary').click()
+        await p.locator('input[type=password]').fill('secret1'); await p.locator('.check input').nth(0).check(); await p.locator('.check input').nth(1).check(); await p.locator('form button.btn-primary').click()
     path_of = lambda p: urllib.parse.urlparse(p.url).path
     for lang, vp in (('he', (390, 844)), ('en', (390, 844)), ('fr', (390, 844)), ('he', (1366, 860)), ('en', (1366, 860))):
         server.update(confirmed=False, known=False); seen.clear(); c, p = await fresh(vp, lang); await fill(p)
@@ -1775,6 +1782,110 @@ async def photo_checks(b, base):
         box = p.locator('main form'); await box.locator('input:not([type=file])').nth(2).fill('subject'); await box.locator('textarea').fill('what happened'); await box.locator('button.btn-primary').click(); await p.wait_for_timeout(900)
         check('support photo', len([x for x in calls if x.startswith('POST /storage/v1/object/support-images/')]) == 1, [x[:90] for x in calls if x.startswith('ACTION')]); await c.close(); COMMIT['active'] = active
 
+# What the lawyer asked for (legal.sql): the boxes at sign-up, the try-on and the refund before paying, cancelling,
+# the line in the chat, the value of a dress, descriptions of photos, and the two new kinds of support requests.
+async def legal_checks(b, base):
+    from datetime import date, timedelta
+    today = date.fromtimestamp(time.time() + 2 * 3600)   # Israel is two hours ahead in winter
+    work = lambda a, z: sum((a + timedelta(n)).weekday() not in (4, 5) for n in range((z - a).days + 1))   # Friday and Saturday don't count
+    LAST = {'he': 'שימי לב: מכיוון שההזמנה מתבצעת פחות מ-2 ימי עסקים', 'en': 'less than 2 business days before the pickup', 'fr': 'moins de 2 jours ouvrés avant le retrait'}
+    CHAT = {'he': 'עשויות להיבדק על ידי צוות LiDress', 'en': 'may be checked by the LiDress team', 'fr': "peuvent être consultés par l'équipe LiDress"}
+    NOTRY = {'he': 'ללא אפשרות מדידה מוקדמת', 'en': "can't be tried on in advance", 'fr': 'ne peut pas être essayée'}
+    acted = lambda fn: [json.loads(c.split(' ', 2)[2]) for c in calls if c.startswith('ACTION ' + fn + ' ')]
+    snap = {'title': 'שמלת פוקסיה', 'image': 'samples/d_pink.jpg', 'cleaning': 'included', 'city': 'רמת גן', 'late_fee': 40}
+    far, near = today + timedelta(20), today + timedelta(1)
+    mine = [{**rental('g1', 'LD-30001', 'approved'), 'renter_id': U, 'paid_at': None, 'pay_by': '2027-01-05T10:00:00Z', 'start_date': str(far), 'end_date': str(far), 'snapshot': {**snap, 'try_on': True, 'dress_value': 1800}},
+            {**rental('g2', 'LD-30002', 'approved'), 'renter_id': U, 'paid_at': None, 'pay_by': '2027-01-05T10:00:00Z', 'start_date': str(near), 'end_date': str(near), 'snapshot': {**snap, 'try_on': False}},
+            {**rental('g3', 'LD-30003', 'paid'), 'renter_id': U, 'start_date': str(far), 'end_date': str(far), 'snapshot': snap},
+            {**rental('g4', 'LD-30004', 'paid'), 'renter_id': U, 'start_date': str(near), 'end_date': str(near), 'snapshot': snap},
+            {**rental('g5', 'LD-30005', 'paid'), 'owner_id': U, 'start_date': str(far), 'end_date': str(far), 'snapshot': snap},
+            {**rental('g6', 'LD-30006', 'pending'), 'owner_id': U, 'paid_at': None, 'respond_by': '2027-01-05T10:00:00Z', 'snapshot': snap}]
+    RENTALS.extend(mine); signed = []
+    async def auth(route):
+        r = route.request
+        if r.method == 'OPTIONS' or not r.url.split('?')[0].endswith('/signup'): return await handle(route)
+        signed.append(json.loads(r.post_data)); await route.fulfill(status=200, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps({**SESSION['user'], 'identities': [{'id': 'x', 'provider': 'email'}]}))
+    for lang, w, h in (('he', 390, 844), ('he', 1366, 860), ('en', 390, 844), ('fr', 390, 844)):
+        name = f"legal_{lang}_{'desk' if w > 1000 else 'phone'}"; he = lang == 'he'
+        def check(what, ok, extra=''): print(name, what, 'OK' if ok else 'FAIL', extra)
+        async def page(session=True):
+            c = await b.new_context(viewport={'width': w, 'height': h}); await c.route('https://test.supabase.co/**', handle); await c.route('https://test.supabase.co/auth/v1/**', auth); await c.route('wss://test.supabase.co/**', lambda r: r.abort())
+            await c.add_init_script(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', '{lang}');" + (f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})" if session else ''))
+            p = await c.new_page(); p.set_default_timeout(9000); p.on('pageerror', lambda e: check('page error', False, str(e))); return c, p
+        async def go(p, path, sel='main'): await p.goto(base + path); await p.locator(sel).first.wait_for(); await p.wait_for_timeout(700)
+        async def clean(p, what):   # nothing runs off the side, and no Hebrew of ours is left in the other languages
+            t = await p.locator('main').inner_text()
+            for x in ([] if he else await p.locator('main option').all_inner_texts()): t = t.replace(x, '')
+            left = [] if he else [x for x in re.findall(r'[\u0590-\u05FF][\u0590-\u05FF ]+', t) if x.strip() not in DATA]
+            check(what + ': fits' + ('' if he else ', translated'), not await p.evaluate('document.documentElement.scrollWidth > innerWidth') and not left, left[:5]); await p.screenshot(path=f'{OUT}/{name}_{what}.png', full_page=True)
+        DATA = ['שמלת פוקסיה', 'נועה', 'מאיה', 'רמת גן', 'עדן', 'השמלה שלי', 'ורוד', 'תיאור לדוגמה', 'ירושלים', 'היי', 'האירוע בערב', 'מתי אפשר לאסוף', 'מחר בשש', 'פתחנו בירור', 'נא לשלוח תמונות של הכתם', 'הבד נמתח', 'ערב', 'שמלת ערב נוצצת', 'חולון', 'שמלה', 'הודעה חדשה ממאיה', 'טקסט פוגעני לדוגמה', 'מתאימה גם למידה', 'כן', 'היא נמתחת', 'חיפה']   # what users wrote, and city names
+        # sign-up: both boxes are needed, and the account keeps what she agreed to
+        c, p = await page(False); await go(p, 'login?mode=signup'); signed.clear()
+        await p.locator('input[autocomplete=given-name]').fill('מאיה'); await p.locator('input[list=cities]').fill('חיפה'); await p.locator('input[type=tel]').fill('050-1234567'); await p.locator('input[type=email]').fill('maya@example.com'); await p.locator('input[type=password]').fill('secret1')
+        boxes = p.locator('.check input'); submit = p.locator('form button.btn-primary'); ticked = await p.locator('.check input:checked').count()
+        await boxes.nth(1).check(); await submit.click(); e1 = await p.locator('.errbox').inner_text(); await boxes.nth(0).check(); await boxes.nth(1).uncheck(); await submit.click(); e2 = await p.locator('.errbox').inner_text()
+        check('sign-up needs 18 and the terms', ticked == 0 and '18' in e1 and e2 != e1 and not signed, f'{e1} | {e2}')
+        await clean(p, 'signup'); await p.locator('form > p button, form > p a').click(); await p.wait_for_timeout(500)
+        top = await p.locator('.sheet #privacy').bounding_box(); await shot(p, name + '_privacy'); check('the privacy link opens on the privacy part', await p.locator('.sheet').count() == 1 and top and top['y'] < h, top); await p.keyboard.press('Escape'); await p.wait_for_timeout(300)
+        kept = await p.locator('input[type=email]').input_value(); await boxes.nth(1).check(); await boxes.nth(2).check(); await submit.click(); await p.locator('.confirm-mail').wait_for()
+        d = signed[0]['data'] if signed else {}; check('sign-up sends it all', kept == 'maya@example.com' and d.get('adult') is True and d.get('terms_accepted') is True and d.get('marketing_opt_in') is True and d.get('marketing_version') == 2, d)
+        # without an account: the footer leads to cancelling, and from there to a form that is ready
+        await go(p, ''); foot = p.locator('.sitefoot a[href="/cancel"]'); await foot.scroll_into_view_if_needed(); await p.locator('.sitefoot').screenshot(path=f'{OUT}/{name}_footer.png'); await foot.click(); await p.locator('main .btn-primary').wait_for(); await clean(p, 'cancel_guest')
+        await p.locator('main a[href="/support?cat=cancel"]').click(); await p.locator('main form').wait_for(); calls.clear()
+        check('cancel form is ready', await p.locator('main select').first.input_value() == 'cancel' and len(await p.locator('main form input').nth(2).input_value()) > 5 and await p.locator('main form .hint').count() >= 1); await clean(p, 'cancel_form')
+        await p.locator('main form input').nth(0).fill('Maya'); await p.locator('main form input').nth(1).fill('maya@example.com'); await p.locator('main textarea').fill('LD-10003'); await p.locator('main form .btn-primary').click(); await p.locator('.empty').wait_for()
+        sent = acted('submit_support_ticket'); check('cancel request without an account', len(sent) == 1 and sent[0]['p_category'] == 'cancel' and sent[0]['p_body'] == 'LD-10003', sent[:1])
+        await go(p, 'd/' + LISTINGS[0]['id'], '.gallery'); none = await p.locator('main').inner_text(); check('dress page: no try-on is said', NOTRY[lang] in none); await clean(p, 'dress')
+        await p.locator('main a[href^="/support?cat=photo"]').click(); await p.locator('main form').wait_for(); calls.clear(); note = await p.locator('main form .hint').first.inner_text(); subj = await p.locator('main form input').nth(2).input_value()
+        await p.locator('main select').first.select_option('technical'); cleared = await p.locator('main form input').nth(2).input_value(); await p.locator('main select').first.select_option('photo')
+        await p.locator('main form input').nth(0).fill('Maya'); await p.locator('main form input').nth(1).fill('maya@example.com'); await p.locator('main textarea').fill('this is my photo'); await clean(p, 'photo_form'); await p.locator('main form .btn-primary').click(); await p.locator('.empty').wait_for()
+        sent = acted('submit_support_ticket'); check('photo complaint without an account', '2' in note and subj and cleared == '' and len(sent) == 1 and sent[0]['p_category'] == 'photo' and sent[0]['p_page'] == '/d/' + LISTINGS[0]['id'], sent[:1]); await c.close()
+        c, p = await page()
+        # before a request: a warning only when the pickup is less than 2 business days away, and otherwise the last day for a refund
+        bad = []
+        for n in (range(0, 9) if he else (1, 8)):
+            start = today + timedelta(n); await go(p, 'd/' + LISTINGS[0]['id'] + '/book', '.cal-grid')
+            for d in (start, start + timedelta(1)):
+                if (d.year, d.month) != (today.year, today.month) and await p.locator('.cal-day.is-past').count(): await p.locator('.cal-head .icon-btn, .cal button.icon-btn').last.click(); await p.wait_for_timeout(150)
+                await p.locator('.cal-day', has_text=re.compile(f'^{d.day}$')).first.click()
+            await p.locator('ol.steps').wait_for(); t = await p.locator('main').inner_text(); late = work(today, start - timedelta(1)) < 2; last = start - timedelta(1)
+            while work(last, start - timedelta(1)) < 2: last -= timedelta(1)
+            says = await p.locator('.warnbox').count() == 1 and LAST[lang] in t; row = await p.locator('section[aria-label] span', has_text='5').all_inner_texts()
+            if says != late or (not late and not any(re.search(rf'(?<!\d){last.day}(?!\d)', x) for x in row)) or NOTRY[lang] not in t: bad.append((n, late, says, str(last), row))
+            if n in (1, 8): await clean(p, 'book_late' if n == 1 else 'book_early')
+        check('before a request: the warning and the last day', not bad, bad)
+        LISTINGS[0].update(try_on=True, dress_value=1800); await p.reload(); await p.locator('.cal-grid').wait_for(); await p.wait_for_timeout(400)
+        await p.locator('.cal-head .icon-btn, .cal button.icon-btn').last.click(); await p.wait_for_timeout(150); days = p.locator('.cal-day:not([disabled])'); await days.nth(18).click(); await days.nth(19).click(); await p.locator('ol.steps').wait_for()
+        t = await p.locator('main').inner_text(); check('with a try-on and a value', NOTRY[lang] not in t and '1,800' in t.replace('\u202f', ',').replace('\xa0', ',')); await clean(p, 'book_tryon'); LISTINGS[0].update(try_on=False, dress_value=None)
+        # before paying, and when cancelling
+        await go(p, 'r/g1'); t = await p.locator('main').inner_text(); check('before paying: try-on, value, no warning', await p.locator('.warnbox').count() == 0 and NOTRY[lang] not in t and re.search('1.800', t)); await clean(p, 'pay_early')
+        await go(p, 'r/g2'); t = await p.locator('main').inner_text(); check('before paying: late and no try-on', LAST[lang] in t and NOTRY[lang] in t); await clean(p, 'pay_late')
+        line = await p.locator('.chat-notice').bounding_box(); form = await p.locator('.chat-form').bounding_box(); check('the line is right above the message', CHAT[lang] in await p.locator('.chat-notice').inner_text() and 0 <= form['y'] - line['y'] - line['height'] < 24, (line, form))
+        rules = {}
+        for r_ in ('g1', 'g3', 'g4', 'g5'):
+            await go(p, 'r/' + r_); await p.locator('main button.btn-outline', has_text={'he': 'ביטול ההזמנה', 'en': 'Cancel', 'fr': 'Annuler'}[lang]).last.click(); await p.locator('.sheet').wait_for(); rules[r_] = await p.locator('.sheet .infobox').all_inner_texts(); await shot(p, f'{name}_sheet_{r_}')
+        check('cancel sheet: nothing before the payment, and a rule of its own for each case', rules['g1'] == [] and len({rules[k][0] for k in ('g3', 'g4', 'g5')}) == 3 and '5%' in rules['g3'][0].replace('\xa0', '').replace(' ', ''), rules)
+        await go(p, 'cancel'); hrefs = await p.locator('main a[href^="/r/"]').evaluate_all("x => x.map(a => a.getAttribute('href'))"); check('cancel page lists what can be cancelled', all('/r/' + k in hrefs for k in ('g1', 'g2', 'g3', 'g4', 'g5')) and '/r/g6' not in hrefs and '/r/r6' not in hrefs, hrefs); await clean(p, 'cancel')
+        await go(p, 'r/g6'); await p.locator('main button.btn-outline').first.click(); await p.wait_for_timeout(300); t = await p.locator('.dialog, .sheet').last.inner_text(); check('declining: not for discriminatory reasons', {'he': 'גזע', 'en': 'race', 'fr': 'race'}[lang] in t, t[:80]); await shot(p, name + '_decline')
+        # the line about the team in the other chats
+        await go(p, 'q/q2'); check('question chat', CHAT[lang] in await p.locator('.chat-notice').inner_text()); await clean(p, 'question')
+        # settings: the narrow consent stays as it was until she widens it
+        CONSENT.update(marketing_opt_in=True, marketing_version=1); calls.clear(); await go(p, 'settings', '.prefs'); wide = p.locator('main button.btn-link', has_text='WhatsApp' if not he else 'וואטסאפ'); await clean(p, 'settings_narrow')
+        await wide.click(); await p.wait_for_timeout(600); gone = await wide.count() == 0; label = p.locator('label.check', has_text='WhatsApp' if not he else 'וואטסאפ'); await label.locator('input').click(); await p.wait_for_timeout(500)
+        check('settings', gone and acted('private') == [{'marketing_opt_in': True, 'marketing_version': 2}, {'marketing_opt_in': False}], acted('private')); CONSENT.update(marketing_opt_in=False, marketing_version=1)
+        # the form of a dress: a description, the value, both texts and the permission for social networks
+        calls.clear(); SAVED.clear(); COMMIT.update(active=True, accepted=None); await p.goto(base); await p.evaluate("new Promise((res, rej) => { const r = indexedDB.deleteDatabase('lidress'); r.onsuccess = res; r.onerror = rej; })"); await go(p, 'publish')
+        await p.locator('input[type=file]').set_input_files([DIST + '/samples/d_pink.jpg', DIST + '/samples/d_champ.jpg']); await p.locator('details.faq summary').click(); await p.locator('details.faq input').nth(1).fill('Pink dress from the back'); await clean(p, 'form_photos')
+        nxt = p.locator('.actionbar .btn-primary'); await p.wait_for_timeout(900); await p.reload(); await p.locator('details.faq summary').click(); back = await p.locator('details.faq input').nth(1).input_value(); await nxt.click(); await p.locator('main input').first.fill('Dress'); await p.locator('main select').first.select_option('ערב'); await p.locator('.pill', has_text='38').first.click(); await nxt.click(); await p.locator('.progress-bars .on').nth(2).wait_for()
+        await p.locator('main input[inputmode=numeric]').first.fill('400'); await p.locator('main select').filter(has=p.locator('option', has_text='חיפה')).select_option('חיפה'); value = p.locator('[aria-describedby=value-hint]'); await value.fill('60000'); await nxt.click(); await p.wait_for_timeout(300); over = await p.locator('.err-text').count(); await clean(p, 'form_price'); await value.fill('1800'); await nxt.click(); await p.locator('.commit').last.wait_for()
+        await nxt.click(); await p.locator('#commit-err').wait_for(); await shot(p, name + '_form_err'); await p.locator('.commit-check input').first.check(); await p.locator('.commit-check input').last.check(); await p.locator('.commit:has(#commit-photos) label.check:not(.commit-check) input').check(); await clean(p, 'form_publish'); await nxt.click(); await p.wait_for_url('**/d/**')
+        alts = [json.loads(x.split(' ', 2)[2]).get('alt') for x in calls if x.startswith('ACTION image')]; kinds = [(x['p_kind'], x['p_version']) for x in acted('accept_commitment')]
+        check('publishing keeps the description, the value, both texts and the permission', back == 'Pink dress from the back' and alts == [None, back] and over == 1 and SAVED.get('dress_value') == 1800 and SAVED.get('promo_ok') is True and kinds == [('photos', 1), ('owner', 2)], (alts, SAVED.get('dress_value'), SAVED.get('promo_ok'), kinds)); await c.close()
+        if lang == 'he' and w > 1000:
+            c, p = await page(); LISTINGS[0].update(dress_value=1800, promo_ok=True, promo_at='2026-12-28T10:00:00Z'); await go(p, 'admin/listings?id=' + LISTINGS[0]['id'], '.dl'); t = await p.locator('.dl').first.inner_text(); check('admin: value and permission', '1,800' in t and 'מותר מ-' in t); await shot(p, 'adm_legal_dress')
+            await go(p, 'admin/rentals?id=g1', '.dl'); t = await p.locator('.dl').first.inner_text(); check('admin: what the booking keeps', 'אפשרית' in t and '1,800' in t); await shot(p, 'adm_legal_rental'); LISTINGS[0].update(dress_value=None, promo_ok=False, promo_at=None); await c.close()
+    for x in mine: RENTALS.remove(x)
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
@@ -1812,6 +1923,7 @@ async def main():
         if ONLY == 'gallery': await gallery_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'whatsapp': await whatsapp_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'rating': await rating_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
+        if ONLY == 'legal': await legal_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'photos': await photo_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launch': await launch_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'commit':   # only the commitment checks (faster while working on them)
@@ -1821,7 +1933,7 @@ async def main():
         await shot(pg, 'he_home')
         print('home: how buttons', await pg.locator('a[href="/how"]').count(), 'globe', await pg.locator('.langsw-btn').count(), 'chats badge', await pg.locator('.homebar a[href="/chats"] .dot-count').inner_text())
         await pg.locator('.homebar .langsw-btn').click(); await pg.wait_for_timeout(200); await shot(pg, 'he_lang_menu')
-        print('language flags', await pg.locator('.langsw-menu .flag').count(), '(3 expected)')
+        print('language letters', await pg.locator('.langsw-menu .langsw-short').all_inner_texts(), '(עב EN FR)')
         await pg.keyboard.press('Escape')
         await pg.goto(base + 'how'); await pg.wait_for_timeout(600); await shot(pg, 'he_how')
         await pg.get_by_role('tab', name='משכירות שמלה').click(); await pg.wait_for_timeout(300); await shot(pg, 'he_how_lend')
@@ -1846,7 +1958,7 @@ async def main():
         await shot(pg, 'he_a11y')
         print('a11y classes', await pg.evaluate("document.documentElement.className"))
         await pg.get_by_role('button', name='איפוס הגדרות').click(); await pg.keyboard.press('Escape')
-        if ONLY != 'pages': await google_checks(b, base); await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await quality_checks(b, base); await gallery_checks(b, base); await swipe_checks(b, base); await filter_checks(b, base); await lateness_checks(b, base); await meeting_checks(b, base); await seo_checks(b, base); await photo_checks(b, base); await whatsapp_checks(b, base)
+        if ONLY != 'pages': await google_checks(b, base); await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await quality_checks(b, base); await gallery_checks(b, base); await swipe_checks(b, base); await filter_checks(b, base); await lateness_checks(b, base); await meeting_checks(b, base); await seo_checks(b, base); await photo_checks(b, base); await whatsapp_checks(b, base); await legal_checks(b, base)
         # bookings: arranging a time, cancelling with a reason, reporting a problem, late return
         async def go(route_, name, wait=1100):
             await pg.goto(base + route_); await pg.wait_for_timeout(wait); await pg.screenshot(path=f'{OUT}/{name}.png', full_page=True)

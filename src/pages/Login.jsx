@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { TopBar, ErrorBox } from '../components/ui.jsx';
-import TermsLink from '../components/TermsLink.jsx';
+import SignupConsents, { missing, PrivacyNote } from '../components/SignupConsents.jsx';
 import ConfirmMail, { rememberNext } from '../components/ConfirmMail.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { CITIES, cleanPhone, safeNext, validPhone } from '../lib/format.js';
 import { goToGoogle } from '../lib/google.js';
+import { MARKETING_VERSION } from '../lib/marketing.js';
 import { GOOGLE_CLIENT_ID, GOOGLE_LOGIN } from '../config.js';
 import { t } from '../lib/i18n.js';
 
@@ -30,7 +31,7 @@ export default function Login() {
   const { user } = useAuth();
   const nav = useNavigate();
   const [mode, setMode] = useState(['signup', 'forgot'].includes(params.get('mode')) ? params.get('mode') : 'login');
-  const [f, setF] = useState({ email: '', password: '', first_name: '', city: '', phone: '', terms: false, marketing: false });
+  const [f, setF] = useState({ email: '', password: '', first_name: '', city: '', phone: '', adult: false, terms: false, marketing: false });
   const [err, setErr] = useState(params.get('failed') === 'google' ? t("הכניסה עם Google לא הושלמה. אפשר לנסות שוב.") : '');
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
@@ -44,7 +45,7 @@ export default function Login() {
       if (!f.first_name.trim()) return setErr(t("חסר שם פרטי."));
       if (!f.city.trim()) return setErr(t("חסרה עיר."));
       if (!validPhone(f.phone)) return setErr(t("מספר הנייד צריך להיות ישראלי, למשל 050-1234567."));
-      if (!f.terms) return setErr(t("צריך לאשר את תנאי השימוש ומדיניות הפרטיות."));
+      if (missing(f)) return setErr(missing(f));
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return setErr(t("צריך מייל תקין."));
     if (mode === 'login' && !f.password) return setErr(t("חסרה סיסמה."));
@@ -63,7 +64,7 @@ export default function Login() {
           email: f.email.trim(), password: f.password,
           options: {
             emailRedirectTo: RETURN_URL,
-            data: { first_name: f.first_name.trim(), city: f.city.trim(), phone: cleanPhone(f.phone), terms_accepted: true, marketing_opt_in: f.marketing },
+            data: { first_name: f.first_name.trim(), city: f.city.trim(), phone: cleanPhone(f.phone), terms_accepted: true, adult: true, marketing_opt_in: f.marketing, marketing_version: MARKETING_VERSION },
           },
         });
     setBusy(false);
@@ -139,18 +140,7 @@ export default function Login() {
             <input value={f.password} onChange={set('password')} type="password" dir="ltr" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={6} required />
             {mode === 'signup' && <span className="hint">{t("6 תווים לפחות")}</span>}
           </label>}
-          {mode === 'signup' && (
-            <>
-              <label className="check">
-                <input type="checkbox" checked={f.terms} onChange={set('terms')} />
-                <span>{t("קראתי ואני מאשרת את")} <TermsLink>{t("תנאי השימוש, מדיניות הפרטיות וכללי הקהילה")}</TermsLink> {t("(חובה)")}</span>
-              </label>
-              <label className="check">
-                <input type="checkbox" checked={f.marketing} onChange={set('marketing')} />
-                <span>{t("אשמח לקבל עדכונים ומבצעים במייל ובמסרון (לא חובה, אפשר לבטל בכל רגע)")}</span>
-              </label>
-            </>
-          )}
+          {mode === 'signup' && <><SignupConsents f={f} setF={setF} /><PrivacyNote /></>}
           <ErrorBox>{err}</ErrorBox>
           {info && <p className="okbox" role="status">{info}</p>}
           {/* asking twice would cancel the link that is already on its way */}

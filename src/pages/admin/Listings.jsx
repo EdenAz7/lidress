@@ -7,7 +7,7 @@ import { useCategories } from '../../lib/categories.js';
 import { ACTION_LABEL, PAGE, REPORT_REASONS, REPORT_STATUS, fmtDate, fmtDateTime } from '../../lib/admin.js';
 import { Head, SearchBox, Seg, Pager, ListState, Drawer, ReasonDialog, rowProps, useRole } from './kit.jsx';
 
-const FIELDS = 'id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, model_height, bust, waist, hips, status, hidden_at, hidden_reason, fix_at, fix_reason, fixed_at, is_sample, price_event, price_extra_day, deposit, cleaning, city, area_note, min_days, max_days, created_at, owner_id, listing_images(url, thumb_url, position), owner:profiles!listings_owner_id_fkey(first_name, city)';
+const FIELDS = 'id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, model_height, bust, waist, hips, dress_value, promo_ok, promo_at, promo_off_at, status, hidden_at, hidden_reason, fix_at, fix_reason, fixed_at, is_sample, price_event, price_extra_day, deposit, cleaning, city, area_note, min_days, max_days, created_at, owner_id, listing_images(url, thumb_url, position), owner:profiles!listings_owner_id_fkey(first_name, city)';
 
 function ListingStatus({ l }) {
   if (l.hidden_at) return <Chip tone="err">מוסתרת ע״י הצוות</Chip>;
@@ -180,7 +180,8 @@ export function ListingDrawer({ id, onClose, onChanged }) {
           {imgs.length > 0 && <div className="imgs">{imgs.map((im) => <img key={im.url} src={imgUrl(im.url)} alt="" />)}</div>}
           <dl className="dl">
             <dt>משכירה</dt><dd>{l.owner?.first_name} · {l.owner?.city}</dd>
-            <dt>מחיר</dt><dd>{ils(l.price_event)} לאירוע · יום נוסף {ils(l.price_extra_day)} · יום איחור {ils(dressLateFee(l))} · פיקדון {ils(l.deposit)}</dd>
+            <dt>מחיר</dt><dd>{ils(l.price_event)} לאירוע · יום נוסף {ils(l.price_extra_day)} · יום איחור {ils(dressLateFee(l))} · פיקדון {ils(l.deposit)}{l.dress_value ? ` · שווי לפי המשכירה ${ils(l.dress_value)}` : ''}</dd>
+            <dt>פרסום התמונות ברשתות</dt><dd>{l.promo_ok ? `מותר מ-${fmtDateTime(l.promo_at)}` : l.promo_off_at ? `אסור, ההסכמה בוטלה ב-${fmtDateTime(l.promo_off_at)}` : 'אסור, אין הסכמה'}</dd>
             <dt>פרטים</dt><dd>{[typeOf(l.category), sizeLabel(l), l.color, l.length, l.sleeve && `שרוול ${l.sleeve}`, l.modest && 'צנועה', l.brand, l.condition].filter(Boolean).join(' · ')}</dd>
             {(l.bust || l.waist || l.hips || l.model_height) && <><dt>היקפים</dt><dd>{[l.bust && `חזה ${l.bust}`, l.waist && `מותן ${l.waist}`, l.hips && `ירכיים ${l.hips}`, l.model_height && `גובה המצולמת ${l.model_height}`].filter(Boolean).join(' · ')}</dd></>}
             <dt>איסוף</dt><dd>{l.city}{l.area_note ? ` (${l.area_note})` : ''} · {l.cleaning === 'included' ? 'ניקוי כלול' : 'השוכרת מנקה'}{l.min_days ? ` · לפחות ${l.min_days} ימי עסקים` : ''}{l.max_days ? ` · עד ${l.max_days} ימי עסקים` : ''}</dd>

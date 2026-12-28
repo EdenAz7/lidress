@@ -32,7 +32,7 @@ export default function HowItWorks() {
     <>
       <TopBar title={t('איך זה עובד')} />
       <main className="page pad stack18">
-        <p className="body">{t('LiDress מחברת בין נשים שיש להן שמלות לאירועים בארון לבין נשים שמחפשות שמלה לאירוע הבא. ככה זה עובד:')}</p>
+        <p className="body">{t('LiDress מחברת בין מי שיש לה שמלות לאירועים בארון לבין מי שמחפשת שמלה לאירוע הבא. ככה זה עובד:')}</p>
         <div className="tabs" role="tablist" aria-label={t('למי ההסבר')}>
           <button type="button" role="tab" aria-selected={tab === 'rent'} className={tab === 'rent' ? 'on' : ''} onClick={() => pick('rent')}>{t('שוכרות שמלה')}</button>
           <button type="button" role="tab" aria-selected={tab === 'lend'} className={tab === 'lend' ? 'on' : ''} onClick={() => pick('lend')}>{t('משכירות שמלה')}</button>

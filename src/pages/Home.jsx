@@ -124,7 +124,7 @@ export default function Home() {
         </section>
         <section className="stack12">
           <h2 className="h2">{t("מה זה LiDress?")}</h2>
-          <p className="body landing-text">{t("LiDress Showroom הוא אתר ישראלי להשכרת שמלות לאירועים בין נשים. משכירות מפרסמות שמלות מהארון שלהן וקובעות מחיר, ושוכרות מוצאות שמלה לפי מידה, עיר ותאריך ומזמינות אותה דרך האתר.")}</p>
+          <p className="body landing-text">{t("LiDress Showroom הוא אתר ישראלי להשכרת שמלות לאירועים מהארון הפרטי. משכירות מפרסמות שמלות מהארון שלהן וקובעות מחיר, ושוכרות מוצאות שמלה לפי מידה, עיר ותאריך ומזמינות אותה דרך האתר.")}</p>
           <LandingLinks />
         </section>
         <SiteFooter />

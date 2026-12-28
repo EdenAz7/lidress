@@ -9,6 +9,8 @@ import { RENTAL_FIELDS, sendChatPhoto, signChatPhotos } from '../lib/api.js';
 import { Handover, RentalPhotos, ReviewBox } from '../components/RentalExtras.jsx';
 import { MeetingBar, MeetingCard, MeetingSheet, MeetingSummary, useMeetings } from '../components/Meetings.jsx';
 import Delay from '../components/Delay.jsx';
+import BeforePay from '../components/BeforePay.jsx';
+import ChatNotice from '../components/ChatNotice.jsx';
 import RenterRating from '../components/RenterRating.jsx';
 import { CancelSheet, DisputeBox, DisputeSheet, LateReturnSheet } from '../components/RentalProblems.jsx';
 import { useNotifications } from '../lib/notifications.jsx';
@@ -22,7 +24,7 @@ const MSG_FIELDS = 'id, sender_id, body, kind, image_path, meeting, created_at';
 
 const ACTIONS = {
   approve: { label: t("אישור הבקשה"), title: t("לאשר את הבקשה?"), text: t("אחרי האישור לשוכרת יש 12 שעות לשלם. בינתיים התאריכים שמורים לה."), confirm: t("אישור") },
-  decline: { label: t("דחייה"), title: t("לדחות את הבקשה?"), text: t("השוכרת תקבל עדכון שהבקשה נדחתה, ולא תחויב."), confirm: t("דחייה"), outline: true },
+  decline: { label: t("דחייה"), title: t("לדחות את הבקשה?"), text: t("השוכרת תקבל עדכון שהבקשה נדחתה, ולא תחויב. אפשר לדחות בגלל התאריכים, המידה או דירוג נמוך. אסור לדחות בגלל גזע, דת, לאום, מין, נטייה מינית, השקפה, מעמד אישי, מוגבלות או כל סיבה אחרת שהחוק אוסר."), confirm: t("דחייה"), outline: true },
   pay: { label: t("תשלום (בדיקה)"), title: t("תשלום בדיקה"), text: t("ספק סליקה עוד לא מחובר, ולכן לא מתבצע חיוב אמיתי. הלחיצה מסמנת את ההזמנה כשולמה כדי לבדוק את התהליך."), confirm: t("סימון כשולם") },
   cancel: { label: t("ביטול ההזמנה"), outline: true },
   received: { label: t("קיבלתי את השמלה"), title: t("לאשר שקיבלת את השמלה?"), text: t("אפשר במקום לתת למשכירה את קוד המסירה. אחרי האישור אי אפשר לבטל את ההזמנה."), confirm: t("קיבלתי"), outline: true },
@@ -130,6 +132,14 @@ export default function Rental() {
   const ready = !!r;
   // The chat stays on its last message, also when a photo in it finishes loading, unless she scrolled up to read
   const atEnd = useRef(true);
+  const lastTop = useRef(0);
+  // only a move upwards is hers: a photo that opens also makes the list longer, with nobody touching it
+  const onListScroll = (e) => {
+    const b = e.currentTarget;
+    if (b.scrollHeight - b.scrollTop - b.clientHeight < 40) atEnd.current = true;
+    else if (b.scrollTop < lastTop.current) atEnd.current = false;
+    lastTop.current = b.scrollTop;
+  };
   const toEnd = () => { if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; };
   useEffect(() => { atEnd.current = true; toEnd(); }, [msgs.length, ready]);
   const meet = useMeetings(r, r?.owner_id === user?.id, loadMsgs);
@@ -238,6 +248,7 @@ export default function Rental() {
           {isOwner && <div className="sumrow total"><span>{t("נטו משוער לך")}</span><span>{agorot(free ? 0 : r.owner_net)}</span></div>}
           {!isOwner && <div className="sumrow total"><span>{r.paid_at ? t("שולם") : free ? t("לתשלום") : t("לתשלום אחרי אישור")}</span><span>{agorot(free ? 0 : r.rent_amount)}</span></div>}
           {!free && <div className="sumrow muted"><span>{t("פיקדון (תפיסת מסגרת)")}</span><span>{agorot(r.deposit)}</span></div>}
+          {!free && r.snapshot?.dress_value > 0 && <div className="sumrow muted"><span>{t("שווי השמלה, לפי המשכירה")}</span><span>{ils(r.snapshot.dress_value)}</span></div>}
           {!free && fee !== null && <div className="sumrow muted"><span>{t("איחור בלי אישור, לכל יום עסקים")}</span><span>{fee === 0 ? t("בלי תשלום") : ils(fee)}</span></div>}
           {!free && fee > 0 && <p className="muted small" style={{ margin: 0 }}>{t("עד גובה הפיקדון.")} {LATE_NOT_YET}</p>}
           {typeof r.late_waived === 'boolean' && owed.amount > 0 && <div className="sumrow"><span>{owed.days === 1 ? t("חזרה באיחור של יום עסקים אחד") : t("חזרה באיחור של {0} ימי עסקים", [owed.days])}</span><span>{r.late_waived ? t("המשכירה ויתרה") : agorot(owed.amount)}</span></div>}
@@ -253,6 +264,7 @@ export default function Rental() {
         {PAID.includes(r.status) && <RentalPhotos r={r} isOwner={isOwner} />}
         {r.status === 'completed' && <ReviewBox r={r} isOwner={isOwner} other={other} />}
 
+        {!isOwner && r.status === 'approved' && <BeforePay tryOn={r.snapshot?.try_on ?? r.listing?.try_on} start={r.start_date} />}
         {actions.length > 0 && (
           <div className="stack10">
             {actions.map((a) => (
@@ -266,7 +278,7 @@ export default function Rental() {
         <section className="chat" aria-label={t("צ׳אט")} id="chat" ref={chatRef}>
           <h2 className="h2">{t("צ׳אט עם")} {other?.first_name}</h2>
           {!PAID.includes(r.status) && <p className="muted small">{t("מספרי טלפון וקישורים מוסתרים עד התשלום. גם בתמונות לא שולחים פרטי קשר.")}</p>}
-          <div className="msgs" ref={listRef} onScroll={(e) => { const b = e.currentTarget; atEnd.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40; }} tabIndex={0} role="log" aria-label={t("ההודעות")}>
+          <div className="msgs" ref={listRef} onScroll={onListScroll} tabIndex={0} role="log" aria-label={t("ההודעות")}>
             {msgs.length === 0 && <p className="muted small center">{t("עוד אין הודעות.")}</p>}
             {msgs.map((m) => (m.kind === 'meeting' ? <MeetingCard key={m.id} m={m} msgs={msgs} meet={meet} user={user} other={other}><time>{fmtTime(m.created_at)}</time></MeetingCard> : (
               <div key={m.id} className={`bubble ${m.kind === 'staff' ? 'staff' : m.sender_id === user.id ? 'me' : 'them'}`}>
@@ -282,6 +294,7 @@ export default function Rental() {
             )))}
           </div>
           <MeetingBar meet={meet} />
+          <ChatNotice />
           <form className="chat-form" onSubmit={send}>
             {OPEN.includes(r.status) && (
               <>

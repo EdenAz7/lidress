@@ -90,7 +90,7 @@ async function resend(key: string, msg: Record<string, unknown>) {
   return res.ok ? "" : `resend ${res.status}: ${(await res.text()).slice(0, 300)}`;
 }
 
-const CATEGORY: Record<string, string> = { technical: "תקלה טכנית", account: "חשבון וכניסה", rental: "הזמנה", payment: "תשלום", other: "אחר",
+const CATEGORY: Record<string, string> = { technical: "תקלה טכנית", account: "חשבון וכניסה", rental: "הזמנה", payment: "תשלום", cancel: "ביטול הזמנה", photo: "תמונה בלי רשות", other: "אחר",
   question: "שאלה לפני הרשמה", partner: "שיתוף פעולה", press: "עיתונות", supplier: "הצעה מספק", general: "אחר (יצירת קשר)" };
 const CONTACT_KINDS = ["question", "partner", "press", "supplier", "general"];
 const CONFIRM: Record<Lang, { subject: (c: string) => string; title: string; body: (n: string, c: string) => string; footer: string }> = {

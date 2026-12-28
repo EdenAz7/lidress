@@ -5,6 +5,7 @@ import PushToggle from '../components/PushToggle.jsx';
 import LangSwitch from '../components/LangSwitch.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
+import { MARKETING_OLD, MARKETING_TEXT, MARKETING_VERSION } from '../lib/marketing.js';
 import { t, lang } from '../lib/i18n.js';
 
 // [group in the database, title, what is in it, is there an email for it]
@@ -38,9 +39,11 @@ export default function Settings() {
     reloadProfile();
   }
 
-  async function marketing(e) {
+  // A "yes" is always to the wording she sees now. A woman who agreed to the older, narrower wording keeps it until she widens it.
+  const narrow = !!profile?.marketing_opt_in && profile.marketing_version !== MARKETING_VERSION;
+  async function marketing(yes) {
     setErr('');
-    const { error } = await supabase.from('profile_private').update({ marketing_opt_in: e.target.checked }).eq('id', user.id);
+    const { error } = await supabase.from('profile_private').update(yes ? { marketing_opt_in: true, marketing_version: MARKETING_VERSION } : { marketing_opt_in: false }).eq('id', user.id);
     if (error) return setErr(errorText(error));
     reloadProfile();
   }
@@ -93,7 +96,8 @@ export default function Settings() {
             </tbody>
           </table>
           <p className="muted small" style={{ margin: 0 }}>{t("ביטולים, איחורים, בירורים והודעות מהצוות נשלחים תמיד. באתר עצמו מופיעות כל ההתראות.")}</p>
-          <label className="check"><input type="checkbox" checked={!!profile?.marketing_opt_in} onChange={marketing} /><span>{t("לקבל עדכונים ומבצעים")}</span></label>
+          <label className="check"><input type="checkbox" checked={!!profile?.marketing_opt_in} onChange={(e) => marketing(e.target.checked)} /><span>{narrow ? MARKETING_OLD : MARKETING_TEXT}</span></label>
+          {narrow && <button type="button" className="btn-link small" style={{ alignSelf: 'flex-start' }} onClick={() => marketing(true)}>{t("אני מסכימה לקבל אותם גם בוואטסאפ ובהתראות לטלפון")}</button>}
           <ErrorBox>{err}</ErrorBox>
         </section>
 

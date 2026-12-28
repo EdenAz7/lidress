@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ErrorBox } from '../components/ui.jsx';
-import TermsLink from '../components/TermsLink.jsx';
+import SignupConsents, { missing, PrivacyNote } from '../components/SignupConsents.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { CITIES, cleanPhone, safeNext, validPhone } from '../lib/format.js';
+import { MARKETING_VERSION } from '../lib/marketing.js';
 import { t } from '../lib/i18n.js';
 
 // After the first sign-in with Google: the details the email sign-up asks for.
@@ -13,7 +14,7 @@ export default function Welcome() {
   const [params] = useSearchParams();
   const next = safeNext(params.get('next'));
   const nav = useNavigate();
-  const [f, setF] = useState({ first_name: '', city: '', phone: '', terms: false, marketing: false });
+  const [f, setF] = useState({ first_name: '', city: '', phone: '', adult: false, terms: false, marketing: false });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -29,9 +30,10 @@ export default function Welcome() {
     if (!f.first_name.trim()) return setErr(t("חסר שם פרטי."));
     if (!f.city.trim()) return setErr(t("חסרה עיר."));
     if (!validPhone(f.phone)) return setErr(t("מספר הנייד צריך להיות ישראלי, למשל 050-1234567."));
-    if (!f.terms) return setErr(t("צריך לאשר את תנאי השימוש ומדיניות הפרטיות."));
+    if (missing(f)) return setErr(missing(f));
     setBusy(true);
-    const { error } = await supabase.rpc('complete_profile', { p_first_name: f.first_name, p_city: f.city, p_phone: cleanPhone(f.phone), p_marketing: f.marketing });
+    const { error } = await supabase.rpc('complete_profile', { p_first_name: f.first_name, p_city: f.city, p_phone: cleanPhone(f.phone), p_marketing: f.marketing,
+      p_adult: true, p_marketing_version: MARKETING_VERSION });
     setBusy(false);
     if (error) return setErr(errorText(error));
     await reloadProfile();
@@ -51,14 +53,8 @@ export default function Welcome() {
           <label className="field">{t("נייד")}<input value={f.phone} type="tel" inputMode="tel" dir="ltr" placeholder="050-1234567" onChange={(e) => setF({ ...f, phone: e.target.value })} autoComplete="tel" /></label>
         </div>
         <datalist id="cities3">{CITIES.map((c) => <option key={c} value={c} />)}</datalist>
-        <label className="check">
-          <input type="checkbox" checked={f.terms} onChange={(e) => setF({ ...f, terms: e.target.checked })} />
-          <span>{t("קראתי ואני מאשרת את")} <TermsLink>{t("תנאי השימוש, מדיניות הפרטיות וכללי הקהילה")}</TermsLink> {t("(חובה)")}</span>
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={f.marketing} onChange={(e) => setF({ ...f, marketing: e.target.checked })} />
-          <span>{t("אשמח לקבל עדכונים ומבצעים במייל ובמסרון (לא חובה, אפשר לבטל בכל רגע)")}</span>
-        </label>
+        <SignupConsents f={f} setF={setF} />
+        <PrivacyNote />
         <ErrorBox>{err}</ErrorBox>
         <button className="btn btn-primary btn-block" disabled={busy}>{busy ? t("שומרת…") : t("סיום")}</button>
       </form>

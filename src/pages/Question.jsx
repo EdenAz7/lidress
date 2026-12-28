@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
+import ChatNotice from '../components/ChatNotice.jsx';
 import ReportSheet from '../components/ReportSheet.jsx';
 import { TopBar, Loader, ErrorBox, Empty } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
@@ -97,6 +98,7 @@ export default function Question() {
               </div>
             ))}
           </div>
+          <ChatNotice />
           <form className="chat-form" onSubmit={send}>
             <label className="sr-only" htmlFor="q-input">{t("הודעה")}</label>
             <input id="q-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t("כתבי הודעה…")} maxLength={1500} />

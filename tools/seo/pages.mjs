@@ -27,7 +27,7 @@ if (!dir || !fs.existsSync(path.join(dir, 'seo.json'))) { console.error('usage: 
 const { shell, bodies, closedBodies = {}, questions } = JSON.parse(fs.readFileSync(path.join(dir, 'seo.json'), 'utf8'));
 
 /* ---------- what is public right now ---------- */
-const FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, model_height, bust, waist, hips, min_days, max_days, status, is_sample, created_at, updated_at, listing_images(id, url, thumb_url, position)';
+const FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, model_height, bust, waist, hips, min_days, max_days, status, is_sample, created_at, updated_at, listing_images(id, url, thumb_url, position, alt)';
 async function ask(url, init = {}) {
   const res = await fetch(SUPABASE_URL + url, { ...init, headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000) });
   if (!res.ok) throw new Error(`${url.split('?')[0]}: ${res.status} ${(await res.text()).slice(0, 200)}`);
@@ -95,7 +95,7 @@ function dressBody(l) {
   const kind = LANDING.find((p) => p.filter?.category === l.category);
   const im = pics(l);
   return `<div class="shell"><header class="topnav"><div class="topnav-in"><a href="/" class="topnav-logo"><img src="/brand/logo_word.png" alt="LiDress Showroom"/></a></div></header>`
-    + `<main class="page wide has-footer listing-page"><div class="gallery"><div class="gallery-track">${im.map((x, i) => `<img src="${esc(abs(x.url))}" alt="${esc(`${l.title}, תמונה ${i + 1} מתוך ${im.length}`)}"${i ? ' loading="lazy"' : ''}/>`).join('')}</div></div>`
+    + `<main class="page wide has-footer listing-page"><div class="gallery"><div class="gallery-track">${im.map((x, i) => `<img src="${esc(abs(x.url))}" alt="${esc(x.alt ? `${l.title}: ${x.alt}` : `${l.title}, תמונה ${i + 1} מתוך ${im.length}`)}"${i ? ' loading="lazy"' : ''}/>`).join('')}</div></div>`
     + `<div class="pad stack18"><h1 class="h1">${esc(l.title)}</h1><ul class="bullets">${dressText(l).map(([k, v]) => `<li><strong>${k}:</strong> ${esc(v)}</li>`).join('')}</ul>`
     + `${l.description ? `<p class="body">${esc(l.description)}</p>` : ''}<p><a class="btn btn-primary" href="/d/${esc(l.id)}/book">בקשת השכרה</a></p>`
     + `<p>${kind ? `<a href="${kind.path}">עוד ${esc(kind.name)}</a> · ` : ''}<a href="/catalog">לקטלוג</a> · <a href="/how">איך זה עובד</a></p></div></main></div>`;

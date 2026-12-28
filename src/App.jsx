@@ -25,6 +25,7 @@ import GetApp from './pages/GetApp.jsx';
 import Chats from './pages/Chats.jsx';
 import Question from './pages/Question.jsx';
 import Support from './pages/Support.jsx';
+import Cancel from './pages/Cancel.jsx';
 import Faq from './pages/Faq.jsx';
 import Settings from './pages/Settings.jsx';
 import HowItWorks from './pages/HowItWorks.jsx';
@@ -124,6 +125,7 @@ function Site() {
         <Route path="/faq" element={<Faq />} />
         <Route path="/how" element={<HowItWorks />} />
         <Route path="/accessibility" element={<Accessibility />} />
+        <Route path="/cancel" element={<Cancel />} />
         <Route path="/terms" element={<Terms />} />
         {LANDING.map((p) => <Route key={p.path} path={p.path} element={<Landing />} />)}
         <Route path="*" element={<NotFound />} />

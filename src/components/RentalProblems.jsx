@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { RefundNote } from './BeforePay.jsx';
 import { ErrorBox, Sheet } from './ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { agorot, DISPUTE_KINDS, fmtTime, LATE_NOT_YET } from '../lib/format.js';
@@ -71,7 +72,8 @@ export function CancelSheet({ open, r, isOwner, onClose, onDone }) {
     <Sheet open={open} title={t("לבטל את ההזמנה?")} onClose={onClose}
       footer={<><button type="button" className="btn btn-outline" onClick={onClose}>{t("חזרה")}</button>
         <button type="button" className="btn btn-primary grow" disabled={busy} onClick={go}>{busy ? t("רגע…") : t("ביטול ההזמנה")}</button></>}>
-      <p className="muted" style={{ margin: 0 }}>{t("הצד השני יקבל עדכון עם הסיבה. אי אפשר לחזור מביטול.")}{r.status === 'paid' ? ' ' + t("החזרים לפי מדיניות הביטול [נוסח מדיניות הביטול ממתין לאישור משפטי].") : ''}</p>
+      <p className="muted" style={{ margin: 0 }}>{t("הצד השני יקבל עדכון עם הסיבה. אי אפשר לחזור מביטול.")}</p>
+      <RefundNote r={r} isOwner={isOwner} />
       <Choices name="cancel-reason" legend={t("למה את מבטלת?")} value={reason} onChange={setReason}
         options={REASONS[isOwner ? 'owner' : 'renter'].map((x) => [x, t(x)])} />
       {reason === OTHER && <label className="field">{t("הסיבה")}<input value={text} maxLength={300} onChange={(e) => setText(e.target.value)} /></label>}

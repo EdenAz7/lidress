@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import ChatNotice from './ChatNotice.jsx';
 import Icon from './Icon.jsx';
 import { ErrorBox, Sheet } from './ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
@@ -48,6 +49,7 @@ export default function AskOwner({ l }) {
           <textarea rows={4} value={text} maxLength={1500} onChange={(e) => setText(e.target.value)} placeholder={t("למשל: הבד נמתח? השמלה מתאימה גם למידה 40?")} />
           <span className="hint">{t("השאלה בחינם ולא מחייבת. מספרי טלפון וקישורים מוסתרים.")}</span>
         </label>
+        <ChatNotice />
         <ErrorBox>{err}</ErrorBox>
       </Sheet>
     </>

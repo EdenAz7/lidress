@@ -59,7 +59,7 @@ export default function Listing() {
   return (
     <>
       <main className="page wide has-footer listing-page">
-        <Gallery key={l.id} photos={imgs.map((im, i) => ({ key: im.id || im.url, src: imgUrl(im.url), alt: t("{0}, תמונה {1} מתוך {2}", [l.title, i + 1, imgs.length]) }))}>
+        <Gallery key={l.id} photos={imgs.map((im, i) => ({ key: im.id || im.url, src: imgUrl(im.url), alt: im.alt ? `${l.title}: ${im.alt}` : t("{0}, תמונה {1} מתוך {2}", [l.title, i + 1, imgs.length]) }))}>
           <div className="gallery-top">
             <button type="button" className="heart-btn static" aria-label={t("חזרה")} onClick={() => (window.history.length > 1 ? nav(-1) : nav('/catalog'))}><Icon name="back" /></button>
             <div className="row gap8">
@@ -100,6 +100,7 @@ export default function Listing() {
             <button type="button" className="btn-link muted small" style={{ alignSelf: 'flex-start' }}
               onClick={() => (user ? setReport(true) : nav(`/login?next=/d/${l.id}`))}>{t("דיווח על השמלה")}</button>
           )}
+          {!mine && <Link to={`/support?cat=photo&from=/d/${l.id}`} className="muted small" style={{ alignSelf: 'flex-start' }}>{t("פורסמה כאן תמונה שלי בלי רשות")}</Link>}
         </div>
       </main>
       <footer className="actionbar">
