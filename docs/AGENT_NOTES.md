@@ -263,6 +263,9 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   collaborations, press, suppliers). no-reply@ = automatic emails (password reset, requests, approvals, reminders);
   an answer to one reaches support@. A new automatic email leaves from no-reply@ with reply-to support@.
   Every automatic email has a box "לא מסתדרת? כתבי לנו ונעזור לך: support@…" under its text (HELP in send-email, and in recovery.html).
+  All of them open with the picture `public/brand/mail_head.png` (opaque pink, so it stays light in dark mode). The header is in three
+  places: html() in send-email, `supabase/auth/confirmation.html` and `supabase/auth/recovery.html`. The two templates are copied by hand to
+  Authentication → Emails; all three were live and equal to the repo on 2026-12-28.
 - Support: two forms in Support.jsx, /support and /contact → support_tickets (S-1001…) → email to support@ or contact@
   by the kind + a confirmation from that same address;
   admin screen "פניות שירות". Instagram: instagram.com/lidress.showroom.
