@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
+import { SocialIcon } from '../components/SocialLinks.jsx';
 import { TopBar, Loader, ErrorBox, Empty, Chip, Confirm, PhotoView } from '../components/ui.jsx';
 import ReportSheet from '../components/ReportSheet.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
@@ -12,7 +13,7 @@ import RenterRating from '../components/RenterRating.jsx';
 import { CancelSheet, DisputeBox, DisputeSheet, LateReturnSheet } from '../components/RentalProblems.jsx';
 import { useNotifications } from '../lib/notifications.jsx';
 import { useAuth } from '../lib/auth.jsx';
-import { STATUS, lateDays, lateFee, lateOwed, notHandedOver, lateLabel, agorot, ils, fmtRange, fmtTime, imgUrl, LATE_NOT_YET } from '../lib/format.js';
+import { STATUS, lateDays, lateFee, lateOwed, notHandedOver, lateLabel, agorot, ils, fmtRange, fmtTime, imgUrl, whatsappUrl, LATE_NOT_YET } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
 const PAID = ['paid', 'handed_over', 'returned', 'completed', 'disputed'];
@@ -150,6 +151,7 @@ export default function Rental() {
   const late = lateDays(r);
   const fee = lateFee(r.snapshot);
   const owed = r.handed_over_at ? lateOwed(r) : { days: 0, amount: 0 };   // back after its date, or still out
+  const whatsapp = whatsappUrl(contact?.phone);
   const free = !OPEN.includes(r.status) && !r.paid_at;   // closed before any payment: nothing is owed
 
   const actions = [];
@@ -217,7 +219,12 @@ export default function Rental() {
             <Icon name="phone" style={{ color: '#782345' }} />
             <div className="stack2">
               <strong>{contact.first_name}</strong>
-              {contact.phone ? <a href={`tel:${contact.phone}`} dir="ltr" className="link-strong">{contact.phone}</a> : <span className="muted small">{t("לא נמסר טלפון")}</span>}
+              {contact.phone ? (
+                <span className="row gap8">
+                  <a href={`tel:${contact.phone}`} dir="ltr" className="link-strong">{contact.phone}</a>
+                  {whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer" className="wa-link" aria-label={t("הודעה בוואטסאפ ל{0}", [contact.first_name])} title={t("וואטסאפ")}><SocialIcon name="whatsapp" size={30} /></a>}
+                </span>
+              ) : <span className="muted small">{t("לא נמסר טלפון")}</span>}
             </div>
           </section>
         )}

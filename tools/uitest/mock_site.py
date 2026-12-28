@@ -10,7 +10,7 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, google, commit, launch, launchdb, quality, gallery, swipe, filters, lateness, questions, trial, admin2, photos, confirm, seo, cookies, tour or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, google, commit, launch, launchdb, quality, gallery, swipe, filters, lateness, questions, trial, admin2, photos, whatsapp, confirm, seo, cookies, tour or pages. Empty = all of them
 # Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -83,6 +83,7 @@ QUESTION_MSGS = {'q1': [{'id': 'qm1', 'sender_id': R, 'body': 'היי, הבד נ
 calls = []
 # The commitment texts come from the migration itself, so the test shows the real wording.
 import re
+CONTACT = {'renter': '0543334444', 'owner': '0521112222'}   # the phones that rental_contact gives after the payment
 def commitment_texts():
     sql = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../supabase/commitments.sql'), encoding='utf8').read()
     vals = re.findall(r"'((?:[^']|'')*)'", sql[sql.rindex("\nvalues ('owner', 1,"):sql.rindex('on conflict (kind, version)')])
@@ -259,6 +260,9 @@ async def handle(route):
             return await ok('050' in (req.post_data or ''))
         if fn == 'busy_ranges':
             return await ok(BUSY)
+        if fn == 'rental_contact':
+            r_ = next((y for y in RENTALS if y['id'] == json.loads(req.post_data)['p_id']), None)
+            return await ok([{'first_name': 'מאיה', 'phone': CONTACT['renter']} if r_ and r_['owner_id'] == U else {'first_name': 'נועה', 'phone': CONTACT['owner']}])
         if fn == 'delay_dates':
             d = DELAY_DATES.get(json.loads(req.post_data)['p_rental'])
             return await ok([d] if d else [])
@@ -1396,6 +1400,39 @@ async def trial_checks(b, base):
         print(' sideways scroll:', await pg.evaluate('document.documentElement.scrollWidth > innerWidth'), '(False) errors:', errs)
         await ctx.close()
 
+# The other side's phone on a paid booking: the number calls, the logo next to it opens a WhatsApp chat.
+async def whatsapp_checks(b, base):
+    for lang, size in (('he', (390, 844)), ('he', (320, 568)), ('en', (390, 844)), ('fr', (390, 844)), ('he', (1366, 860))):
+        name = f"wa_{lang}_{size[0]}"
+        def check(what, ok, extra=''): print('whatsapp', name, what, 'OK' if ok else 'FAIL', extra)
+        ctx = await b.new_context(viewport={'width': size[0], 'height': size[1]}, device_scale_factor=2)
+        await ctx.route('https://test.supabase.co/**', handle); await ctx.route('wss://test.supabase.co/**', lambda r: r.abort())
+        opened = []
+        async def wa(route): opened.append(route.request.url); await route.fulfill(status=200, content_type='text/html', body='WhatsApp')
+        await ctx.route('https://wa.me/**', wa)
+        await ctx.add_init_script(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', '{lang}'); localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        for id_, who, phone in (('r6', 'renter', '0543334444'), ('r7', 'owner', '0521112222'), ('r4', 'renter', '0543334444')):   # as the owner, as the renter, and with the dress out
+            await pg.goto(base + 'r/' + id_); link = pg.locator('.infobox a.wa-link'); await link.wait_for()
+            box, num = await pg.evaluate('''async () => { await document.fonts.ready; await new Promise((r) => setTimeout(r, 300));   // the letters load late and move the lines
+              return ['.infobox a.wa-link', '.infobox a[href^="tel:"]'].map((x) => document.querySelector(x).getBoundingClientRect().toJSON()); }''')
+            side = box['x'] + box['width'] <= num['x'] + 1 if lang == 'he' else box['x'] >= num['x'] + num['width'] - 1
+            check(f'{id_} number and logo', await pg.locator('.infobox a[href^="tel:"]').get_attribute('href') == 'tel:' + phone and await link.get_attribute('href') == 'https://wa.me/972' + phone[1:])
+            check(f'{id_} place and size', side and min(box['width'], box['height']) >= 44 and abs(box['y'] + box['height'] / 2 - num['y'] - num['height'] / 2) < 2, f'{box} {num}')
+            await shot(pg, f'{name}_{id_}')
+        async with ctx.expect_page() as other: await link.click()
+        await (await other.value).wait_for_load_state(); check('opens the chat', opened == ['https://wa.me/972543334444'], str(opened)); await (await other.value).close()
+        label = await link.get_attribute('aria-label'); check('label', 'מאיה' in label and (lang == 'he') == ('הודעה' in label), label)
+        for phone, want in (('543334444', 'https://wa.me/972543334444'), ('+972-54-333-4444', 'https://wa.me/972543334444'), ('021234567', None), (None, None)):   # an old way of writing, not a mobile, no phone
+            CONTACT['renter'] = phone; await pg.goto(base + 'r/r6'); await pg.locator('.infobox strong').first.wait_for(); await pg.wait_for_timeout(200)
+            check(f'phone {phone}', (await link.get_attribute('href') if await link.count() else None) == want)
+        CONTACT['renter'] = '0543334444'
+        RENTALS[2]['respond_by'] = '2026-12-13T10:00:00Z'
+        await pg.goto(base + 'r/r3'); await pg.locator('.sumbox').wait_for(); await pg.wait_for_timeout(300); check('hidden before the payment', await link.count() == 0)
+        RENTALS[2].pop('respond_by')
+        check('no sideways scroll, no errors', not await pg.evaluate('document.documentElement.scrollWidth > innerWidth') and not errs, str(errs))
+        await ctx.close()
+
 # Swipe: the page stays in its place while a dress is dragged to either side, saving doesn't wait for the server,
 # and "start over" brings the dresses back at once. A real phone (is_mobile): only there does a page that is too wide move.
 async def swipe_checks(b, base):
@@ -1645,6 +1682,7 @@ async def main():
         if ONLY == 'filters': await filter_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'lateness': await lateness_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'gallery': await gallery_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
+        if ONLY == 'whatsapp': await whatsapp_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'photos': await photo_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launch': await launch_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'commit':   # only the commitment checks (faster while working on them)
@@ -1679,7 +1717,7 @@ async def main():
         await shot(pg, 'he_a11y')
         print('a11y classes', await pg.evaluate("document.documentElement.className"))
         await pg.get_by_role('button', name='איפוס הגדרות').click(); await pg.keyboard.press('Escape')
-        if ONLY != 'pages': await google_checks(b, base); await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await quality_checks(b, base); await gallery_checks(b, base); await swipe_checks(b, base); await filter_checks(b, base); await lateness_checks(b, base); await seo_checks(b, base); await photo_checks(b, base)
+        if ONLY != 'pages': await google_checks(b, base); await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await quality_checks(b, base); await gallery_checks(b, base); await swipe_checks(b, base); await filter_checks(b, base); await lateness_checks(b, base); await seo_checks(b, base); await photo_checks(b, base); await whatsapp_checks(b, base)
         # bookings: arranging a time, cancelling with a reason, reporting a problem, late return
         async def go(route_, name, wait=1100):
             await pg.goto(base + route_); await pg.wait_for_timeout(wait); await pg.screenshot(path=f'{OUT}/{name}.png', full_page=True)

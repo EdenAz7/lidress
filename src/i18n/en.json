@@ -1407,5 +1407,7 @@
 "המשכירה ויתרה": "Waived by the owner",
 "מחיר ליום עסקים נוסף או ליום איחור": "Price for an extra business day or a late day",
 "ליום נוסף שהוזמן מראש, וגם ליום איחור שלא אישרת. אם השמלה חוזרת באיחור, את מחליטה אם לוותר. ריק = בלי תשלום.": "For an extra day booked in advance, and also for a late day you did not approve. If the dress comes back late, you decide whether to waive it. Empty = no charge.",
-"על איחור אין עמלה, והתשלום הוא עד גובה הפיקדון.": "There is no commission on late days, and the payment is up to the deposit."
+"על איחור אין עמלה, והתשלום הוא עד גובה הפיקדון.": "There is no commission on late days, and the payment is up to the deposit.",
+"הודעה בוואטסאפ ל{0}": "WhatsApp message to {0}",
+"וואטסאפ": "WhatsApp"
 }

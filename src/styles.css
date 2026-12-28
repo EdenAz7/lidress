@@ -510,6 +510,7 @@ img { display: block; max-width: 100%; }
 .social-row > * { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; color: var(--charcoal); text-decoration: none; font-size: 14px; }
 .social-row a:hover { color: var(--bordeaux); text-decoration: underline; }
 .social-ic { flex-shrink: 0; }
+.wa-link { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-block: -6px; border-radius: 12px; }
 .social-soon { display: flex; flex-direction: column; line-height: 1.2; }
 .social-soon .muted { font-size: 12px; }
 .sitefoot .social-row { justify-content: space-between; gap: 8px 6px; padding-top: 12px; border-top: 1px solid var(--line); }

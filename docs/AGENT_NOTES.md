@@ -245,7 +245,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
   the screenshots (/tmp/mockdist_open is the site once it is open, from tools/uitest/open.json.
-  UITEST_ONLY=signup | google | commit | launch | launchdb | quality | gallery | swipe | filters | lateness | questions | trial | photos | admin2 (UITEST_SIZE=390 or 1366: one screen) | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
+  UITEST_ONLY=signup | google | commit | launch | launchdb | quality | gallery | swipe | filters | lateness | questions | trial | photos | whatsapp | admin2 (UITEST_SIZE=390 or 1366: one screen) | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.
@@ -294,7 +294,9 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Support: two forms in Support.jsx, /support and /contact → support_tickets (S-1001…) → email to support@ or contact@
   by the kind + a confirmation from that same address;
   admin screen "פניות שירות". Instagram: instagram.com/lidress.showroom.
-  TikTok and Facebook icons are shown (SocialLinks.jsx); Eden will send their addresses. No WhatsApp.
+  TikTok and Facebook icons are shown (SocialLinks.jsx); Eden will send their addresses. No WhatsApp for the support.
+- The other side's phone on a paid booking (Rental.jsx): the number calls, and the WhatsApp logo next to it opens a chat (Eden, 2026-12-28).
+  `whatsappUrl()` in format.js gives the address, or null when it isn't an Israeli mobile, and then there is no logo. Test: UITEST_ONLY=whatsapp.
 - Footer (Eden, 2026-12-23, "looks a bit messy"): the links stand in two straight columns, four for help and three legal,
   each with an icon of its own, then the networks. A new link needs an icon too, and `.sitefoot-links` counts four rows.
 - Photos of a dress (Eden, 2026-12-23): arrows right and left only on a computer; on a phone a swipe, without arrows.

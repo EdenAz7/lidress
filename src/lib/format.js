@@ -182,6 +182,8 @@ export function cleanPhone(p) {
 export function validPhone(p) {
   return /^05\d{8}$/.test(cleanPhone(p));
 }
+// A WhatsApp chat with this number, or null when it isn't an Israeli mobile. WhatsApp wants 972 instead of the first 0.
+export const whatsappUrl = (p) => (validPhone(p) ? `https://wa.me/972${cleanPhone(p).slice(1)}` : null);
 
 // Where to go after signing in: only a page of this site, never an address that somebody put in a link.
 export const safeNext = (next) => (/^\/(?![/\\])/.test(next || '') ? next : '/');
