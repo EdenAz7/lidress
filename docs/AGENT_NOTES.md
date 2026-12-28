@@ -105,9 +105,8 @@ in the masculine. The site speaks to its users in the feminine.
 - lateness.sql: `gap_days()` = 2 business days stay free between two bookings of a dress, for every dress. rentals.hold is
   the rental and the free days AFTER it (`gap_end`), and `listing_is_free` / `busy_ranges` follow it; days an owner blocks
   are exactly those days, with no gap. `rental_back_day()` = when the dress is really back (a dress still out counts as back
-  today at the earliest). listings.buffer_days is not read any more. listings.late_fee = shekels per late BUSINESS day, 0 to
-  1000, null = the owner hasn't set it (dresses from before; the closet reminds her and the form demands it). A booking keeps
-  its price in snapshot.late_fee. rental_delays + delay_dates / request_delay / answer_delay: the renter asks while the
+  today at the earliest). listings.buffer_days is not read any more. listings.late_fee is not read any more either (since
+  one_price.sql; the saved prices stay in it). A booking keeps its price for a late BUSINESS day in snapshot.late_fee. rental_delays + delay_dates / request_delay / answer_delay: the renter asks while the
   booking is handed_over, up to a week and never into the next booking or its gap, 5 requests at most; approval moves
   end_date, days and hold; no answer = `unanswered` (expire_stale) = not approved. Its three notice kinds have no group.
 - questions.sql: a question to the owner before any booking. questions (one per woman and dress; it stays when the dress is
@@ -116,7 +115,7 @@ in the masculine. The site speaks to its users in the feminine.
   `question` (group requests, one until she reads it). The service team reads them in the admin (`/admin/questions`), and can't write there.
   Trying a dress on: listings.try_on (the owner marks it in the form) and rental_meetings.stage 'fitting': only while the
   booking is paid and before its first day; the owner may offer it also when it isn't marked.
-- trial.sql: Eden's decisions of 2026-12-27. It holds the newest request_rental and rental_action. A booking may start today;
+- trial.sql: Eden's decisions of 2026-12-27. It holds the newest rental_action (the newest request_rental is in one_price.sql). A booking may start today;
   the owner has 48 hours, and both answering and paying end at 23:59 of the start day at the latest (start_day_end). The
   notice of a request comes from notify_request (its own trigger) and names the exact time (meta.until). The highest price
   for an event is 1,500. The form also asks for 2 photos before publishing (Editor.jsx only, not the database).
@@ -136,6 +135,12 @@ in the masculine. The site speaks to its users in the feminine.
   name_fr are shown. On the site use useCategories() / typeName(key) from src/lib/categories.js, not CATEGORIES of format.js (the
   first list before the answer arrives, and the pages for Google in tools/seo). The first four can be hidden, not deleted. The home page shows the first 5.
   The guided tour still names the first four in its text.
+- one_price.sql (Eden, 2026-12-28): a late business day costs the same as an extra one, so there is one field in the form
+  (listings.price_extra_day; 0 or empty = lateness costs nothing) and `dressLateFee()` in format.js; `lateFee(snapshot)` is the price of a
+  booking. When a dress comes back late its owner chooses while she confirms the return: confirm_return(p_id, p_waive) →
+  rentals.late_waived (LateReturnSheet in RentalProblems.jsx; both sides and the admin see it). null = nothing to choose, or the rental
+  closed by itself after 48 hours without a choice; my proposal, in the lawyer's file too: then nothing is charged.
+  `late_owed()` / `lateOwed()` = the amount, up to the deposit.
 - Storage buckets: listing-images (public), rental-photos (private), chat-images (private), site-assets.
 - Local test: `cd tools/dbtest && npm install && node run.mjs` (PGlite + tools/dbtest/stub.sql). Must print
   PASS for every self-test before anything goes live.
@@ -154,7 +159,7 @@ Use the Supabase dashboard in Eden's Chrome (Claude in Chrome):
    Self-tests show their OK message as an error – that is the pass.
 6. Leaving the editor with text in it triggers a "Leave site?" dialog: navigate with force.
 7. Run ALL self-tests on the live database after any migration (selftest.sql, selftest_admin.sql,
-   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, selftest_start_day.sql, selftest_lateness.sql, selftest_questions.sql, selftest_trial.sql, selftest_two_step.sql, selftest_corrections.sql, selftest_categories.sql, and newer ones). Note: the admin self-test's comment line also
+   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, selftest_start_day.sql, selftest_lateness.sql, selftest_questions.sql, selftest_trial.sql, selftest_two_step.sql, selftest_corrections.sql, selftest_categories.sql, selftest_one_price.sql, and newer ones). Note: the admin self-test's comment line also
    contains its OK text; read the "Failed to run sql query" line.
 
 ## 4. Edge Functions (deployed from the dashboard)
@@ -252,12 +257,12 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - A dress can have up to 5 sizes. Sample dresses were removed.
 - Price per event includes 5 business days (Friday and Saturday not counted) + price per extra business
   day. If the renter returns it after dry cleaning she gets 2 extra business days free.
-- Lateness (Eden, 2026-12-27): the owner sets the price of a late day for each dress, 0 is allowed; an approved delay costs
-  nothing; no answer = not approved; it is taken from the deposit, up to the deposit, and all of it goes to the owner, without
+- Lateness (Eden, 2026-12-27 and 28): one price for an extra day and for a late day, 0 is allowed; the owner may give it up when the
+  dress comes back; an approved delay costs nothing; no answer = not approved; it is taken from the deposit, up to the deposit, and all of it goes to the owner, without
   the 18%. Two business days are locked between bookings, for every dress. The lawyer hasn't approved the rules and nothing
   is charged, so every place that shows the price also shows LATE_NOT_YET (format.js): change it there when payments start.
 - Before the trial (Eden's answers on cards, 2026-12-27): a renter may ask the owner a question before a request; a dress can
-  be tried on only after the payment and only if its owner agreed; pickup only, no delivery; the owner sees the renter's
+  be tried on only after the advance (מקדמה, Eden's word on 2026-12-28; the site itself still takes the whole price at once) and only if its owner agreed; pickup only, no delivery; the owner sees the renter's
   rating and what earlier owners wrote next to her request (RenterRating.jsx); the owner sets the deposit and 0 is allowed,
   with a warning in the form; no laundry receipt is asked for.
 - LiDress commission 18%. Payments are NOT real yet (a "test payment" button); deposit is shown as a card hold.

@@ -84,6 +84,7 @@ img { display: block; max-width: 100%; }
 .bn-item.active .bn-pill { background: var(--pastel); }
 .actionbar { position: fixed; bottom: 0; left: 0; right: 0; margin-inline: auto; width: 100%; max-width: var(--shell); z-index: 30; background: #fff; border-top: 1px solid var(--line);
   display: flex; align-items: center; gap: 12px; padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); }
+.actionbar .btn.grow { min-width: 0; white-space: normal; line-height: 1.2; }   /* a long name of the next step, in French */
 
 /* home */
 .searchlink { height: 50px; border-radius: 25px; background: var(--gray); display: flex; align-items: center; gap: 10px; padding: 0 16px; text-decoration: none; color: var(--text2); }
@@ -172,9 +173,9 @@ img { display: block; max-width: 100%; }
 .fs legend { font-size: 16px; font-weight: 600; padding: 0; margin-bottom: 10px; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.5; cursor: pointer; }
 .check input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--bordeaux); flex-shrink: 0; }
-.radio { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 14px; border-radius: 14px; border: 1.5px solid var(--border); cursor: pointer; }
+.radio { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 8px 14px; border-radius: 14px; border: 1.5px solid var(--border); cursor: pointer; }
 .radio.on { border-color: var(--bordeaux); background: var(--powder); }
-.radio input { width: 20px; height: 20px; margin: 0; accent-color: var(--bordeaux); }
+.radio input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--bordeaux); }
 .money { position: relative; display: flex; }
 .money input { padding-inline-end: 34px; }
 .money span { position: absolute; inset-inline-end: 14px; top: 13px; color: var(--text2); font-weight: 400; }

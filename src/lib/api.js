@@ -2,7 +2,7 @@ import { supabase } from './supabase.js';
 import { t } from './i18n.js';
 import { reportError } from './errors.js';
 
-export const LISTING_FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, area_note, late_fee, try_on, model_height, bust, waist, hips, min_days, max_days, status, is_sample, hidden_at, hidden_reason, fix_at, fix_reason, created_at, listing_images(id, url, thumb_url, position), owner:profiles!listings_owner_id_fkey(first_name, city, created_at, avatar_url)';
+export const LISTING_FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, area_note, try_on, model_height, bust, waist, hips, min_days, max_days, status, is_sample, hidden_at, hidden_reason, fix_at, fix_reason, created_at, listing_images(id, url, thumb_url, position), owner:profiles!listings_owner_id_fkey(first_name, city, created_at, avatar_url)';
 
 const like = (v) => `%${String(v).replace(/[%,()*]/g, ' ').trim()}%`;
 

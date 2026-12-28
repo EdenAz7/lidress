@@ -84,8 +84,16 @@ export const COMMISSION = 0.18;
 
 // Between one booking of a dress and the next these business days always stay free (gap_days() in the database).
 export const GAP_DAYS = 2;
-// The price the owner set for each late business day, in shekels. null = she hasn't set one yet.
-export const lateFee = (x) => (x?.late_fee === '' || x?.late_fee === undefined ? null : x.late_fee);
+// A late business day the owner didn't approve costs the same as an extra one (one_price.sql). 0 = lateness costs nothing.
+export const dressLateFee = (l) => Number(l?.price_extra_day) || 0;
+// The late price a booking was made with, from its snapshot. null = a booking from before there was one.
+export const lateFee = (snapshot) => snapshot?.late_fee ?? null;
+// What a late return comes to, as late_owed() in the database: business days after the return date, up to the deposit.
+export function lateOwed(r) {
+  const back = r.returned_at ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date(r.returned_at)) : todayIL();
+  const days = back > r.end_date ? businessDays(addDays(r.end_date, 1), back) : 0;
+  return { days, amount: Math.min(days * (lateFee(r.snapshot) || 0) * 100, r.deposit) };   // agorot
+}
 // No card is charged for lateness yet, and the lawyer hasn't approved the rules. Every place that shows the price says so:
 // change it here when payments start.
 export const LATE_NOT_YET = t("עדיין לא גובים באתר תשלום על איחור, והכללים הסופיים יופיעו לפני שזה יתחיל.");

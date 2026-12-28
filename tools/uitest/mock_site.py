@@ -34,13 +34,13 @@ RATED = {'v': False}   # True = everyone has ratings
 def listing(i, img, title, hidden=None, sample=False, status='active'):
     return {'id': f'00000000-0000-0000-0000-00000000000{i}', 'owner_id': O, 'title': title, 'description': 'תיאור לדוגמה.',
             'category': 'ערב', 'size': '36', 'sizes': ['36', '38', '40'], 'color': 'ורוד', 'length': 'מקסי', 'condition': 'כמו חדשה', 'price_event': 450,
-            'price_extra_day': 60, 'deposit': 500, 'cleaning': 'included', 'city': 'רמת גן', 'area_note': None, 'late_fee': 40,
+            'price_extra_day': 60, 'deposit': 500, 'cleaning': 'included', 'city': 'רמת גן', 'area_note': None,
             'status': status, 'is_sample': sample, 'hidden_at': hidden, 'hidden_reason': 'תמונה לא מתאימה' if hidden else None,
             'created_at': '2026-12-10T10:00:00Z', 'bust': 88, 'waist': 70, 'hips': None, 'model_height': 168, 'listing_images': [{'url': f'samples/{img}.jpg', 'position': 0}],
             'owner': {'first_name': 'נועה', 'city': 'רמת גן'}}
 LISTINGS = [listing(1, 'd_pink', 'שמלת פוקסיה'), listing(2, 'd_silver', 'שמלת ערב נוצצת', sample=True),
             listing(3, 'd_champ', 'שמלת סאטן שמפניה', hidden='2026-12-13T09:00:00Z'), listing(4, 'd_mauve', 'שמלת מוקה', status='paused')]
-LISTINGS[3]['late_fee'] = None   # a dress from before the late price: its owner hasn't set one yet
+LISTINGS[3]['price_extra_day'] = 0   # no price for an extra day, so lateness costs nothing
 MINE = {**listing(9, 'd_silver', 'השמלה שלי'), 'owner_id': U}
 OPEN = [x for x in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'open.json'), encoding='utf8'))['listings'] if x['id'] != LISTINGS[0]['id']]   # dresses that have a page file
 def rental(id_, code, status):
@@ -299,7 +299,9 @@ async def handle(route):
             return await ok([{'avg_all': 4.7, 'count_all': 3, 'avg_owner': None, 'count_owner': 0, 'avg_renter': 4.7, 'count_renter': 3}] if RATED['v'] else [])
         if fn == 'popular_listing_ids':
             return await ok([LISTINGS[1]['id'], LISTINGS[0]['id']])
-        if fn in ('propose_meeting', 'confirm_meeting', 'cancel_rental', 'open_dispute', 'set_my_notif_prefs'):
+        if fn in ('propose_meeting', 'confirm_meeting', 'cancel_rental', 'open_dispute', 'set_my_notif_prefs', 'confirm_return'):
+            if fn == 'confirm_return':
+                x = json.loads(req.post_data); next(y for y in RENTALS if y['id'] == x['p_id']).update(status='completed', late_waived=x.get('p_waive'), returned_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
             calls.append('ACTION ' + fn + ' ' + (req.post_data or ''))
             return await route.fulfill(status=204, headers={'access-control-allow-origin': '*'})
         if fn == 'admin_service_staff':
@@ -387,7 +389,6 @@ async def fill_dress(pg, base):
     await pg.locator('.pill', has_text='38').first.click(); await nxt.click()
     await pg.locator('.progress-bars .on').nth(2).wait_for()   # the server first checks the texts for contact details
     await pg.locator('main input[inputmode=numeric]').first.fill('400')
-    await pg.locator('input[aria-describedby=late-hint]').fill('0')
     await pg.locator('main select').filter(has=pg.locator('option', has_text='חיפה')).select_option('חיפה'); await nxt.click(); await pg.wait_for_timeout(300)
     return nxt
 
@@ -617,13 +618,13 @@ async def lateness_checks(b, base):
     for lang, w, h, nm in (('he', 390, 844, 'he'), ('he', 1366, 860, 'dt'), ('en', 390, 844, 'en'), ('fr', 390, 844, 'fr')):
         if only and only != nm: continue
         he = lang == 'he'; c, p = await page(lang, w, h)
-        # what a renter sees before she books: a price, no charge, not set yet
-        for fee, want in ((40, 'איחור בהחזרה: 40 ₪ לכל יום עסקים'), (0, 'איחור בהחזרה: בלי תשלום'), (None, 'איחור בהחזרה: עוד לא נקבע מחיר')):
-            LISTINGS[0]['late_fee'] = fee; await go(p, 'd/' + LISTINGS[0]['id'], '.info-row')
+        # what a renter sees before she books: the price of an extra day, or no charge. Also on a dress that can't be booked for extra days
+        for fee, want in ((40, 'איחור בהחזרה: 40 ₪ לכל יום עסקים'), (0, 'איחור בהחזרה: בלי תשלום')):
+            LISTINGS[0].update(price_extra_day=fee, max_days=3); await go(p, 'd/' + LISTINGS[0]['id'], '.info-row')
             txt = await p.locator('main').inner_text()
             if he: check(f'{nm} dress {fee}', want in txt and ('עדיין לא גובים' in txt) == bool(fee))
             await p.locator('.info-row').nth(2).scroll_into_view_if_needed(); await shot(p, f'late_{nm}_dress_{fee}')
-        LISTINGS[0]['late_fee'] = 40
+        LISTINGS[0].update(price_extra_day=40, max_days=None)
         BUSY[:] = [{'start_date': day(12), 'end_date': day(14), 'kind': 'rental'}, {'start_date': day(15), 'end_date': day(18), 'kind': 'prep'}]
         await go(p, 'd/' + LISTINGS[0]['id'] + '/book', '.cal-grid')
         if he: check(f'{nm} gap hint', await p.get_by_text('נשארים 2 ימי עסקים פנויים').count() == 1)
@@ -669,17 +670,38 @@ async def lateness_checks(b, base):
         await c.close()
     if only and only != 'owner': return
     DELAYS['d2'] = [{'id': 7, 'old_end': day(1), 'new_end': day(4), 'note': 'האירוע נדחה', 'status': 'unanswered', 'created_at': day(0) + 'T10:00:00Z', 'answered_at': None}]
-    # the owner sets the price: the closet leads straight to it, it can be 0, and it can't stay empty
+    # the owner writes one price, for an extra day and for a late one. It can stay empty
     COMMIT['active'] = False
-    for nm, w, h in (('he', 390, 844), ('dt', 1366, 860)):
-        c, p = await page('he', w, h); await go(p, 'closet'); await p.get_by_text('עוד לא קבעת מחיר').first.wait_for()
-        check(f'{nm} closet reminds once', await p.get_by_text('עוד לא קבעת מחיר לכל יום איחור').count() == 1); await p.screenshot(path=f'{OUT}/late_{nm}_closet.png', full_page=True)
-        LISTINGS[3].update(owner_id=U, listing_images=LISTINGS[3]['listing_images'][:1] + [{'id': 'im2', 'url': 'samples/d_champ.jpg', 'position': 1}]); await p.get_by_role('link', name='לקביעת המחיר').click(); fee = p.get_by_label('מחיר לכל יום איחור'); await fee.wait_for()
-        nxt = p.locator('.actionbar .btn-primary'); await nxt.click()
-        check(f'{nm} empty price stops', await p.locator('.err-text').inner_text() == 'צריך לכתוב מחיר לכל יום איחור. אפשר גם 0.'); await fee.scroll_into_view_if_needed(); await shot(p, f'late_{nm}_editor_err')
-        await fee.fill('1500'); await nxt.click(); check(f'{nm} too high', await p.locator('.err-text').inner_text() == 'עד 1,000 ₪ ליום.')
-        await fee.fill('0'); await p.screenshot(path=f'{OUT}/late_{nm}_editor.png', full_page=True); await nxt.click(); await p.get_by_text('2 ימי עסקים בין הזמנה להזמנה').wait_for(); await shot(p, f'late_{nm}_gap'); SAVED.clear()
-        await nxt.click(); await p.wait_for_timeout(900); check(f'{nm} saved', SAVED.get('late_fee') == 0 and 'buffer_days' not in SAVED, str(SAVED.get('late_fee'))); LISTINGS[3]['owner_id'] = O; await c.close()
+    for nm, lang, w, h in (('he', 'he', 390, 844), ('dt', 'he', 1366, 860), ('en', 'en', 390, 844), ('fr', 'fr', 390, 844)):
+        c, p = await page(lang, w, h); await go(p, 'closet'); he = lang == 'he'
+        if he: check(f'{nm} closet asks for nothing', await p.get_by_text('לקביעת המחיר').count() == 0)
+        LISTINGS[3].update(owner_id=U, listing_images=LISTINGS[3]['listing_images'][:1] + [{'id': 'im2', 'url': 'samples/d_champ.jpg', 'position': 1}]); await go(p, 'publish/' + LISTINGS[3]['id'], '.actionbar')
+        nxt = p.locator('.actionbar .btn-primary'); await nxt.click(); await nxt.click(); fee = p.locator('input[aria-describedby=extra-hint]'); await fee.wait_for()
+        if he: check(f'{nm} one field', await p.get_by_label('מחיר לכל יום איחור').count() == 0 and await p.get_by_label('מחיר ליום עסקים נוסף או ליום איחור').count() == 1 and 'את מחליטה אם לוותר' in await p.locator('#extra-hint').inner_text())
+        await fee.fill('1500'); await p.evaluate('scrollTo(0, document.body.scrollHeight)'); await nxt.click(); await p.wait_for_timeout(300)
+        seen_ = await p.locator('.err-text').first.evaluate('e => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight }'); check(f'{nm} too high, and she sees it', seen_ and await p.locator('.err-text').count() == 1)
+        price = p.locator('main input[inputmode=numeric]').first; await price.fill('10000'); check(f'{nm} a price over the limit: said at once, no sums', await p.locator('.err-text').count() == 2 and await p.locator('.sumbox').count() == 0); await shot(p, f'late_{nm}_editor_err'); await price.fill('450')
+        await fee.fill('60'); txt = await p.locator('main').inner_text()
+        if he: check(f'{nm} says what an extra day costs', 'ועל כל יום נוסף היא משלמת 60 ₪' in txt)
+        await p.screenshot(path=f'{OUT}/late_{nm}_editor.png', full_page=True); await fee.fill('')
+        if he: check(f'{nm} no price', 'לא כתבת מחיר ליום נוסף' in await p.locator('main').inner_text())
+        check(f'{nm} editor no sideways scroll', not await wide(p)); await nxt.click(); await p.locator('.blockrow, input[type=date]').first.wait_for(); SAVED.clear()
+        await nxt.click(); await p.wait_for_timeout(900); check(f'{nm} saved', SAVED.get('price_extra_day') == 0 and 'late_fee' not in SAVED and 'buffer_days' not in SAVED, str(SAVED.get('price_extra_day'))); LISTINGS[3]['owner_id'] = O; await c.close()
+    # the dress comes back late: its owner gives up the price or asks for it, and both sides see the choice
+    DELAYS.clear(); keep = dict(mine[1])
+    for nm, lang, w, h in (('he', 'he', 390, 844), ('dt', 'he', 1366, 860), ('en', 'en', 390, 844), ('fr', 'fr', 390, 844)):
+        for waive in (True, False):
+            c, p = await page(lang, w, h); mine[1].clear(); mine[1].update(keep, start_date=day(-12), end_date=day(-8), late_waived=None); calls.clear()
+            await go(p, 'r/d2'); await p.get_by_role('button', name={'he': 'השמלה חזרה תקינה', 'en': 'fine', 'fr': 'bon état'}[lang]).first.click(); await p.locator('.sheet').wait_for(); await p.wait_for_timeout(250)
+            await p.locator('.sheet-foot .btn-primary').click(); check(f'{nm} asks to choose', await p.locator('.sheet .errbox').count() == 1 and not acted('confirm_return')); await shot(p, f'late_{nm}_return')
+            await p.locator('.sheet input[type=radio]').nth(0 if waive else 1).check(); await p.locator('.sheet-foot .btn-primary').click(); await p.locator('.sheet').wait_for(state='detached'); await p.wait_for_timeout(500)
+            check(f'{nm} choice sent {waive}', acted('confirm_return') == [{'p_id': 'd2', 'p_waive': waive}]); txt = await p.locator('.sumbox').inner_text()
+            if lang == 'he': check(f'{nm} choice shown {waive}', 'חזרה באיחור של' in txt and ('המשכירה ויתרה' in txt) == waive, txt.split('\n')[-4:])
+            await p.screenshot(path=f'{OUT}/late_{nm}_returned_{waive}.png', full_page=True); await c.close()
+    # back in time: the usual question, without a choice
+    c, p = await page(); mine[1].clear(); mine[1].update(keep, end_date=day(1), late_waived=None); calls.clear(); await go(p, 'r/d2'); await p.get_by_role('button', name='השמלה חזרה תקינה').click(); await p.locator('.dialog .btn-primary').click(); await p.wait_for_timeout(700)
+    check('in time: no choice', acted('confirm_return') == [{'p_id': 'd2'}] and 'חזרה באיחור' not in await p.locator('.sumbox').inner_text()); await c.close()
+    mine[1].clear(); mine[1].update(keep); DELAYS['d2'] = [{'id': 7, 'old_end': day(1), 'new_end': day(4), 'note': 'האירוע נדחה', 'status': 'unanswered', 'created_at': day(0) + 'T10:00:00Z', 'answered_at': None}]
     COMMIT['active'] = True
     # the team sees the price and the requests
     c, p = await page('he', 1366, 860); mine[1]['end_date'] = day(1)
@@ -817,10 +839,15 @@ async def launch_db_checks(b, base):
     # the owner chooses, wrongly first
     c, p = await fresh(); COMMIT['active'] = False
     pub = await fill_dress(p, base); await p.get_by_role('button', name='לשלב הקודם').click()
-    box = p.locator('fieldset', has_text='משך ההשכרה'); lo, hi = box.locator('select').nth(0), box.locator('select').nth(1)
+    box = p.locator('fieldset', has_text='לכמה ימים אפשר לשכור')
+    check('length: no choice needed', await box.locator('input').first.is_checked() and await box.locator('select').count() == 0 and 'עד 10 ימי עסקים' in await box.inner_text()); await box.scroll_into_view_if_needed(); await shot(p, 'he_length_free')
+    await box.locator('input').nth(1).check(); check('length: says what it means', 'לעד 10 ימי עסקים' in await box.locator('[role=status]').inner_text()); lo, hi = box.locator('select').nth(0), box.locator('select').nth(1)
     await lo.select_option('4'); await hi.select_option('3'); await p.locator('.actionbar .btn-primary').click()
     check('min above max is refused', await box.locator('.err-text').count() == 1); await box.scroll_into_view_if_needed(); await shot(p, 'he_length')
-    await lo.select_option('2'); await p.locator('.actionbar .btn-primary').click(); await pub.click(); await p.wait_for_url('**/d/**')
+    await lo.select_option('2'); check('length: a range', 'ל-2 עד 3 ימי עסקים' in await box.locator('[role=status]').inner_text()); await shot(p, 'he_length_range')
+    await lo.select_option('3'); check('length: exactly', 'ל-3 ימי עסקים בדיוק' in await box.locator('[role=status]').inner_text())
+    await box.locator('input').first.check(); check('length: back to any', await box.locator('select').count() == 0); await box.locator('input').nth(1).check(); check('length: cleared', await lo.input_value() == '' and await hi.input_value() == '')
+    await lo.select_option('2'); await hi.select_option('3'); await p.locator('.actionbar .btn-primary').click(); await pub.click(); await p.wait_for_url('**/d/**')
     check('length saved', (SAVED['min_days'], SAVED['max_days']) == (2, 3)); COMMIT['active'] = True
     # the renter sees it, and can't pick less or more
     LISTINGS[0].update(min_days=2, max_days=3)
@@ -1303,7 +1330,7 @@ async def question_checks(b, base):
         await ctx.route('https://test.supabase.co/**', handle); await ctx.route('wss://test.supabase.co/**', lambda r: r.abort())
         await ctx.add_init_script(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', '{lang}'); localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
         pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
-        one = LISTINGS[0]['listing_images']; LISTINGS[0].update(owner_id=U, deposit=0, late_fee=40, listing_images=one + [{'id': 'im2', 'url': 'samples/d_champ.jpg', 'position': 1}])
+        one = LISTINGS[0]['listing_images']; LISTINGS[0].update(owner_id=U, deposit=0, listing_images=one + [{'id': 'im2', 'url': 'samples/d_champ.jpg', 'position': 1}])
         await pg.goto(base + 'publish/' + LISTINGS[0]['id']); await pg.wait_for_timeout(900)
         for _ in range(2): await pg.locator('.actionbar .btn-primary').click(); await pg.wait_for_timeout(500)
         dep = pg.locator('input[aria-describedby=deposit-hint]')
@@ -1330,7 +1357,7 @@ async def question_checks(b, base):
             RATED['v'] = rated; await pg.goto(base + 'r/t2'); await pg.wait_for_timeout(900)
             bx = pg.locator('.infobox', has=pg.locator('a[href^="/u/"]')); print(f' rating {rated}:', (await bx.first.inner_text()).replace('\n', ' | ')); await bx.first.scroll_into_view_if_needed(); await shot(pg, name + f'_rating_{rated}')
         wide = await pg.evaluate('document.documentElement.scrollWidth > innerWidth'); print(' sideways scroll:', wide, '(False) errors:', errs)
-        LISTINGS[0].pop('try_on'); LISTINGS[0].pop('late_fee'); RENTALS.remove(paid); RENTALS.remove(ask); await ctx.close()
+        LISTINGS[0].pop('try_on'); RENTALS.remove(paid); RENTALS.remove(ask); await ctx.close()
     # signed out: the button leads to sign-in and back to the dress with the question open
     ctx = await b.new_context(viewport={'width': 390, 'height': 844}); await ctx.route('https://test.supabase.co/**', handle)
     await ctx.add_init_script("localStorage.setItem('lidress_access_code', '300100')")
@@ -1363,7 +1390,7 @@ async def trial_checks(b, base):
         for _ in range(2): await pg.locator('.actionbar .btn-primary').click(); await pg.wait_for_timeout(600)
         price = pg.locator('main input[inputmode=numeric]').first; await price.fill('1501'); await pg.locator('.actionbar .btn-primary').click(); await pg.wait_for_timeout(300)
         print(' price:', await pg.locator('[role=alert], .err-text, .errbox').first.inner_text()); await shot(pg, name + '_price')
-        await price.fill('1500'); late = pg.locator('input[aria-describedby=late-hint]'); await late.fill('0')
+        await price.fill('1500')
         await pg.locator('.actionbar .btn-primary').click(); await pg.wait_for_timeout(500); await pg.locator('.actionbar .btn').first.click(); await pg.wait_for_timeout(700)
         print(' one photo:', await pg.locator('[role=alert], .err-text, .errbox').first.inner_text()); await shot(pg, name + '_photo')
         print(' sideways scroll:', await pg.evaluate('document.documentElement.scrollWidth > innerWidth'), '(False) errors:', errs)
@@ -1552,7 +1579,7 @@ async def photo_checks(b, base):
         async def form(p):   # from the photos to the last step
             nxt = p.locator('.actionbar .btn-primary'); await nxt.click(); await p.locator('main input').first.fill('Dress' if lang != 'he' else 'שמלה')
             await p.locator('main select').first.select_option('ערב'); await p.locator('.pill').filter(has_text='38').first.click(); await nxt.click(); await p.locator('.progress-bars .on').nth(2).wait_for()
-            await p.locator('main input[inputmode=numeric]').first.fill('400'); await p.locator('input[aria-describedby=late-hint]').fill('0')
+            await p.locator('main input[inputmode=numeric]').first.fill('400')
             await p.locator('main select').filter(has=p.locator('option', has_text='חיפה')).select_option('חיפה'); await nxt.click(); await p.locator('.progress-bars .on').nth(3).wait_for(); return nxt
         # the files are gone right after she chose them, and the dress is still published
         c, p = await fresh(lang, vp); d, files = gallery(); calls.clear(); sizes = []

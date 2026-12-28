@@ -76,7 +76,6 @@ export default function Closet() {
                 {l.hidden_at && <span className="small" style={{ color: 'var(--red)' }}>{t("הסיבה:")} {l.hidden_reason}{t(". לשאלות אפשר לפנות לשירות.")}</span>}
                 {!l.hidden_at && l.fix_at && <span className="small" style={{ color: 'var(--red)' }}>{t("מה לתקן:")} {l.fix_reason}<br />{t("עד אז השמלה לא מופיעה בקטלוג.")}</span>}
                 <span className="muted small">{ils(l.price_event)} {t("לאירוע ·")} {sizeLabel(l)}</span>
-                {l.late_fee === null && <span className="small">{t("עוד לא קבעת מחיר לכל יום איחור.")} <Link to={`/publish/${l.id}`} state={{ step: 2 }} className="link-strong">{t("לקביעת המחיר")}</Link></span>}
                 <div className="row gap14 small wrap">
                   <Link to={`/publish/${l.id}`} className="link-strong">{!l.hidden_at && l.fix_at ? t("לתיקון ולפרסום מחדש") : t("עריכה")}</Link>
                   {!l.hidden_at && l.status === 'active' && <button type="button" className="btn-link" onClick={() => setStatus(l, 'paused')}>{t("השהיה")}</button>}

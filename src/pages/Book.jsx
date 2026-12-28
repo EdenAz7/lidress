@@ -6,7 +6,7 @@ import TermsLink from '../components/TermsLink.jsx';
 import { fetchListing, fetchBusy } from '../lib/api.js';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
-import { coverOf, ils, imgUrl, todayIL, addDays, daysBetween, fmtRange, priceFor, includedDays, eventDays, maxDays, minDays, businessDays, CLEANING_FREE_DAYS, MAX_CALENDAR_DAYS, GAP_DAYS, LATE_NOT_YET, lateFee } from '../lib/format.js';
+import { coverOf, ils, imgUrl, todayIL, addDays, daysBetween, fmtRange, priceFor, includedDays, eventDays, maxDays, minDays, businessDays, CLEANING_FREE_DAYS, MAX_CALENDAR_DAYS, GAP_DAYS, LATE_NOT_YET, dressLateFee } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 import { fetchCommitment, acceptCommitment } from '../lib/commitments.js';
 
@@ -40,7 +40,7 @@ export default function Book() {
   const days = start && end ? daysBetween(start, end) + 1 : 0;
   // The server already put the free days before and after every booking in the list.
   const clash = start && end && rangeHasBusy(busy, start, end);
-  const late = lateFee(l);
+  const late = dressLateFee(l);
   const inc = includedDays(l);
   const weekend = !!(start && end) && businessDays(start, end) === 0;   // Friday to Saturday only: counted as one day
   const bd = start && end ? Math.max(1, businessDays(start, end)) : 0;
@@ -95,7 +95,7 @@ export default function Book() {
               <div className="sumrow"><span>{t("דמי שירות")}</span><span>0 ₪</span></div>
               <div className="sumrow total"><span>{t("לתשלום אחרי אישור")}</span><span>{ils(price)}</span></div>
               <div className="sumrow muted"><span>{t("פיקדון (תפיסת מסגרת, לא חיוב)")}</span><span>{ils(l.deposit)}</span></div>
-              <div className="sumrow muted"><span>{t("איחור בלי אישור, לכל יום עסקים")}</span><span>{late === null ? t("עוד לא נקבע") : late === 0 ? t("בלי תשלום") : ils(late)}</span></div>
+              <div className="sumrow muted"><span>{t("איחור בלי אישור, לכל יום עסקים")}</span><span>{late ? ils(late) : t("בלי תשלום")}</span></div>
               {late > 0 && <p className="muted small" style={{ margin: 0 }}>{t("עד גובה הפיקדון.")} {LATE_NOT_YET}</p>}
             </>
           )}

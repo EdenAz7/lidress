@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Chip } from '../../components/ui.jsx';
 import { supabase, errorText } from '../../lib/supabase.js';
-import { STATUS, DISPUTE_KINDS, lateDays, lateFee, lateLabel, notHandedOver, todayIL, agorot, ils, fmtDay, fmtRange, imgUrl } from '../../lib/format.js';
+import { STATUS, DISPUTE_KINDS, lateDays, lateFee, lateLabel, lateOwed, notHandedOver, todayIL, agorot, ils, fmtDay, fmtRange, imgUrl } from '../../lib/format.js';
 import { fetchRentalPhotos, signChatPhotos } from '../../lib/api.js';
 import { PAGE, ACTOR_KIND, can, fmtDate, fmtDateTime } from '../../lib/admin.js';
 import { Head, SearchBox, Pager, ListState, Drawer, ReasonDialog, rowProps, useRole } from './kit.jsx';
@@ -95,6 +95,7 @@ function RentalDrawer({ id, onClose, onChanged }) {
             <dt>נטו למשכירה</dt><dd className="num">{agorot(r.owner_net)}</dd>
             <dt>פיקדון</dt><dd className="num">{agorot(r.deposit)}</dd>
             <dt>יום איחור</dt><dd className="num">{lateFee(r.snapshot) === null ? 'לא נקבע' : ils(r.snapshot.late_fee)}</dd>
+            {r.returned_at && lateOwed(r).amount > 0 && <><dt>חזרה באיחור</dt><dd>{lateOwed(r).days} ימי עסקים · {agorot(lateOwed(r).amount)} · {r.late_waived === null ? 'המשכירה לא בחרה' : r.late_waived ? 'המשכירה ויתרה' : 'המשכירה מבקשת תשלום'}</dd></>}
             <dt>נוצרה</dt><dd>{fmtDateTime(r.created_at)}</dd>
             <dt>שולמה</dt><dd>{fmtDateTime(r.paid_at)}</dd>
             {r.cancelled_by && <><dt>בוטלה ע״י</dt><dd>{{ renter: 'השוכרת', owner: 'המשכירה', system: 'המערכת', admin: 'הצוות' }[r.cancelled_by] || r.cancelled_by}</dd></>}

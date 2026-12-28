@@ -9,10 +9,10 @@ import { Handover, RentalPhotos, ReviewBox } from '../components/RentalExtras.js
 import Meetings from '../components/Meetings.jsx';
 import Delay from '../components/Delay.jsx';
 import RenterRating from '../components/RenterRating.jsx';
-import { CancelSheet, DisputeBox, DisputeSheet } from '../components/RentalProblems.jsx';
+import { CancelSheet, DisputeBox, DisputeSheet, LateReturnSheet } from '../components/RentalProblems.jsx';
 import { useNotifications } from '../lib/notifications.jsx';
 import { useAuth } from '../lib/auth.jsx';
-import { STATUS, lateDays, lateFee, notHandedOver, lateLabel, agorot, ils, fmtRange, fmtTime, imgUrl, LATE_NOT_YET } from '../lib/format.js';
+import { STATUS, lateDays, lateFee, lateOwed, notHandedOver, lateLabel, agorot, ils, fmtRange, fmtTime, imgUrl, LATE_NOT_YET } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
 const PAID = ['paid', 'handed_over', 'returned', 'completed', 'disputed'];
@@ -149,6 +149,7 @@ export default function Rental() {
   const img = r.snapshot?.image;
   const late = lateDays(r);
   const fee = lateFee(r.snapshot);
+  const owed = r.handed_over_at ? lateOwed(r) : { days: 0, amount: 0 };   // back after its date, or still out
   const free = !OPEN.includes(r.status) && !r.paid_at;   // closed before any payment: nothing is owed
 
   const actions = [];
@@ -161,7 +162,7 @@ export default function Rental() {
 
   async function run() {
     setBusy(true); setErr('');
-    const { error } = await supabase.rpc('rental_action', { p_id: r.id, p_action: ask });
+    const { error } = ask === 'return_ok' ? await supabase.rpc('confirm_return', { p_id: r.id }) : await supabase.rpc('rental_action', { p_id: r.id, p_action: ask });
     setBusy(false); setAsk(null);
     if (error) return setErr(errorText(error));
     load();
@@ -229,6 +230,7 @@ export default function Rental() {
           {!free && <div className="sumrow muted"><span>{t("פיקדון (תפיסת מסגרת)")}</span><span>{agorot(r.deposit)}</span></div>}
           {!free && fee !== null && <div className="sumrow muted"><span>{t("איחור בלי אישור, לכל יום עסקים")}</span><span>{fee === 0 ? t("בלי תשלום") : ils(fee)}</span></div>}
           {!free && fee > 0 && <p className="muted small" style={{ margin: 0 }}>{t("עד גובה הפיקדון.")} {LATE_NOT_YET}</p>}
+          {typeof r.late_waived === 'boolean' && owed.amount > 0 && <div className="sumrow"><span>{owed.days === 1 ? t("חזרה באיחור של יום עסקים אחד") : t("חזרה באיחור של {0} ימי עסקים", [owed.days])}</span><span>{r.late_waived ? t("המשכירה ויתרה") : agorot(owed.amount)}</span></div>}
           <div className="sumrow muted small"><span>{r.snapshot?.cleaning === 'included' ? t("ניקוי כלול") : t("השוכרת מחזירה אחרי ניקוי")}</span><span>{t("איסוף ב")}{r.snapshot?.city}</span></div>
         </section>
 
@@ -288,9 +290,11 @@ export default function Rental() {
           <button type="button" className="btn-link muted small" onClick={() => setReport(true)}>{t("דיווח לצוות על ההזמנה")}</button>
         </div>
       </main>
-      <Confirm open={!!ask && !!ACTIONS[ask].title} title={ask && ACTIONS[ask].title} text={ask && ACTIONS[ask].text} confirmLabel={ask && ACTIONS[ask].confirm}
+      <Confirm open={!!ask && !!ACTIONS[ask].title && !(ask === 'return_ok' && owed.amount > 0)} title={ask && ACTIONS[ask].title} text={ask && ACTIONS[ask].text} confirmLabel={ask && ACTIONS[ask].confirm}
         busy={busy} onConfirm={run} onCancel={() => setAsk(null)} />
       <CancelSheet open={ask === 'cancel'} r={r} isOwner={isOwner} onClose={() => setAsk(null)} onDone={() => { setAsk(null); load(); }} />
+      <LateReturnSheet open={ask === 'return_ok' && owed.amount > 0} r={r} owed={owed} title={ACTIONS.return_ok.title} text={ACTIONS.return_ok.text} confirm={ACTIONS.return_ok.confirm}
+        onClose={() => setAsk(null)} onDone={() => { setAsk(null); load(); }} />
       <DisputeSheet open={ask === 'dispute'} r={r} isOwner={isOwner} onClose={() => setAsk(null)} onDone={() => { setAsk(null); load(); }} />
       <PhotoView src={big} alt={t("תמונה בצ׳אט")} onClose={() => setBig(null)} />
       <ReportSheet open={report} onClose={() => setReport(false)} targetType="rental" targetId={r.id} title={t("דיווח על ההזמנה")} />

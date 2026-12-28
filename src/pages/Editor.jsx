@@ -8,16 +8,17 @@ import { supabase, errorText } from '../lib/supabase.js';
 import { LISTING_FIELDS, compressImage, fetchBusy, openImage, removeListingFiles, uploadListingImage } from '../lib/api.js';
 import { clearDraft, readDraft, writeDraft } from '../lib/draft.js';
 import { useAuth } from '../lib/auth.jsx';
-import { SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, BASE_DAYS, fmtHeight, maxDays, GAP_DAYS, LATE_NOT_YET } from '../lib/format.js';
+import { SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, fmtHeight, includedDays, maxDays, minDays, GAP_DAYS, LATE_NOT_YET } from '../lib/format.js';
 import { typeName, useCategories } from '../lib/categories.js';
 import { t, locale } from '../lib/i18n.js';
 import { fetchCommitment, acceptedAt, acceptCommitment } from '../lib/commitments.js';
 
 const STEPS = [t("תמונות"), t("פרטים"), t("מחיר ותנאים"), t("זמינות ופרסום")];
 const MEASURES = [['bust', t("חזה")], ['waist', t("מותן")], ['hips', t("ירכיים")]];
+const MAX_PRICE = 1500;   // the same limit as in the database (trial.sql)
 const BLANK = {
   title: '', description: '', category: '', sizes: [], color: '', length: '', sleeve: '', modest: false, brand: '', condition: 'כמו חדשה',
-  price_event: '', price_extra_day: '', deposit: '', cleaning: 'included', city: '', area_note: '', late_fee: '', try_on: false, model_height: '', bust: '', waist: '', hips: '',
+  price_event: '', price_extra_day: '', deposit: '', cleaning: 'included', city: '', area_note: '', try_on: false, model_height: '', bust: '', waist: '', hips: '',
   min_days: '', max_days: '',
 };
 
@@ -49,6 +50,7 @@ export default function Editor() {
   const [resumed, setResumed] = useState(false);    // the form was filled from the copy on this device
   const [leaving, setLeaving] = useState(false);
   const [reading, setReading] = useState(false);
+  const [ownDays, setOwnDays] = useState(false);    // she asked to set the rental length, and may not have chosen yet
   const opened = useRef('');                        // what the form held when it opened, to know if anything changed
   const draftKey = `dress:${user.id}`;
   const kept = useRef('');                          // the type of a saved dress stays possible also after the team turned it off
@@ -119,6 +121,14 @@ export default function Editor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [f, images, blocks, nb, step, saving]);
 
+  // the button is at the bottom and the mistake may be far above it: bring the first one into sight
+  useEffect(() => {
+    if (!Object.keys(errs).length) return;
+    const el = document.querySelector('main .err-text, main .errbox:not([role="status"])');
+    const at = el?.getBoundingClientRect();
+    if (at && (at.top < 80 || at.bottom > window.innerHeight - 100)) el.scrollIntoView({ block: 'center' });
+  }, [errs, step]);
+
   if (err && !f) return <><TopBar title={t("עריכת שמלה")} to="/closet" /><main className="page pad"><ErrorBox>{err}</ErrorBox></main></>;
   if (!f) return <Loader />;
 
@@ -168,11 +178,9 @@ export default function Editor() {
     }
     if (s === 2) {
       const p = Number(f.price_event);
-      if (!p || p < 50 || p > 1500) e.price_event = t("מחיר בין 50 ל-1,500 ₪.");
+      if (!p || p < 50 || p > MAX_PRICE) e.price_event = t("מחיר בין 50 ל-1,500 ₪.");
       if (Number(f.price_extra_day) > 1000) e.price_extra_day = t("עד 1,000 ₪ ליום.");
       if (Number(f.deposit) > 10000) e.deposit = t("עד 10,000 ₪.");
-      if (f.late_fee === '') e.late_fee = t("צריך לכתוב מחיר לכל יום איחור. אפשר גם 0.");
-      if (Number(f.late_fee) > 1000) e.late_fee = t("עד 1,000 ₪ ליום.");
       if (f.min_days && f.max_days && Number(f.min_days) > Number(f.max_days)) e.days = t("המינימום גדול מהמקסימום.");
       if (!f.city) e.city = t("בחרי עיר לאיסוף.");
     }
@@ -232,7 +240,7 @@ export default function Editor() {
         color: f.color.trim(), length: f.length || null, sleeve: f.sleeve || null, modest: !!f.modest, try_on: !!f.try_on, brand: f.brand.trim() || null,
         condition: f.condition, price_event: Number(f.price_event) || 50, price_extra_day: Number(f.price_extra_day) || 0,
         deposit: Number(f.deposit) || 0, cleaning: f.cleaning, city: f.city || profile?.city || 'לא צוין', area_note: f.area_note.trim() || null,
-        late_fee: f.late_fee === '' ? null : Number(f.late_fee), model_height: f.model_height === '' ? null : Number(f.model_height),
+        model_height: f.model_height === '' ? null : Number(f.model_height),
         ...Object.fromEntries(MEASURES.map(([k]) => [k, f[k] === '' ? null : Number(f[k])])),
         min_days: Number(f.min_days) || null, max_days: Number(f.max_days) || null,
         status: goesLive ? status : target,
@@ -292,7 +300,11 @@ export default function Editor() {
   const overBooked = [...blocks.filter((b) => !b.id), ...(nb.start && nb.end ? [{ start_date: nb.start, end_date: nb.end }] : [])]
     .some((b) => booked.some((r) => b.start_date <= r.end_date && b.end_date >= r.start_date));
   const longest = maxDays({ cleaning: f.cleaning });
+  const included = includedDays(f);
+  const limited = ownDays || !!(f.min_days || f.max_days);   // she sets the shortest or the longest rental herself
+  const least = minDays(f), most = maxDays(f);
   const price = Number(f.price_event) || 0;
+  const extra = Number(f.price_extra_day) || 0;
   const fee = Math.round(price * 100 * COMMISSION) / 100;
 
   return (
@@ -422,44 +434,52 @@ export default function Editor() {
 
         {step === 2 && (
           <>
-            <div className="grid2 gap10">
-              <label className="field">{t("מחיר לאירוע (עד")} {f.cleaning === 'renter' ? BASE_DAYS + CLEANING_FREE_DAYS : BASE_DAYS} {t("ימי עסקים)")}
-                <span className="money"><input inputMode="numeric" value={f.price_event} onChange={num('price_event')} /><span>₪</span></span>
-                {errs.price_event && <span className="err-text">{errs.price_event}</span>}
+            <label className="field">{t("מחיר לאירוע (עד")} {included} {t("ימי עסקים)")}
+              <span className="money"><input inputMode="numeric" value={f.price_event} onChange={num('price_event')} /><span>₪</span></span>
+              {(errs.price_event || price > MAX_PRICE) && <span className="err-text" role="alert">{errs.price_event || t("מחיר בין 50 ל-1,500 ₪.")}</span>}
+            </label>
+            {price <= MAX_PRICE && (
+              <section className="sumbox" aria-live="polite">
+                <div className="sumrow"><span>{t("מחיר לשוכרת")}</span><span>{ils(price)}</span></div>
+                <div className="sumrow muted"><span>{t("עמלת LiDress (18%)")}</span><span>‎−{ils(fee)}</span></div>
+                <div className="sumrow total"><span>{t("נטו משוער לך")}</span><span>{ils(price - fee)}</span></div>
+              </section>
+            )}
+            <label className="field">{t("מחיר ליום עסקים נוסף או ליום איחור")}
+              <span className="money"><input inputMode="numeric" value={f.price_extra_day} onChange={num('price_extra_day')} aria-describedby="extra-hint" /><span>₪</span></span>
+              <span className="hint" id="extra-hint">{t("ליום נוסף שהוזמן מראש, וגם ליום איחור שלא אישרת. אם השמלה חוזרת באיחור, את מחליטה אם לוותר. ריק = בלי תשלום.")}<br />
+                {t("על איחור אין עמלה, והתשלום הוא עד גובה הפיקדון.")} {LATE_NOT_YET}</span>
+              {errs.price_extra_day && <span className="err-text">{errs.price_extra_day}</span>}
+            </label>
+            <fieldset className="fs">
+              <legend>{t("לכמה ימים אפשר לשכור ממך את השמלה?")}</legend>
+              <label className={`radio ${limited ? '' : 'on'}`}>
+                <input type="radio" name="length" checked={!limited} onChange={() => { setOwnDays(false); setF({ ...f, min_days: '', max_days: '' }); }} />{t("לכל משך שהשוכרת צריכה, עד {0} ימי עסקים", [longest])}
               </label>
-              <label className="field">{t("כל יום עסקים נוסף")}
-                <span className="money"><input inputMode="numeric" value={f.price_extra_day} onChange={num('price_extra_day')} /><span>₪</span></span>
-                {errs.price_extra_day && <span className="err-text">{errs.price_extra_day}</span>}
+              <label className={`radio ${limited ? 'on' : ''}`}>
+                <input type="radio" name="length" checked={limited} onChange={() => setOwnDays(true)} />{t("אני רוצה לקבוע מינימום או מקסימום ימים")}
               </label>
-            </div>
-            <section className="sumbox" aria-live="polite">
-              <div className="sumrow"><span>{t("מחיר לשוכרת")}</span><span>{ils(price)}</span></div>
-              <div className="sumrow muted"><span>{t("עמלת LiDress (18%)")}</span><span>‎−{ils(fee)}</span></div>
-              <div className="sumrow total"><span>{t("נטו משוער לך")}</span><span>{ils(price - fee)}</span></div>
-            </section>
-            <fieldset className="field plain-fs">
-              <legend>{t("משך ההשכרה בימי עסקים (לא חובה)")}</legend>
-              <div className="grid2 gap10">
-                <label className="field small">{t("לפחות")}
-                  <select value={f.min_days} onChange={set('min_days')}><option value="">{t("בלי מינימום")}</option>{[2, 3, 4, 5].map((n) => <option key={n} value={n}>{t("{0} ימים", [n])}</option>)}</select>
-                </label>
-                <label className="field small">{t("לכל היותר")}
-                  <select value={f.max_days} onChange={set('max_days')}><option value="">{t("{0} ימים (הרגיל)", [longest])}</option>{Array.from({ length: longest - 2 }, (_, i) => i + 2).map((n) => <option key={n} value={n}>{t("{0} ימים", [n])}</option>)}</select>
-                </label>
-              </div>
-              <span className="hint">{t("שישי ושבת לא נספרים.")}</span>
-              {errs.days && <span className="err-text">{errs.days}</span>}
+              {limited && (
+                <div className="grid2 gap10">
+                  <label className="field">{t("מינימום")}
+                    <select value={f.min_days} onChange={set('min_days')}><option value="">{t("יום אחד")}</option>{[2, 3, 4, 5].map((n) => <option key={n} value={n}>{t("{0} ימים", [n])}</option>)}</select>
+                  </label>
+                  <label className="field">{t("מקסימום")}
+                    <select value={f.max_days} onChange={set('max_days')}>{Array.from({ length: longest - 2 }, (_, i) => i + 2).map((n) => <option key={n} value={n}>{t("{0} ימים", [n])}</option>)}<option value="">{t("{0} ימים", [longest])}</option></select>
+                  </label>
+                </div>
+              )}
+              {limited && (most < least
+                ? <span className="err-text" role="alert">{t("המינימום גדול מהמקסימום.")}</span>
+                : <strong className="small" role="status">{least === most ? t("השוכרת תוכל לבקש את השמלה ל-{0} ימי עסקים בדיוק.", [most])
+                  : least > 1 ? t("השוכרת תוכל לבקש את השמלה ל-{0} עד {1} ימי עסקים.", [least, most]) : t("השוכרת תוכל לבקש את השמלה לעד {0} ימי עסקים.", [most])}</strong>)}
+              <span className="hint">{most > included ? (extra ? t("עד {0} ימים כלולים במחיר לאירוע, ועל כל יום נוסף היא משלמת {1}.", [included, ils(extra)]) : t("לא כתבת מחיר ליום נוסף, ולכן כל הימים כלולים במחיר לאירוע.")) + ' ' : ''}{t("שישי ושבת לא נספרים.")}</span>
             </fieldset>
             <label className="field">{t("פיקדון")}
               <span className="money"><input inputMode="numeric" value={f.deposit} onChange={num('deposit')} aria-describedby="deposit-hint" /><span>₪</span></span>
               <span className="hint" id="deposit-hint">{t("נתפס כמסגרת באשראי של השוכרת לפני המסירה, ולא חיוב.")}</span>
               {Number(f.price_event) > 0 && !Number(f.deposit) && <span className="hint" role="status"><strong>{t("שימי לב: בלי פיקדון לא יהיה ממה לגבות באתר על נזק או על איחור.")}</strong></span>}
               {errs.deposit && <span className="err-text">{errs.deposit}</span>}
-            </label>
-            <label className="field">{t("מחיר לכל יום איחור")}
-              <span className="money"><input inputMode="numeric" value={f.late_fee} onChange={num('late_fee')} placeholder={t("אפשר גם 0")} aria-describedby="late-hint" /><span>₪</span></span>
-              <span className="hint" id="late-hint">{t("לכל יום עסקים שהשמלה חוזרת אחרי המועד בלי שאישרת, עד גובה הפיקדון. ימים נוספים שמזמינים מראש הם לפי ״כל יום עסקים נוסף״.")} {t("כל הסכום שלך, בלי עמלה.")} {LATE_NOT_YET}</span>
-              {errs.late_fee && <span className="err-text">{errs.late_fee}</span>}
             </label>
             <fieldset className="fs">
               <legend>{t("ניקוי")}</legend>
@@ -478,7 +498,7 @@ export default function Editor() {
             </div>
             <p className="muted small">{t("הכתובת המדויקת לא מוצגת. תשלחי אותה בצ׳אט אחרי שהשוכרת שילמה.")}</p>
             <label className="check"><input type="checkbox" checked={!!f.try_on} onChange={set('try_on')} />
-              <span>{t("אפשר למדוד אצלי את השמלה לפני ההשכרה")}<br /><span className="muted small">{t("רק אחרי שהשוכרת שילמה. קובעות מועד ומקום בעמוד ההזמנה.")}</span></span></label>
+              <span>{t("אפשר למדוד אצלי את השמלה לפני ההשכרה")}<br /><span className="muted small">{t("רק אחרי שהשוכרת שילמה מקדמה. קובעות מועד ומקום בעמוד ההזמנה.")}</span></span></label>
           </>
         )}
 

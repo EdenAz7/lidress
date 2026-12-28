@@ -27,7 +27,7 @@ if (!dir || !fs.existsSync(path.join(dir, 'seo.json'))) { console.error('usage: 
 const { shell, bodies, closedBodies = {}, questions } = JSON.parse(fs.readFileSync(path.join(dir, 'seo.json'), 'utf8'));
 
 /* ---------- what is public right now ---------- */
-const FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, late_fee, cleaning, city, model_height, bust, waist, hips, min_days, max_days, status, is_sample, created_at, updated_at, listing_images(id, url, thumb_url, position)';
+const FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, model_height, bust, waist, hips, min_days, max_days, status, is_sample, created_at, updated_at, listing_images(id, url, thumb_url, position)';
 async function ask(url, init = {}) {
   const res = await fetch(SUPABASE_URL + url, { ...init, headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000) });
   if (!res.ok) throw new Error(`${url.split('?')[0]}: ${res.status} ${(await res.text()).slice(0, 200)}`);

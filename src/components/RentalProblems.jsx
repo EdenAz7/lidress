@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ErrorBox, Sheet } from './ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
-import { DISPUTE_KINDS, fmtTime } from '../lib/format.js';
+import { agorot, DISPUTE_KINDS, fmtTime, LATE_NOT_YET } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
 const OTHER = 'אחר';
@@ -18,6 +18,33 @@ function Choices({ name, legend, options, value, onChange }) {
         <label key={k} className="check"><input type="radio" name={name} checked={value === k} onChange={() => onChange(k)} /><span>{label}</span></label>
       ))}
     </fieldset>
+  );
+}
+
+// The dress came back late: while its owner confirms the return she chooses whether to give up the late price.
+export function LateReturnSheet({ open, r, owed, title, text, confirm, onClose, onDone }) {
+  const [choice, setChoice] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open) { setChoice(''); setErr(''); } }, [open]);
+
+  async function go() {
+    if (!choice) return setErr(t("צריך לבחור אם לבקש תשלום על האיחור או לוותר."));
+    setBusy(true); setErr('');
+    const { error } = await supabase.rpc('confirm_return', { p_id: r.id, p_waive: choice === 'waive' });
+    setBusy(false);
+    if (error) return setErr(errorText(error));
+    onDone();
+  }
+  return (
+    <Sheet open={open} title={title} onClose={onClose}
+      footer={<button type="button" className="btn btn-primary grow" disabled={busy} onClick={go}>{busy ? t("רגע…") : confirm}</button>}>
+      <p className="muted" style={{ margin: 0 }}>{text}</p>
+      <Choices name="late" legend={owed.days === 1 ? t("השמלה חזרה באיחור של יום עסקים אחד. מה עושים?") : t("השמלה חזרה באיחור של {0} ימי עסקים. מה עושים?", [owed.days])}
+        options={[['waive', t("מוותרת על התשלום")], ['ask', t("מבקשת תשלום על האיחור: {0}", [agorot(owed.amount)])]]} value={choice} onChange={(k) => { setChoice(k); setErr(''); }} />
+      <p className="muted small" style={{ margin: 0 }}>{t("הסכום לפי המחיר בהזמנה, עד גובה הפיקדון.")} {LATE_NOT_YET}</p>
+      <ErrorBox>{err}</ErrorBox>
+    </Sheet>
   );
 }
 
