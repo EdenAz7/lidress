@@ -168,6 +168,10 @@ export function lateDays(r) {
 // Paid, the rental has started, and nobody marked that the dress was handed over. From that day only the team can
 // cancel it (guard_cancel_day in the database), and the admin lists it.
 export const notHandedOver = (r) => r?.status === 'paid' && r.start_date <= todayIL();
+// The owner confirms that the dress is back only once it can be: the renter marked that she returned it, or its return day
+// has come (she may forget to mark it). Before that the button stood there from the moment of the handover, and one press
+// closed the whole rental and opened the ratings.
+export const canConfirmReturn = (r) => r?.status === 'returned' || (r?.status === 'handed_over' && r.end_date <= todayIL());
 export const lateLabel = (n) => (n === 1 ? t("באיחור של יום") : t("באיחור של {0} ימים", [n]));
 
 export const LISTING_STATUS = {

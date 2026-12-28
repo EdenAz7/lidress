@@ -13,7 +13,7 @@ import RenterRating from '../components/RenterRating.jsx';
 import { CancelSheet, DisputeBox, DisputeSheet, LateReturnSheet } from '../components/RentalProblems.jsx';
 import { useNotifications } from '../lib/notifications.jsx';
 import { useAuth } from '../lib/auth.jsx';
-import { STATUS, lateDays, lateFee, lateOwed, notHandedOver, lateLabel, agorot, ils, fmtRange, fmtTime, imgUrl, whatsappUrl, LATE_NOT_YET } from '../lib/format.js';
+import { STATUS, lateDays, lateFee, lateOwed, notHandedOver, canConfirmReturn, lateLabel, agorot, ils, fmtRange, fmtTime, imgUrl, whatsappUrl, LATE_NOT_YET } from '../lib/format.js';
 import { t } from '../lib/i18n.js';
 
 const PAID = ['paid', 'handed_over', 'returned', 'completed', 'disputed'];
@@ -45,7 +45,8 @@ function explain(r, isOwner) {
       ? t("ההזמנה סופית. מסכמות ביניכן מתי נפגשות, בצ׳אט או בטלפון. במסירה מבקשים מהשוכרת את קוד המסירה שלה, ומצלמים את השמלה.")
       : t("ההזמנה סופית. מסכמות ביניכן מתי נפגשות, בצ׳אט או בטלפון. כשמקבלים את השמלה נותנים למשכירה את קוד המסירה.");
     case 'handed_over': return isOwner
-      ? t("השמלה אצל השוכרת. כשהיא חוזרת, בודקים אותה ומאשרים שהיא תקינה.")
+      ? canConfirmReturn(r) ? t("השמלה אצל השוכרת. כשהיא חוזרת, בודקים אותה ומאשרים שהיא תקינה.")
+        : t("השמלה אצל השוכרת. כשהיא תסמן שהחזירה, או כשיגיע יום ההחזרה, יופיע כאן כפתור לאישור שהשמלה חזרה תקינה. אחרי האישור ההשכרה נסגרת ואפשר לדרג.")
       : t("השמלה אצלך. תהני באירוע! כשמחזירים, מצלמים את השמלה ומסמנים כאן שהחזרת.");
     case 'returned': {
       const until = r.returned_at ? fmtTime(new Date(new Date(r.returned_at).getTime() + 48 * 3600000)) : '';
@@ -160,7 +161,7 @@ export default function Rental() {
   if (isOwner && r.status === 'pending') actions.push('approve', 'decline');
   if (!isOwner && r.status === 'approved') actions.push('pay');
   if (!isOwner && r.status === 'handed_over') actions.push('returned');
-  if (isOwner && ['handed_over', 'returned'].includes(r.status)) actions.push('return_ok');
+  if (isOwner && canConfirmReturn(r)) actions.push('return_ok');
   if (['approved', 'paid'].includes(r.status) ? !notHandedOver(r) : !isOwner && r.status === 'pending') actions.push('cancel');
   if (['paid', 'handed_over', 'returned'].includes(r.status)) actions.push('dispute');
 

@@ -254,7 +254,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
   the screenshots (/tmp/mockdist_open is the site once it is open, from tools/uitest/open.json.
-  UITEST_ONLY=signup | google | commit | launch | launchdb | quality | gallery | swipe | filters | lateness | questions | trial | meeting | photos | whatsapp | admin2 (UITEST_SIZE=390 or 1366: one screen) | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
+  UITEST_ONLY=signup | google | commit | launch | launchdb | quality | gallery | swipe | filters | lateness | questions | trial | meeting | photos | whatsapp | rating | admin2 (UITEST_SIZE=390 or 1366: one screen) | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.
@@ -277,6 +277,11 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - LiDress commission 18%. Payments are NOT real yet (a "test payment" button); deposit is shown as a card hold.
 - Handover with a 4-digit code the renter gives the owner (5 tries); photos at handover and return;
   after "returned", the owner has 48 hours to confirm or open a review; ratings within 14 days.
+- The rating is the last step (Eden, 2026-12-28, "at the end, when the dress is returned"): it opens for both sides only when the booking is
+  completed. The owner's button "השמלה חזרה תקינה" therefore appears only after the renter marked the return, or from the return day on
+  (`canConfirmReturn()` in format.js; Claude's choice, told to Eden). Before that it stood there from the moment of the handover, and Eden closed a booking with it
+  28 seconds after it. The rule is on the site only; confirm_return in the database still accepts a booking that is handed_over.
+  Test: UITEST_ONLY=rating.
 - Sign-in: email + password, and Google (Google Cloud project "LiDress" on edenaz31@gmail.com, app
   published to production). Google writes above the accounts the address its answer goes back to, so since 2026-12-27 the
   site asks Google by itself (src/lib/google.js, `response_type=id_token`, then `signInWithIdToken` in auth.jsx) and Google

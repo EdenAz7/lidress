@@ -10,7 +10,7 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, google, commit, launch, launchdb, quality, gallery, swipe, filters, lateness, questions, trial, meeting, admin2, photos, whatsapp, confirm, seo, cookies, tour or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, google, commit, launch, launchdb, quality, gallery, swipe, filters, lateness, questions, trial, meeting, admin2, photos, whatsapp, rating, confirm, seo, cookies, tour or pages. Empty = all of them
 # Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -783,7 +783,7 @@ async def lateness_checks(b, base):
             if lang == 'he': check(f'{nm} choice shown {waive}', 'חזרה באיחור של' in txt and ('המשכירה ויתרה' in txt) == waive, txt.split('\n')[-4:])
             await p.screenshot(path=f'{OUT}/late_{nm}_returned_{waive}.png', full_page=True); await c.close()
     # back in time: the usual question, without a choice
-    c, p = await page(); mine[1].clear(); mine[1].update(keep, end_date=day(1), late_waived=None); calls.clear(); await go(p, 'r/d2'); await p.get_by_role('button', name='השמלה חזרה תקינה').click(); await p.locator('.dialog .btn-primary').click(); await p.wait_for_timeout(700)
+    c, p = await page(); mine[1].clear(); mine[1].update(keep, end_date=day(0), late_waived=None); calls.clear(); await go(p, 'r/d2'); await p.get_by_role('button', name='השמלה חזרה תקינה').click(); await p.locator('.dialog .btn-primary').click(); await p.wait_for_timeout(700)
     check('in time: no choice', acted('confirm_return') == [{'p_id': 'd2'}] and 'חזרה באיחור' not in await p.locator('.sumbox').inner_text()); await c.close()
     mine[1].clear(); mine[1].update(keep); DELAYS['d2'] = [{'id': 7, 'old_end': day(1), 'new_end': day(4), 'note': 'האירוע נדחה', 'status': 'unanswered', 'created_at': day(0) + 'T10:00:00Z', 'answered_at': None}]
     COMMIT['active'] = True
@@ -1480,6 +1480,45 @@ async def trial_checks(b, base):
         print(' sideways scroll:', await pg.evaluate('document.documentElement.scrollWidth > innerWidth'), '(False) errors:', errs)
         await ctx.close()
 
+# The rating is the last step: it opens only when the owner confirmed that the dress is back, and she can confirm only after the
+# renter marked the return or from the return day on.
+async def rating_checks(b, base):
+    day = lambda n: time.strftime('%Y-%m-%d', time.localtime(time.time() + n * 86400))
+    keep = [dict(x) for x in RENTALS]; REVIEWS = {}
+    OKS = {'he': 'השמלה חזרה תקינה', 'en': 'The dress came back fine', 'fr': 'La robe est revenue en bon état'}; BACK = {'he': 'החזרתי את השמלה', 'en': 'I returned the dress', 'fr': "J'ai rendu la robe"}
+    async def reviews(route):
+        one = REVIEWS.get(route.request.url.split('rental_id=eq.')[1].split('&')[0]) if 'rental_id=eq.' in route.request.url else None
+        await route.fulfill(status=200, content_type='application/json', body=json.dumps(one if 'object' in route.request.headers.get('accept', '') else [one] if one else []), headers={'access-control-allow-origin': '*'})
+    async def leave(route):
+        x = json.loads(route.request.post_data); REVIEWS[x['p_rental']] = {'id': 'n1', 'stars': x['p_stars'], 'body': x['p_body']}
+        await route.fulfill(status=200, content_type='application/json', body=json.dumps(REVIEWS[x['p_rental']]), headers={'access-control-allow-origin': '*'})
+    for lang, size in (('he', (390, 844)), ('he', (1366, 860)), ('en', (390, 844)), ('fr', (390, 844))):
+        name = f'{lang}_{size[0]}'; REVIEWS.clear()
+        def check(what, ok, extra=''): print('rating', name, what, 'OK' if ok else 'FAIL', extra)
+        ctx = await b.new_context(viewport={'width': size[0], 'height': size[1]})
+        await ctx.route('https://test.supabase.co/**', handle); await ctx.route('**/rest/v1/reviews**', reviews); await ctx.route('**/rpc/leave_review', leave); await ctx.route('wss://test.supabase.co/**', lambda r: r.abort())
+        await ctx.add_init_script(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', '{lang}'); localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        async def see(status, side, start, end, back=None):
+            RENTALS[:] = [{**rental('rt', 'LD-30001', status), side: U, 'start_date': day(start), 'end_date': day(end), 'handed_over_at': day(0) + 'T06:00:00Z', 'returned_at': back, 'respond_by': day(1) + 'T10:00:00Z', 'pay_by': day(1) + 'T10:00:00Z'}]
+            await pg.goto(base + 'r/rt'); await pg.locator('.sumbox').wait_for(); await pg.wait_for_timeout(350)
+            return await pg.locator('.stars.pick').count(), await pg.get_by_role('button', name=OKS[lang], exact=True).count()
+        for status in ('pending', 'approved', 'paid', 'returned', 'disputed', 'cancelled'):
+            for side in ('owner_id', 'renter_id'):
+                rate, ok = await see(status, side, 6, 10, day(0) + 'T08:00:00Z' if status == 'returned' else None)
+                check(f'{status} {side}', rate == 0 and ok == (1 if (status, side) == ('returned', 'owner_id') else 0), f'{rate} {ok}')
+        for start, end, want in ((6, 10, 0), (-1, 1, 0), (-2, 0, 1), (-9, -5, 1)):   # before the rental, a day before the return, on its day, late
+            check(f'out until day {end}, the owner', await see('handed_over', 'owner_id', start, end) == (0, want)); await shot(pg, f'rating_{name}_out_{end}')
+            check(f'out until day {end}, the renter', await see('handed_over', 'renter_id', start, end) == (0, 0) and await pg.get_by_role('button', name=BACK[lang], exact=True).count() == 1)
+        # the renter marked it: the owner confirms, and the rating stands on the same page at once
+        await see('returned', 'owner_id', 6, 10, day(0) + 'T08:00:00Z'); await pg.get_by_role('button', name=OKS[lang], exact=True).click(); await pg.locator('.dialog .btn-primary').click(); await pg.locator('.stars.pick').wait_for(); await pg.wait_for_timeout(300)
+        check('opens after the confirmation', RENTALS[0]['status'] == 'completed' and await pg.get_by_role('button', name=OKS[lang], exact=True).count() == 0); await pg.locator('.stars.pick').scroll_into_view_if_needed(); await shot(pg, f'rating_{name}_form')
+        await pg.locator('.stars.pick button').nth(4).click(); await pg.locator('form:has(.stars.pick) .btn-primary').click(); await pg.locator('main .okbox .stars').wait_for(); check('sent once', await pg.locator('.stars.pick').count() == 0 and REVIEWS['rt']['stars'] == 5)
+        REVIEWS.clear(); check('and the renter has it too', await see('completed', 'renter_id', 6, 10, day(0) + 'T08:00:00Z') == (1, 0))
+        check('no sideways scroll, no errors', not await pg.evaluate('document.documentElement.scrollWidth > innerWidth') and not errs, str(errs))
+        await ctx.close()
+    RENTALS[:] = keep
+
 # The other side's phone on a paid booking: the number calls, the logo next to it opens a WhatsApp chat.
 async def whatsapp_checks(b, base):
     for lang, size in (('he', (390, 844)), ('he', (320, 568)), ('en', (390, 844)), ('fr', (390, 844)), ('he', (1366, 860))):
@@ -1764,6 +1803,7 @@ async def main():
         if ONLY == 'lateness': await lateness_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'gallery': await gallery_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'whatsapp': await whatsapp_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
+        if ONLY == 'rating': await rating_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'photos': await photo_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launch': await launch_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'commit':   # only the commitment checks (faster while working on them)
