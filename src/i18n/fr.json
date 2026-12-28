@@ -1377,7 +1377,6 @@
 "חזרה באיחור של {0} ימי עסקים": "Rendue avec {0} jours ouvrés de retard",
 "המשכירה ויתרה": "La propriétaire y a renoncé",
 "מחיר ליום עסקים נוסף או ליום איחור": "Prix d'un jour ouvré supplémentaire ou d'un jour de retard",
-"ליום נוסף שהוזמן מראש, וגם ליום איחור שלא אישרת. אם השמלה חוזרת באיחור, את מחליטה אם לוותר. ריק = בלי תשלום.": "Pour un jour supplémentaire réservé à l'avance, et aussi pour un jour de retard que vous n'avez pas accepté. Si la robe revient en retard, vous décidez si vous y renoncez. Vide = gratuit.",
 "על איחור אין עמלה, והתשלום הוא עד גובה הפיקדון.": "Aucune commission sur les retards, et le paiement est limité à la caution.",
 "הודעה בוואטסאפ ל{0}": "Message WhatsApp à {0}",
 "וואטסאפ": "WhatsApp",
@@ -1494,5 +1493,8 @@
 "ב-LiDress שוכרות שמלת ערב ישירות מהמשכירה. בוחרות לפי מידה, צבע ועיר, שולחות בקשה לתאריך של האירוע, ומשלמות רק אחרי שהמשכירה אישרה. המחיר הוא לאירוע שלם וכולל 5 ימי עסקים.": "Sur LiDress, vous louez une robe de soirée directement à sa propriétaire. Choisissez par taille, couleur et ville, envoyez une demande pour la date de votre événement et ne payez qu'après l'accord de la propriétaire. Le prix couvre tout l'événement et inclut 5 jours ouvrés.",
 "שמלות כלה להשכרה ושמלה שנייה לכלה, ישירות מהמשכירות, בכל הארץ. מסננות לפי מידה, אורך, עיר ותאריך החתונה.": "Robes de mariée et secondes robes à louer directement à leurs propriétaires, partout en Israël. Filtrez par taille, longueur, ville et date du mariage.",
 "שמלת כלה נלבשת בדרך כלל ערב אחד. ב-LiDress אפשר לשכור שמלת כלה ישירות מהמשכירה לתאריך של החתונה, או למצוא שמלה שנייה לריקודים, לחינה או לצילומים.": "Une robe de mariée se porte en général un seul soir. Sur LiDress, vous pouvez en louer une directement à sa propriétaire pour la date de votre mariage, ou trouver une seconde robe pour danser, pour le henné ou pour les photos.",
-"זה סיכום קצר. הנוסח המלא של תנאי הביטול יעלה לאתר לפני שהתשלום יתחיל.": "Ceci est un court résumé. Les conditions d'annulation complètes seront sur le site avant le début des paiements."
+"זה סיכום קצר. הנוסח המלא של תנאי הביטול יעלה לאתר לפני שהתשלום יתחיל.": "Ceci est un court résumé. Les conditions d'annulation complètes seront sur le site avant le début des paiements.",
+"ליום נוסף שהוזמן מראש, וגם ליום איחור שלא אישרת. כשהשמלה חוזרת באיחור יש לך 48 שעות לוותר, ואם לא ויתרת, השוכרת מחויבת. ריק = בלי תשלום.": "Pour un jour supplémentaire réservé à l'avance, et aussi pour un jour de retard que vous n'avez pas accepté. Si la robe revient en retard, vous avez 48 heures pour y renoncer, sinon la locataire doit le payer. Vide = gratuit.",
+"השמלה חזרה באיחור, והתשלום על זה הוא {0}. לוותר אפשר כשמאשרים את ההחזרה, בתוך 48 השעות. בלי ויתור שלך, השוכרת מחויבת.": "La robe est revenue en retard, et le montant dû est de {0}. Vous pouvez y renoncer en confirmant le retour, dans les 48 heures. Sinon, la locataire doit le payer.",
+"השמלה חזרה באיחור, והתשלום על זה הוא {0}. {1} יכולה לוותר עליו כשהיא מאשרת את ההחזרה.": "La robe est revenue en retard, et le montant dû est de {0}. {1} peut y renoncer en confirmant le retour."
 }

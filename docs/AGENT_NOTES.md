@@ -144,9 +144,11 @@ in the masculine. The site speaks to its users in the feminine.
 - one_price.sql (Eden, 2026-12-28): a late business day costs the same as an extra one, so there is one field in the form
   (listings.price_extra_day; 0 or empty = lateness costs nothing) and `dressLateFee()` in format.js; `lateFee(snapshot)` is the price of a
   booking. When a dress comes back late its owner chooses while she confirms the return: confirm_return(p_id, p_waive) →
-  rentals.late_waived (LateReturnSheet in RentalProblems.jsx; both sides and the admin see it). null = nothing to choose, or the rental
-  closed by itself after 48 hours without a choice; my proposal, in the lawyer's file too: then nothing is charged.
+  rentals.late_waived (LateReturnSheet in RentalProblems.jsx; both sides and the admin see it). null = nothing to choose, or a dispute
+  the team closed.
   `late_owed()` / `lateOwed()` = the amount, up to the deposit.
+- late_default.sql (Eden, 2026-12-28): no choice within her 48 hours = the late days are owed. The trigger rentals_late_default sets
+  late_waived = false when a rental that came back late ends without a waiver. Rentals that ended before it stay null.
 - late_cap.sql (Eden, 2026-12-28): a late day costs at most 30% of the price for an event (`late_day_price()`, and `LATE_MAX_PERCENT` in
   format.js: change both together). An extra day booked in advance has no such limit. Show the late price only through `dressLateFee(l)`,
   never price_extra_day. Bookings from before keep their price.
@@ -180,7 +182,7 @@ Use the Supabase dashboard in Eden's Chrome (Claude in Chrome):
    Self-tests show their OK message as an error – that is the pass.
 6. Leaving the editor with text in it triggers a "Leave site?" dialog: navigate with force.
 7. Run ALL self-tests on the live database after any migration (selftest.sql, selftest_admin.sql,
-   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, selftest_start_day.sql, selftest_lateness.sql, selftest_questions.sql, selftest_trial.sql, selftest_two_step.sql, selftest_corrections.sql, selftest_categories.sql, selftest_one_price.sql, selftest_late_cap.sql, selftest_meeting_chat.sql, selftest_legal.sql, and newer ones). Note: the admin self-test's comment line also
+   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, selftest_start_day.sql, selftest_lateness.sql, selftest_questions.sql, selftest_trial.sql, selftest_two_step.sql, selftest_corrections.sql, selftest_categories.sql, selftest_one_price.sql, selftest_late_cap.sql, selftest_meeting_chat.sql, selftest_legal.sql, selftest_late_default.sql, and newer ones). Note: the admin self-test's comment line also
    contains its OK text; read the "Failed to run sql query" line.
 
 ## 4. Edge Functions (deployed from the dashboard)

@@ -767,7 +767,7 @@ async def lateness_checks(b, base):
         if he: check(f'{nm} closet asks for nothing', await p.get_by_text('לקביעת המחיר').count() == 0)
         LISTINGS[3].update(owner_id=U, listing_images=LISTINGS[3]['listing_images'][:1] + [{'id': 'im2', 'url': 'samples/d_champ.jpg', 'position': 1}]); await go(p, 'publish/' + LISTINGS[3]['id'], '.actionbar')
         nxt = p.locator('.actionbar .btn-primary'); await nxt.click(); await nxt.click(); fee = p.locator('input[aria-describedby=extra-hint]'); await fee.wait_for()
-        if he: check(f'{nm} one field', await p.get_by_label('מחיר לכל יום איחור').count() == 0 and await p.get_by_label('מחיר ליום עסקים נוסף או ליום איחור').count() == 1 and 'את מחליטה אם לוותר' in await p.locator('#extra-hint').inner_text())
+        if he: check(f'{nm} one field', await p.get_by_label('מחיר לכל יום איחור').count() == 0 and await p.get_by_label('מחיר ליום עסקים נוסף או ליום איחור').count() == 1 and '48 שעות לוותר, ואם לא ויתרת, השוכרת מחויבת' in await p.locator('#extra-hint').inner_text())
         await fee.fill('1500'); await p.evaluate('scrollTo(0, document.body.scrollHeight)'); await nxt.click(); await p.wait_for_timeout(300)
         seen_ = await p.locator('.err-text').first.evaluate('e => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight }'); check(f'{nm} too high, and she sees it', seen_ and await p.locator('.err-text').count() == 1)
         price = p.locator('main input[inputmode=numeric]').first; await price.fill('10000'); check(f'{nm} a price over the limit: said at once, no sums', await p.locator('.err-text').count() == 2 and await p.locator('.sumbox').count() == 0); await shot(p, f'late_{nm}_editor_err'); await price.fill('450')
@@ -789,6 +789,14 @@ async def lateness_checks(b, base):
             check(f'{nm} choice sent {waive}', acted('confirm_return') == [{'p_id': 'd2', 'p_waive': waive}]); txt = await p.locator('.sumbox').inner_text()
             if lang == 'he': check(f'{nm} choice shown {waive}', 'חזרה באיחור של' in txt and ('המשכירה ויתרה' in txt) == waive, txt.split('\n')[-4:])
             await p.screenshot(path=f'{OUT}/late_{nm}_returned_{waive}.png', full_page=True); await c.close()
+    # the renter marked the return: both sides read what is owed and that it stays so without a waiver. After 48 hours it is on the booking
+    for nm, lang, w, h in (('he', 'he', 390, 844), ('dt', 'he', 1366, 860), ('en', 'en', 390, 844), ('fr', 'fr', 390, 844)):
+        for owner in (True, False):
+            c, p = await page(lang, w, h); mine[1].clear(); mine[1].update(keep, start_date=day(-12), end_date=day(-8), late_waived=None, status='returned', returned_at=day(0) + 'T06:00:00Z', owner_id=U if owner else O, renter_id=R if owner else U)
+            box_ = p.locator('main .late-owed'); await go(p, 'r/d2', '.late-owed'); txt = await box_.inner_text(); check(f'{nm} what is owed, owner {owner}', '₪' in txt and not await wide(p), txt if lang == 'he' else '')
+            if lang == 'he': check(f'{nm} the rule, owner {owner}', ('בלי ויתור שלך, השוכרת מחויבת' if owner else 'יכולה לוותר עליו') in txt and 'עדיין לא גובים' in txt)
+            await p.screenshot(path=f'{OUT}/late_{nm}_owed_{owner}.png', full_page=True); mine[1].update(status='completed', late_waived=False); await p.reload(); await p.locator('.sumbox').wait_for(); await p.wait_for_timeout(400); txt = await p.locator('.sumbox').inner_text()
+            check(f'{nm} closed by itself, owner {owner}', await box_.count() == 0 and (lang != 'he' or ('חזרה באיחור של' in txt and 'ויתרה' not in txt))); await c.close()
     # back in time: the usual question, without a choice
     c, p = await page(); mine[1].clear(); mine[1].update(keep, end_date=day(0), late_waived=None); calls.clear(); await go(p, 'r/d2'); await p.get_by_role('button', name='השמלה חזרה תקינה').click(); await p.locator('.dialog .btn-primary').click(); await p.wait_for_timeout(700)
     check('in time: no choice', acted('confirm_return') == [{'p_id': 'd2'}] and 'חזרה באיחור' not in await p.locator('.sumbox').inner_text()); await c.close()

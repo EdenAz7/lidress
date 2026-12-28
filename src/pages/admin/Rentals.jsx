@@ -97,7 +97,7 @@ function RentalDrawer({ id, onClose, onChanged }) {
             <dt>יום איחור</dt><dd className="num">{lateFee(r.snapshot) === null ? 'לא נקבע' : ils(r.snapshot.late_fee)}</dd>
             <dt>מדידה מראש</dt><dd>{typeof r.snapshot?.try_on === 'boolean' ? (r.snapshot.try_on ? 'אפשרית' : 'לא, על אחריות השוכרת') : 'לא נרשם'}</dd>
             {r.snapshot?.dress_value > 0 && <><dt>שווי השמלה</dt><dd className="num">{ils(r.snapshot.dress_value)}, לפי המשכירה</dd></>}
-            {r.returned_at && lateOwed(r).amount > 0 && <><dt>חזרה באיחור</dt><dd>{lateOwed(r).days} ימי עסקים · {agorot(lateOwed(r).amount)} · {r.late_waived === null ? 'המשכירה לא בחרה' : r.late_waived ? 'המשכירה ויתרה' : 'המשכירה מבקשת תשלום'}</dd></>}
+            {r.returned_at && lateOwed(r).amount > 0 && <><dt>חזרה באיחור</dt><dd>{lateOwed(r).days} ימי עסקים · {agorot(lateOwed(r).amount)} · {r.late_waived ? 'המשכירה ויתרה' : r.late_waived === false ? 'השוכרת מחויבת' : r.status === 'returned' ? 'השוכרת מחויבת, אלא אם המשכירה תוותר תוך 48 שעות' : 'לא נקבע'}</dd></>}
             <dt>נוצרה</dt><dd>{fmtDateTime(r.created_at)}</dd>
             <dt>שולמה</dt><dd>{fmtDateTime(r.paid_at)}</dd>
             {r.cancelled_by && <><dt>בוטלה ע״י</dt><dd>{{ renter: 'השוכרת', owner: 'המשכירה', system: 'המערכת', admin: 'הצוות' }[r.cancelled_by] || r.cancelled_by}</dd></>}

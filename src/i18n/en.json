@@ -1377,7 +1377,6 @@
 "חזרה באיחור של {0} ימי עסקים": "Returned {0} business days late",
 "המשכירה ויתרה": "Waived by the owner",
 "מחיר ליום עסקים נוסף או ליום איחור": "Price for an extra business day or a late day",
-"ליום נוסף שהוזמן מראש, וגם ליום איחור שלא אישרת. אם השמלה חוזרת באיחור, את מחליטה אם לוותר. ריק = בלי תשלום.": "For an extra day booked in advance, and also for a late day you did not approve. If the dress comes back late, you decide whether to waive it. Empty = no charge.",
 "על איחור אין עמלה, והתשלום הוא עד גובה הפיקדון.": "There is no commission on late days, and the payment is up to the deposit.",
 "הודעה בוואטסאפ ל{0}": "WhatsApp message to {0}",
 "וואטסאפ": "WhatsApp",
@@ -1494,5 +1493,8 @@
 "ב-LiDress שוכרות שמלת ערב ישירות מהמשכירה. בוחרות לפי מידה, צבע ועיר, שולחות בקשה לתאריך של האירוע, ומשלמות רק אחרי שהמשכירה אישרה. המחיר הוא לאירוע שלם וכולל 5 ימי עסקים.": "On LiDress you rent an evening dress directly from its owner. Choose by size, color and city, send a request for the date of your event, and pay only after the owner approves. The price covers a whole event and includes 5 business days.",
 "שמלות כלה להשכרה ושמלה שנייה לכלה, ישירות מהמשכירות, בכל הארץ. מסננות לפי מידה, אורך, עיר ותאריך החתונה.": "Wedding dresses and second dresses for the bride, for rent directly from their owners all over Israel. Filter by size, length, city and wedding date.",
 "שמלת כלה נלבשת בדרך כלל ערב אחד. ב-LiDress אפשר לשכור שמלת כלה ישירות מהמשכירה לתאריך של החתונה, או למצוא שמלה שנייה לריקודים, לחינה או לצילומים.": "A wedding dress is usually worn for one evening. On LiDress you can rent one directly from its owner for your wedding date, or find a second dress for dancing, for the henna or for photos.",
-"זה סיכום קצר. הנוסח המלא של תנאי הביטול יעלה לאתר לפני שהתשלום יתחיל.": "This is a short summary. The full cancellation terms will be on the site before payments start."
+"זה סיכום קצר. הנוסח המלא של תנאי הביטול יעלה לאתר לפני שהתשלום יתחיל.": "This is a short summary. The full cancellation terms will be on the site before payments start.",
+"ליום נוסף שהוזמן מראש, וגם ליום איחור שלא אישרת. כשהשמלה חוזרת באיחור יש לך 48 שעות לוותר, ואם לא ויתרת, השוכרת מחויבת. ריק = בלי תשלום.": "For an extra day booked in advance, and also for a late day you did not approve. When the dress comes back late you have 48 hours to waive it, and if you did not, the renter owes it. Empty = no charge.",
+"השמלה חזרה באיחור, והתשלום על זה הוא {0}. לוותר אפשר כשמאשרים את ההחזרה, בתוך 48 השעות. בלי ויתור שלך, השוכרת מחויבת.": "The dress came back late, and the charge for it is {0}. You can waive it when you confirm the return, within the 48 hours. If you do not waive it, the renter owes it.",
+"השמלה חזרה באיחור, והתשלום על זה הוא {0}. {1} יכולה לוותר עליו כשהיא מאשרת את ההחזרה.": "The dress came back late, and the charge for it is {0}. {1} can waive it when confirming the return."
 }

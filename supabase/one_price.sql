@@ -3,7 +3,7 @@
 --     0 = lateness costs nothing. listings.late_fee isn't read any more; the prices saved in it stay there.
 --   * A booking keeps the price it was made with (snapshot.late_fee), also the bookings from before this file.
 --   * When a dress comes back late, its owner chooses while she confirms the return: to ask for the late price or to give
---     it up (rentals.late_waived; null = there was nothing to choose, or she didn't choose).
+--     it up (rentals.late_waived; null = there was nothing to choose. When she doesn't choose: late_default.sql).
 -- Nothing here charges money. Run after categories.sql. Safe to run again.
 
 -- The same as in trial.sql, with the late price taken from the price of an extra day.

@@ -223,6 +223,7 @@ export default function Rental() {
         </section>
 
         <p className="statebox">{explain(r, isOwner)}{r.status === 'cancelled' && r.cancel_reason ? ' ' + t("הסיבה: {0}", [t(r.cancel_reason)]) : ''}</p>
+        {r.status === 'returned' && owed.amount > 0 && <p className="errbox late-owed">{isOwner ? t("השמלה חזרה באיחור, והתשלום על זה הוא {0}. לוותר אפשר כשמאשרים את ההחזרה, בתוך 48 השעות. בלי ויתור שלך, השוכרת מחויבת.", [agorot(owed.amount)]) : t("השמלה חזרה באיחור, והתשלום על זה הוא {0}. {1} יכולה לוותר עליו כשהיא מאשרת את ההחזרה.", [agorot(owed.amount), other?.first_name])} {LATE_NOT_YET}</p>}
         {late > 0 && <p className="errbox">{isOwner ? t("תאריך ההחזרה עבר. אפשר לקבוע מועד חדש, לכתוב בצ׳אט או לדווח על בעיה.") : t("תאריך ההחזרה עבר. קבעי עכשיו החזרה, ואם כבר החזרת, סמני זאת כאן.")}</p>}
         {r.paid_at && <DisputeBox r={r} isOwner={isOwner} />}
         {r.paid_at && isOwner && <Delay r={r} isOwner other={other} onChanged={load} />}
