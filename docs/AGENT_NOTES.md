@@ -115,7 +115,7 @@ in the masculine. The site speaks to its users in the feminine.
   `question` (group requests, one until she reads it). The service team reads them in the admin (`/admin/questions`), and can't write there.
   Trying a dress on: listings.try_on (the owner marks it in the form) and rental_meetings.stage 'fitting': only while the
   booking is paid and before its first day; the owner may offer it also when it isn't marked.
-- trial.sql: Eden's decisions of 2026-12-27. It holds the newest rental_action (the newest request_rental is in one_price.sql). A booking may start today;
+- trial.sql: Eden's decisions of 2026-12-27. It holds the newest rental_action (the newest request_rental is in late_cap.sql). A booking may start today;
   the owner has 48 hours, and both answering and paying end at 23:59 of the start day at the latest (start_day_end). The
   notice of a request comes from notify_request (its own trigger) and names the exact time (meta.until). The highest price
   for an event is 1,500. The form also asks for 2 photos before publishing (Editor.jsx only, not the database).
@@ -141,6 +141,9 @@ in the masculine. The site speaks to its users in the feminine.
   rentals.late_waived (LateReturnSheet in RentalProblems.jsx; both sides and the admin see it). null = nothing to choose, or the rental
   closed by itself after 48 hours without a choice; my proposal, in the lawyer's file too: then nothing is charged.
   `late_owed()` / `lateOwed()` = the amount, up to the deposit.
+- late_cap.sql (Eden, 2026-12-28): a late day costs at most 30% of the price for an event (`late_day_price()`, and `LATE_MAX_PERCENT` in
+  format.js: change both together). An extra day booked in advance has no such limit. Show the late price only through `dressLateFee(l)`,
+  never price_extra_day. Bookings from before keep their price.
 - Storage buckets: listing-images (public), rental-photos (private), chat-images (private), site-assets.
 - Local test: `cd tools/dbtest && npm install && node run.mjs` (PGlite + tools/dbtest/stub.sql). Must print
   PASS for every self-test before anything goes live.
@@ -159,7 +162,7 @@ Use the Supabase dashboard in Eden's Chrome (Claude in Chrome):
    Self-tests show their OK message as an error – that is the pass.
 6. Leaving the editor with text in it triggers a "Leave site?" dialog: navigate with force.
 7. Run ALL self-tests on the live database after any migration (selftest.sql, selftest_admin.sql,
-   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, selftest_start_day.sql, selftest_lateness.sql, selftest_questions.sql, selftest_trial.sql, selftest_two_step.sql, selftest_corrections.sql, selftest_categories.sql, selftest_one_price.sql, and newer ones). Note: the admin self-test's comment line also
+   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, selftest_start_day.sql, selftest_lateness.sql, selftest_questions.sql, selftest_trial.sql, selftest_two_step.sql, selftest_corrections.sql, selftest_categories.sql, selftest_one_price.sql, selftest_late_cap.sql, and newer ones). Note: the admin self-test's comment line also
    contains its OK text; read the "Failed to run sql query" line.
 
 ## 4. Edge Functions (deployed from the dashboard)
@@ -257,7 +260,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - A dress can have up to 5 sizes. Sample dresses were removed.
 - Price per event includes 5 business days (Friday and Saturday not counted) + price per extra business
   day. If the renter returns it after dry cleaning she gets 2 extra business days free.
-- Lateness (Eden, 2026-12-27 and 28): one price for an extra day and for a late day, 0 is allowed; the owner may give it up when the
+- Lateness (Eden, 2026-12-27 and 28): one price for an extra day and for a late day, 0 is allowed, and a late day is at most 30% of the price for an event; the owner may give it up when the
   dress comes back; an approved delay costs nothing; no answer = not approved; it is taken from the deposit, up to the deposit, and all of it goes to the owner, without
   the 18%. Two business days are locked between bookings, for every dress. The lawyer hasn't approved the rules and nothing
   is charged, so every place that shows the price also shows LATE_NOT_YET (format.js): change it there when payments start.

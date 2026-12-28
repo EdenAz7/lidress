@@ -1268,7 +1268,6 @@
 "אפשר עד {0}.": "Up to {0}.",
 "למה? (לא חובה)": "Why? (optional)",
 "{0} תקבל את הבקשה עכשיו. עד שהיא מאשרת, מועד ההחזרה לא משתנה.": "{0} will get the request now. Until she approves, the return date doesn't change.",
-"בלי אישור, המחיר שהיא קבעה הוא {0} לכל יום עסקים של איחור, עד גובה הפיקדון.": "Without approval, the price she set is {0} per late business day, up to the deposit.",
 "איחור בהחזרה: בלי תשלום": "Late return: no charge",
 "איחור בהחזרה: {0} לכל יום עסקים": "Late return: {0} per business day",
 "צריכה עוד זמן? מבקשים מהמשכירה איחור בעמוד ההזמנה.": "Need more time? Ask the owner for a delay on the booking page.",
@@ -1409,5 +1408,8 @@
 "ליום נוסף שהוזמן מראש, וגם ליום איחור שלא אישרת. אם השמלה חוזרת באיחור, את מחליטה אם לוותר. ריק = בלי תשלום.": "For an extra day booked in advance, and also for a late day you did not approve. If the dress comes back late, you decide whether to waive it. Empty = no charge.",
 "על איחור אין עמלה, והתשלום הוא עד גובה הפיקדון.": "There is no commission on late days, and the payment is up to the deposit.",
 "הודעה בוואטסאפ ל{0}": "WhatsApp message to {0}",
-"וואטסאפ": "WhatsApp"
+"וואטסאפ": "WhatsApp",
+"בלי אישור, המחיר הוא {0} לכל יום עסקים של איחור, עד גובה הפיקדון.": "Without approval, the price is {0} per late business day, up to the deposit.",
+"לכל היותר {0}% מהמחיר לאירוע, ועד גובה הפיקדון, כשהמשכירה לא אישרה את האיחור.": "At most {0}% of the price per event, and up to the deposit, when the owner did not approve the delay.",
+"המחיר ליום איחור יהיה {0}, כי הוא לכל היותר {1}% מהמחיר לאירוע.": "The price of a late day will be {0}, because it is at most {1}% of the price per event."
 }

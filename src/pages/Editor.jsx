@@ -8,7 +8,7 @@ import { supabase, errorText } from '../lib/supabase.js';
 import { LISTING_FIELDS, compressImage, fetchBusy, openImage, removeListingFiles, uploadListingImage } from '../lib/api.js';
 import { clearDraft, readDraft, writeDraft } from '../lib/draft.js';
 import { useAuth } from '../lib/auth.jsx';
-import { SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, fmtHeight, includedDays, maxDays, minDays, GAP_DAYS, LATE_NOT_YET } from '../lib/format.js';
+import { SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, fmtHeight, includedDays, maxDays, minDays, GAP_DAYS, LATE_NOT_YET, LATE_MAX_PERCENT, dressLateFee } from '../lib/format.js';
 import { typeName, useCategories } from '../lib/categories.js';
 import { t, locale } from '../lib/i18n.js';
 import { fetchCommitment, acceptedAt, acceptCommitment } from '../lib/commitments.js';
@@ -305,6 +305,7 @@ export default function Editor() {
   const least = minDays(f), most = maxDays(f);
   const price = Number(f.price_event) || 0;
   const extra = Number(f.price_extra_day) || 0;
+  const late = dressLateFee(f);   // less than the price of an extra day when the limit on a late day is lower
   const fee = Math.round(price * 100 * COMMISSION) / 100;
 
   return (
@@ -449,6 +450,7 @@ export default function Editor() {
               <span className="money"><input inputMode="numeric" value={f.price_extra_day} onChange={num('price_extra_day')} aria-describedby="extra-hint" /><span>₪</span></span>
               <span className="hint" id="extra-hint">{t("ליום נוסף שהוזמן מראש, וגם ליום איחור שלא אישרת. אם השמלה חוזרת באיחור, את מחליטה אם לוותר. ריק = בלי תשלום.")}<br />
                 {t("על איחור אין עמלה, והתשלום הוא עד גובה הפיקדון.")} {LATE_NOT_YET}</span>
+              {price >= 50 && price <= MAX_PRICE && late < extra && <span className="hint" role="status"><strong>{t("המחיר ליום איחור יהיה {0}, כי הוא לכל היותר {1}% מהמחיר לאירוע.", [ils(late), LATE_MAX_PERCENT])}</strong></span>}
               {errs.price_extra_day && <span className="err-text">{errs.price_extra_day}</span>}
             </label>
             <fieldset className="fs">

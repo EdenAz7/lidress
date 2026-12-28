@@ -1,5 +1,5 @@
 import Icon from './Icon.jsx';
-import { eventDays, ils, sizeLabel, includedDays, maxDays, minDays, fmtHeight, dressLateFee, CLEANING_FREE_DAYS, BASE_DAYS, LATE_NOT_YET } from '../lib/format.js';
+import { eventDays, ils, sizeLabel, includedDays, maxDays, minDays, fmtHeight, dressLateFee, CLEANING_FREE_DAYS, BASE_DAYS, LATE_NOT_YET, LATE_MAX_PERCENT } from '../lib/format.js';
 import { typeName, useCategories } from '../lib/categories.js';
 import { t } from '../lib/i18n.js';
 
@@ -38,7 +38,8 @@ export default function ListingDetails({ l, children }) {
         <div className="info-row">
           <Icon name="clock" style={{ color: '#782345', flexShrink: 0 }} />
           <div><strong>{late ? t("איחור בהחזרה: {0} לכל יום עסקים", [ils(late)]) : t("איחור בהחזרה: בלי תשלום")}</strong><br />
-            <span className="muted">{late ? t("כמו המחיר ליום עסקים נוסף, עד גובה הפיקדון, כשהמשכירה לא אישרה את האיחור.") + ' ' : ''}{t("צריכה עוד זמן? מבקשים מהמשכירה איחור בעמוד ההזמנה.")}{late ? ' ' + LATE_NOT_YET : ''}</span></div>
+            <span className="muted">{!late ? '' : (late < l.price_extra_day ? t("לכל היותר {0}% מהמחיר לאירוע, ועד גובה הפיקדון, כשהמשכירה לא אישרה את האיחור.", [LATE_MAX_PERCENT])
+              : t("כמו המחיר ליום עסקים נוסף, עד גובה הפיקדון, כשהמשכירה לא אישרה את האיחור.")) + ' '}{t("צריכה עוד זמן? מבקשים מהמשכירה איחור בעמוד ההזמנה.")}{late ? ' ' + LATE_NOT_YET : ''}</span></div>
         </div>
         <div className="info-row">
           <Icon name="drop" style={{ color: '#782345', flexShrink: 0 }} />

@@ -84,8 +84,10 @@ export const COMMISSION = 0.18;
 
 // Between one booking of a dress and the next these business days always stay free (gap_days() in the database).
 export const GAP_DAYS = 2;
-// A late business day the owner didn't approve costs the same as an extra one (one_price.sql). 0 = lateness costs nothing.
-export const dressLateFee = (l) => Number(l?.price_extra_day) || 0;
+// A late business day the owner didn't approve costs the same as an extra one, but at most 30% of the price for an event
+// (late_day_price() in the database). 0 = lateness costs nothing.
+export const LATE_MAX_PERCENT = 30;
+export const dressLateFee = (l) => Math.min(Number(l?.price_extra_day) || 0, Math.floor((Number(l?.price_event) || 0) * LATE_MAX_PERCENT / 100));
 // The late price a booking was made with, from its snapshot. null = a booking from before there was one.
 export const lateFee = (snapshot) => snapshot?.late_fee ?? null;
 // What a late return comes to, as late_owed() in the database: business days after the return date, up to the deposit.

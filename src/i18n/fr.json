@@ -1268,7 +1268,6 @@
 "אפשר עד {0}.": "Jusqu'au {0}.",
 "למה? (לא חובה)": "Pourquoi ? (facultatif)",
 "{0} תקבל את הבקשה עכשיו. עד שהיא מאשרת, מועד ההחזרה לא משתנה.": "{0} recevra la demande tout de suite. Tant qu'elle n'a pas accepté, la date de retour ne change pas.",
-"בלי אישור, המחיר שהיא קבעה הוא {0} לכל יום עסקים של איחור, עד גובה הפיקדון.": "Sans accord, le prix qu'elle a fixé est de {0} par jour ouvré de retard, dans la limite de la caution.",
 "איחור בהחזרה: בלי תשלום": "Retard : sans frais",
 "איחור בהחזרה: {0} לכל יום עסקים": "Retard : {0} par jour ouvré",
 "צריכה עוד זמן? מבקשים מהמשכירה איחור בעמוד ההזמנה.": "Besoin de plus de temps ? Demandez un retard à la propriétaire sur la page de la réservation.",
@@ -1409,5 +1408,8 @@
 "ליום נוסף שהוזמן מראש, וגם ליום איחור שלא אישרת. אם השמלה חוזרת באיחור, את מחליטה אם לוותר. ריק = בלי תשלום.": "Pour un jour supplémentaire réservé à l'avance, et aussi pour un jour de retard que vous n'avez pas accepté. Si la robe revient en retard, vous décidez si vous y renoncez. Vide = gratuit.",
 "על איחור אין עמלה, והתשלום הוא עד גובה הפיקדון.": "Aucune commission sur les retards, et le paiement est limité à la caution.",
 "הודעה בוואטסאפ ל{0}": "Message WhatsApp à {0}",
-"וואטסאפ": "WhatsApp"
+"וואטסאפ": "WhatsApp",
+"בלי אישור, המחיר הוא {0} לכל יום עסקים של איחור, עד גובה הפיקדון.": "Sans accord, le prix est de {0} par jour ouvré de retard, dans la limite de la caution.",
+"לכל היותר {0}% מהמחיר לאירוע, ועד גובה הפיקדון, כשהמשכירה לא אישרה את האיחור.": "Au plus {0} % du prix par événement, et dans la limite de la caution, si la propriétaire n'a pas accepté le retard.",
+"המחיר ליום איחור יהיה {0}, כי הוא לכל היותר {1}% מהמחיר לאירוע.": "Le prix d'un jour de retard sera de {0}, car il est limité à {1} % du prix par événement."
 }

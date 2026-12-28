@@ -623,10 +623,11 @@ async def lateness_checks(b, base):
         if only and only != nm: continue
         he = lang == 'he'; c, p = await page(lang, w, h)
         # what a renter sees before she books: the price of an extra day, or no charge. Also on a dress that can't be booked for extra days
-        for fee, want in ((40, 'איחור בהחזרה: 40 ₪ לכל יום עסקים'), (0, 'איחור בהחזרה: בלי תשלום')):
+        # a late day costs at most 30% of the price for an event: 135 of 450
+        for fee, want in ((40, 'איחור בהחזרה: 40 ₪ לכל יום עסקים'), (200, 'איחור בהחזרה: 135 ₪ לכל יום עסקים'), (0, 'איחור בהחזרה: בלי תשלום')):
             LISTINGS[0].update(price_extra_day=fee, max_days=3); await go(p, 'd/' + LISTINGS[0]['id'], '.info-row')
             txt = await p.locator('main').inner_text()
-            if he: check(f'{nm} dress {fee}', want in txt and ('עדיין לא גובים' in txt) == bool(fee))
+            if he: check(f'{nm} dress {fee}', want in txt and ('עדיין לא גובים' in txt) == bool(fee) and ('לכל היותר 30%' in txt) == (fee == 200) and ('כמו המחיר ליום עסקים נוסף' in txt) == (fee == 40))
             await p.locator('.info-row').nth(2).scroll_into_view_if_needed(); await shot(p, f'late_{nm}_dress_{fee}')
         LISTINGS[0].update(price_extra_day=40, max_days=None)
         BUSY[:] = [{'start_date': day(12), 'end_date': day(14), 'kind': 'rental'}, {'start_date': day(15), 'end_date': day(18), 'kind': 'prep'}]
@@ -685,7 +686,8 @@ async def lateness_checks(b, base):
         await fee.fill('1500'); await p.evaluate('scrollTo(0, document.body.scrollHeight)'); await nxt.click(); await p.wait_for_timeout(300)
         seen_ = await p.locator('.err-text').first.evaluate('e => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight }'); check(f'{nm} too high, and she sees it', seen_ and await p.locator('.err-text').count() == 1)
         price = p.locator('main input[inputmode=numeric]').first; await price.fill('10000'); check(f'{nm} a price over the limit: said at once, no sums', await p.locator('.err-text').count() == 2 and await p.locator('.sumbox').count() == 0); await shot(p, f'late_{nm}_editor_err'); await price.fill('450')
-        await fee.fill('60'); txt = await p.locator('main').inner_text()
+        await fee.fill('200'); check(f'{nm} the limit on a late day', '135' in await p.locator('main .hint[role=status]').inner_text()); await p.screenshot(path=f'{OUT}/late_{nm}_editor_cap.png', full_page=True)
+        await fee.fill('60'); txt = await p.locator('main').inner_text(); check(f'{nm} no word about the limit under it', await p.locator('main .hint[role=status]').count() == 0)
         if he: check(f'{nm} says what an extra day costs', 'ועל כל יום נוסף היא משלמת 60 ₪' in txt)
         await p.screenshot(path=f'{OUT}/late_{nm}_editor.png', full_page=True); await fee.fill('')
         if he: check(f'{nm} no price', 'לא כתבת מחיר ליום נוסף' in await p.locator('main').inner_text())

@@ -130,7 +130,7 @@ export default function Delay({ r, isOwner = false, other, onChanged }) {
             <textarea rows={2} value={f.note} maxLength={300} onChange={(e) => setF({ ...f, note: e.target.value })} />
           </label>
           <p className="muted small" style={{ margin: 0 }}>{t("{0} תקבל את הבקשה עכשיו. עד שהיא מאשרת, מועד ההחזרה לא משתנה.", [name])}
-            {fee > 0 && <> {t("בלי אישור, המחיר שהיא קבעה הוא {0} לכל יום עסקים של איחור, עד גובה הפיקדון.", [ils(fee)])} {LATE_NOT_YET}</>}</p>
+            {fee > 0 && <> {t("בלי אישור, המחיר הוא {0} לכל יום עסקים של איחור, עד גובה הפיקדון.", [ils(fee)])} {LATE_NOT_YET}</>}</p>
           <ErrorBox>{err}</ErrorBox>
         </form>
       </Sheet>
