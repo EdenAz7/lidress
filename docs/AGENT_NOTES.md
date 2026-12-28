@@ -326,7 +326,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Support: two forms in Support.jsx, /support and /contact → support_tickets (S-1001…) → email to support@ or contact@
   by the kind + a confirmation from that same address;
   admin screen "פניות שירות". Instagram: instagram.com/lidress.showroom.
-  TikTok and Facebook icons are shown (SocialLinks.jsx); Eden will send their addresses. No WhatsApp for the support.
+  TikTok and Facebook icons are shown (SocialLinks.jsx); Facebook is linked by its page number; Eden will send the TikTok address. No WhatsApp for the support.
 - The other side's phone on a paid booking (Rental.jsx): the number calls, and the WhatsApp logo next to it opens a chat (Eden, 2026-12-28).
   `whatsappUrl()` in format.js gives the address, or null when it isn't an Israeli mobile, and then there is no logo. Test: UITEST_ONLY=whatsapp.
 - Footer (Eden, 2026-12-23, "looks a bit messy"): the links stand in two straight columns, four for help and three legal,

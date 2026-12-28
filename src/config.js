@@ -25,6 +25,6 @@ export const SUPPORT_EMAIL = 'support@li-dress.com';
 export const CONTACT_EMAIL = 'contact@li-dress.com';
 // Social links, shown in the footer, the profile and the support page.
 export const INSTAGRAM_URL = 'https://www.instagram.com/lidress.showroom';
-// Eden will send these two. While empty, the icon is shown with "soon" and no link.
+// An empty address: the icon is shown with "soon" and no link. Eden will send the TikTok one.
 export const TIKTOK_URL = '';
-export const FACEBOOK_URL = '';
+export const FACEBOOK_URL = 'https://www.facebook.com/profile.php?id=61598184509672';
