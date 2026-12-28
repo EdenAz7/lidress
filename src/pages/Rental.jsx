@@ -7,7 +7,7 @@ import ReportSheet from '../components/ReportSheet.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { RENTAL_FIELDS, sendChatPhoto, signChatPhotos } from '../lib/api.js';
 import { Handover, RentalPhotos, ReviewBox } from '../components/RentalExtras.jsx';
-import Meetings from '../components/Meetings.jsx';
+import { MeetingBar, MeetingCard, MeetingSheet, MeetingSummary, useMeetings } from '../components/Meetings.jsx';
 import Delay from '../components/Delay.jsx';
 import RenterRating from '../components/RenterRating.jsx';
 import { CancelSheet, DisputeBox, DisputeSheet, LateReturnSheet } from '../components/RentalProblems.jsx';
@@ -18,7 +18,7 @@ import { t } from '../lib/i18n.js';
 
 const PAID = ['paid', 'handed_over', 'returned', 'completed', 'disputed'];
 const OPEN = ['pending', 'approved', 'paid', 'handed_over', 'returned', 'disputed'];
-const MSG_FIELDS = 'id, sender_id, body, kind, image_path, created_at';
+const MSG_FIELDS = 'id, sender_id, body, kind, image_path, meeting, created_at';
 
 const ACTIONS = {
   approve: { label: t("אישור הבקשה"), title: t("לאשר את הבקשה?"), text: t("אחרי האישור לשוכרת יש 12 שעות לשלם. בינתיים התאריכים שמורים לה."), confirm: t("אישור") },
@@ -42,8 +42,8 @@ function explain(r, isOwner) {
     case 'pending': return isOwner ? t("{0} מבקשת לשכור את השמלה. יש לך עד {1} לענות.", [other, fmtTime(r.respond_by)]) : t("הבקשה נשלחה. זו עוד לא הזמנה סופית, ולא חויבת. {0} תענה עד {1}.", [other, fmtTime(r.respond_by)]);
     case 'approved': return isOwner ? t("אישרת. ל{0} יש עד {1} לשלם.", [other, fmtTime(r.pay_by)]) : t("{0} אישרה! אפשר לשלם עד {1}, ואז ההזמנה סופית.", [other, fmtTime(r.pay_by)]);
     case 'paid': return isOwner
-      ? t("ההזמנה סופית. קבעו כאן מועד ומקום למסירה. במסירה מבקשים מהשוכרת את קוד המסירה שלה, ומצלמים את השמלה.")
-      : t("ההזמנה סופית. קבעו כאן מועד ומקום למסירה. כשמקבלים את השמלה נותנים למשכירה את קוד המסירה.");
+      ? t("ההזמנה סופית. מסכמות ביניכן מתי נפגשות, בצ׳אט או בטלפון. במסירה מבקשים מהשוכרת את קוד המסירה שלה, ומצלמים את השמלה.")
+      : t("ההזמנה סופית. מסכמות ביניכן מתי נפגשות, בצ׳אט או בטלפון. כשמקבלים את השמלה נותנים למשכירה את קוד המסירה.");
     case 'handed_over': return isOwner
       ? t("השמלה אצל השוכרת. כשהיא חוזרת, בודקים אותה ומאשרים שהיא תקינה.")
       : t("השמלה אצלך. תהני באירוע! כשמחזירים, מצלמים את השמלה ומסמנים כאן שהחזרת.");
@@ -131,6 +131,8 @@ export default function Rental() {
   const atEnd = useRef(true);
   const toEnd = () => { if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; };
   useEffect(() => { atEnd.current = true; toEnd(); }, [msgs.length, ready]);
+  const meet = useMeetings(r, r?.owner_id === user?.id, loadMsgs);
+  useEffect(() => { if (atEnd.current) toEnd(); }, [meet.rows]);
 
   if (err && !r) return <><TopBar title={t("הזמנה")} to="/orders" /><main className="page pad"><ErrorBox>{err}</ErrorBox></main></>;
   if (r === null) {
@@ -245,7 +247,7 @@ export default function Rental() {
         {isOwner && ['pending', 'approved'].includes(r.status) && <RenterRating id={r.renter_id} name={other?.first_name} />}
 
         {r.paid_at && !isOwner && <Delay r={r} other={other} onChanged={load} />}
-        {['paid', 'handed_over'].includes(r.status) && <Meetings r={r} other={other} />}
+        {meet.stages.length > 0 && <MeetingSummary meet={meet} user={user} other={other} onChat={() => { toEnd(); chatRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }} />}
         {r.status === 'paid' && <Handover r={r} isOwner={isOwner} onDone={load} onReceived={() => setAsk('received')} />}
         {PAID.includes(r.status) && <RentalPhotos r={r} isOwner={isOwner} />}
         {r.status === 'completed' && <ReviewBox r={r} isOwner={isOwner} other={other} />}
@@ -265,7 +267,7 @@ export default function Rental() {
           {!PAID.includes(r.status) && <p className="muted small">{t("מספרי טלפון וקישורים מוסתרים עד התשלום. גם בתמונות לא שולחים פרטי קשר.")}</p>}
           <div className="msgs" ref={listRef} onScroll={(e) => { const b = e.currentTarget; atEnd.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40; }} tabIndex={0} role="log" aria-label={t("ההודעות")}>
             {msgs.length === 0 && <p className="muted small center">{t("עוד אין הודעות.")}</p>}
-            {msgs.map((m) => (
+            {msgs.map((m) => (m.kind === 'meeting' ? <MeetingCard key={m.id} m={m} msgs={msgs} meet={meet} user={user} other={other}><time>{fmtTime(m.created_at)}</time></MeetingCard> : (
               <div key={m.id} className={`bubble ${m.kind === 'staff' ? 'staff' : m.sender_id === user.id ? 'me' : 'them'}`}>
                 {m.kind === 'staff' && <b>{t("צוות LiDress")}</b>}
                 {m.image_path && (
@@ -276,8 +278,9 @@ export default function Rental() {
                 {m.body && <span>{m.body}</span>}
                 <time>{fmtTime(m.created_at)}</time>
               </div>
-            ))}
+            )))}
           </div>
+          <MeetingBar meet={meet} />
           <form className="chat-form" onSubmit={send}>
             {OPEN.includes(r.status) && (
               <>
@@ -303,6 +306,7 @@ export default function Rental() {
       <LateReturnSheet open={ask === 'return_ok' && owed.amount > 0} r={r} owed={owed} title={ACTIONS.return_ok.title} text={ACTIONS.return_ok.text} confirm={ACTIONS.return_ok.confirm}
         onClose={() => setAsk(null)} onDone={() => { setAsk(null); load(); }} />
       <DisputeSheet open={ask === 'dispute'} r={r} isOwner={isOwner} onClose={() => setAsk(null)} onDone={() => { setAsk(null); load(); }} />
+      <MeetingSheet meet={meet} other={other} />
       <PhotoView src={big} alt={t("תמונה בצ׳אט")} onClose={() => setBig(null)} />
       <ReportSheet open={report} onClose={() => setReport(false)} targetType="rental" targetId={r.id} title={t("דיווח על ההזמנה")} />
     </>

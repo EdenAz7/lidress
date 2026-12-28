@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Chip } from '../../components/ui.jsx';
 import { supabase, errorText } from '../../lib/supabase.js';
-import { STATUS, DISPUTE_KINDS, lateDays, lateFee, lateLabel, lateOwed, notHandedOver, todayIL, agorot, ils, fmtDay, fmtRange, imgUrl } from '../../lib/format.js';
+import { STATUS, DISPUTE_KINDS, lateDays, lateFee, lateLabel, lateOwed, notHandedOver, todayIL, agorot, ils, fmtDay, fmtRange, ilParts, imgUrl } from '../../lib/format.js';
 import { fetchRentalPhotos, signChatPhotos } from '../../lib/api.js';
 import { PAGE, ACTOR_KIND, can, fmtDate, fmtDateTime } from '../../lib/admin.js';
 import { Head, SearchBox, Pager, ListState, Drawer, ReasonDialog, rowProps, useRole } from './kit.jsx';
@@ -50,7 +50,7 @@ function RentalDrawer({ id, onClose, onChanged }) {
       setChatUrls(await signChatPhotos((m.data || []).filter((x) => x.image_path).map((x) => x.image_path)));
       const d = await supabase.from('rental_disputes').select('opened_by, kind, details, created_at').eq('rental_id', id).maybeSingle();
       setDispute(d.data);
-      const mt = await supabase.from('rental_meetings').select('stage, at, place, proposed_by, confirmed_at').eq('rental_id', id);
+      const mt = await supabase.from('rental_meetings').select('stage, at, day_only, place, proposed_by, confirmed_at').eq('rental_id', id);
       setMeetings(mt.data || []);
       const dl = await supabase.from('rental_delays').select('id, old_end, new_end, note, status, created_at').eq('rental_id', id).order('id');
       setDelays(dl.data || []);
@@ -102,7 +102,7 @@ function RentalDrawer({ id, onClose, onChanged }) {
             {r.cancel_reason && <><dt>סיבת הביטול</dt><dd>{r.cancel_reason}</dd></>}
             {meetings.map((x) => (
               <Fragment key={x.stage}><dt>{MEETING[x.stage]}</dt>
-                <dd>{fmtDateTime(x.at)}, {x.place} ({x.confirmed_at ? 'נקבע' : `הצעה של ${nameOf(x.proposed_by)}, מחכה לאישור`})</dd></Fragment>
+                <dd>{x.day_only ? fmtDay(ilParts(x.at).day) : fmtDateTime(x.at)}, {x.place || `אצל ${r.owner?.first_name}, ${r.snapshot?.city}`} ({x.confirmed_at ? 'נקבע' : `הצעה של ${nameOf(x.proposed_by)}, מחכה לאישור`})</dd></Fragment>
             ))}
             {delays.map((x) => (
               <Fragment key={x.id}><dt>בקשת איחור</dt><dd>מ-{fmtDay(x.old_end)} ל-{fmtDay(x.new_end)}: {DELAY_STATUS[x.status]} · {fmtDateTime(x.created_at)}{x.note ? ` · ״${x.note}״` : ''}</dd></Fragment>

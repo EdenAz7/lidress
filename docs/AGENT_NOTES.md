@@ -72,7 +72,7 @@ in the masculine. The site speaks to its users in the feminine.
   rental_photos, rental_secrets (handover code), reports, support_tickets, push_subscriptions, push_keys,
   chat_reads, email_templates (he + _en/_fr columns), site_settings (maintenance, preview_code, banner),
   admin_audit (append-only), commitment_texts (versioned wording, he/en/fr) + commitments (who accepted
-  which version, for which dress, when), rental_meetings (one row per stage: handover / return; propose_meeting,
+  which version, for which dress, when), rental_meetings (one row per stage: fitting / handover / return; see meeting_chat.sql; suggest_meeting, set_meeting_place,
   confirm_meeting), rental_disputes (what was reported; open_dispute), rental_reminders (what was already sent).
 - launch.sql: client_errors (errors on the site, equal ones counted together, no user id; written by
   log_client_error, read in the admin screen "תקלות באתר" → admin_errors / admin_error_fixed; src/lib/errors.js
@@ -135,6 +135,12 @@ in the masculine. The site speaks to its users in the feminine.
   name_fr are shown. On the site use useCategories() / typeName(key) from src/lib/categories.js, not CATEGORIES of format.js (the
   first list before the answer arrives, and the pages for Google in tools/seo). The first four can be hidden, not deleted. The home page shows the first 5.
   The guided tour still names the first four in its text.
+- meeting_chat.sql (Eden, 2026-12-28): the handover, the return and the try-on are set in the chat of the booking. It holds the newest
+  notify_meeting, propose_meeting (only for pages from before) and confirm_meeting. It is only an option: nothing may wait for a meeting, and only a day is asked for
+  (rental_meetings.day_only; `at` is then noon). place null = at the owner's home, in the city of the dress; only she writes another. Each step is
+  also a message (kind 'meeting', facts in messages.meeting, written only by the functions), drawn as a card by MeetingCard in
+  Meetings.jsx; the last card of a stage has the buttons. Its notice is kind 'meeting', so these messages don't send a 'chat' notice too:
+  running features.sql again brings the old trigger back, so run meeting_chat.sql after it.
 - one_price.sql (Eden, 2026-12-28): a late business day costs the same as an extra one, so there is one field in the form
   (listings.price_extra_day; 0 or empty = lateness costs nothing) and `dressLateFee()` in format.js; `lateFee(snapshot)` is the price of a
   booking. When a dress comes back late its owner chooses while she confirms the return: confirm_return(p_id, p_waive) →
@@ -162,7 +168,7 @@ Use the Supabase dashboard in Eden's Chrome (Claude in Chrome):
    Self-tests show their OK message as an error – that is the pass.
 6. Leaving the editor with text in it triggers a "Leave site?" dialog: navigate with force.
 7. Run ALL self-tests on the live database after any migration (selftest.sql, selftest_admin.sql,
-   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, selftest_start_day.sql, selftest_lateness.sql, selftest_questions.sql, selftest_trial.sql, selftest_two_step.sql, selftest_corrections.sql, selftest_categories.sql, selftest_one_price.sql, selftest_late_cap.sql, and newer ones). Note: the admin self-test's comment line also
+   selftest_features.sql, selftest_more.sql, selftest_extras.sql, selftest_commitments.sql, selftest_launch.sql, selftest_quality.sql, selftest_polish.sql, selftest_contact.sql, selftest_start_day.sql, selftest_lateness.sql, selftest_questions.sql, selftest_trial.sql, selftest_two_step.sql, selftest_corrections.sql, selftest_categories.sql, selftest_one_price.sql, selftest_late_cap.sql, selftest_meeting_chat.sql, and newer ones). Note: the admin self-test's comment line also
    contains its OK text; read the "Failed to run sql query" line.
 
 ## 4. Edge Functions (deployed from the dashboard)
@@ -248,7 +254,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
   the screenshots (/tmp/mockdist_open is the site once it is open, from tools/uitest/open.json.
-  UITEST_ONLY=signup | google | commit | launch | launchdb | quality | gallery | swipe | filters | lateness | questions | trial | photos | whatsapp | admin2 (UITEST_SIZE=390 or 1366: one screen) | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
+  UITEST_ONLY=signup | google | commit | launch | launchdb | quality | gallery | swipe | filters | lateness | questions | trial | meeting | photos | whatsapp | admin2 (UITEST_SIZE=390 or 1366: one screen) | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.

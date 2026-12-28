@@ -500,7 +500,7 @@ export default function Editor() {
             </div>
             <p className="muted small">{t("הכתובת המדויקת לא מוצגת. תשלחי אותה בצ׳אט אחרי שהשוכרת שילמה.")}</p>
             <label className="check"><input type="checkbox" checked={!!f.try_on} onChange={set('try_on')} />
-              <span>{t("אפשר למדוד אצלי את השמלה לפני ההשכרה")}<br /><span className="muted small">{t("רק אחרי שהשוכרת שילמה מקדמה. קובעות מועד ומקום בעמוד ההזמנה.")}</span></span></label>
+              <span>{t("אפשר למדוד אצלי את השמלה לפני ההשכרה")}<br /><span className="muted small">{t("רק אחרי שהשוכרת שילמה מקדמה. מסכמות ביניכן מתי, בצ׳אט או בטלפון.")}</span></span></label>
           </>
         )}
 

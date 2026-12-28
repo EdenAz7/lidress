@@ -10,7 +10,7 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, google, commit, launch, launchdb, quality, gallery, swipe, filters, lateness, questions, trial, admin2, photos, whatsapp, confirm, seo, cookies, tour or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, google, commit, launch, launchdb, quality, gallery, swipe, filters, lateness, questions, trial, meeting, admin2, photos, whatsapp, confirm, seo, cookies, tour or pages. Empty = all of them
 # Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -56,6 +56,16 @@ RENTALS.append({**rental('r5', 'LD-10005', 'cancelled'), 'cancelled_by': 'renter
 # paid bookings that already started and nobody marked the handover: she is the owner in one and the renter in the other
 for id_, code_, side in (('r6', 'LD-10006', 'owner_id'), ('r7', 'LD-10007', 'renter_id')): RENTALS.append({**rental(id_, code_, 'paid'), side: U, 'start_date': '2026-12-20', 'end_date': '2026-12-22'})
 MEETINGS = {'r2': [{'stage': 'handover', 'at': '2027-01-21T16:30:00Z', 'place': 'דיזנגוף 50, תל אביב', 'proposed_by': O, 'confirmed_at': None, 'updated_at': '2026-12-20T10:00:00Z'}]}
+MEET_MSGS = {'r2': [{'id': 'mm1', 'sender_id': O, 'kind': 'meeting', 'body': 'הצעה למועד המסירה', 'created_at': '2026-12-20T10:00:00Z', 'meeting': {'event': 'proposed', 'stage': 'handover', 'at': '2027-01-21T16:30:00Z', 'day_only': False, 'place': 'דיזנגוף 50, תל אביב'}}]}
+def meeting(rid, event, stage, who, **new):   # as the database does it: the newest state of the stage, and a line in the chat
+    now = time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime()) + f'.{len(calls) % 1000:03d}Z'
+    rows = MEETINGS.setdefault(rid, []); m = next((x for x in rows if x['stage'] == stage), None)
+    if not m: m = {'stage': stage, 'place': None, 'day_only': False}; rows.append(m)
+    m.update(new, updated_at=now if event != 'confirmed' else m.get('updated_at'))
+    if event == 'proposed': m.update(proposed_by=who, confirmed_at=None)
+    if event == 'confirmed': m['confirmed_at'] = now
+    lines = MEET_MSGS.setdefault(rid, [])
+    lines.append({'id': f'mm{rid}{len(lines)}', 'sender_id': who, 'kind': 'meeting', 'body': 'שורה על מועד', 'created_at': now, 'meeting': {'event': event, **{k: m[k] for k in ('stage', 'at', 'day_only', 'place')}}})
 REVIEW = {'id': 'rv1', 'rental_id': 'r1', 'stars': 2, 'body': 'טקסט פוגעני לדוגמה', 'hidden_at': None, 'created_at': '2026-12-14T10:00:00Z', 'author': {'first_name': 'מאיה'}, 'target': {'first_name': 'נועה'}}
 USERS = [{'id': U, 'email': 'eden@example.com', 'first_name': 'עדן', 'city': 'ירושלים', 'phone': '0501234567', 'created_at': '2026-12-01T10:00:00Z',
           'last_sign_in_at': '2026-12-14T09:00:00Z', 'staff_role': 'manager', 'suspended_at': None, 'suspended_reason': None, 'listings': 0,
@@ -181,10 +191,11 @@ async def handle(route):
                          {'id': 3, 'at': '2026-12-12T10:00:00Z', 'actor_kind': 'renter', 'from_status': 'approved', 'to_status': 'paid', 'note': None},
                          {'id': 4, 'at': '2026-12-13T10:00:00Z', 'actor_kind': 'staff', 'from_status': 'paid', 'to_status': 'disputed', 'note': 'המשכירה דיווחה על כתם'}])
     if path == '/rest/v1/messages':
+        lines = MEET_MSGS.get(q['rental_id'][0][3:], []) if 'rental_id' in q else []
         return await ok([{'id': 'm0', 'sender_id': R, 'body': None, 'image_path': 'r2/' + R + '/a.jpg', 'kind': 'user', 'created_at': '2026-12-12T10:59:00Z'},
                          {'id': 'm1', 'sender_id': R, 'body': 'היי, מתי אפשר לאסוף?', 'kind': 'user', 'created_at': '2026-12-12T11:00:00Z'},
                          {'id': 'm2', 'sender_id': O, 'body': 'מחר בשש', 'kind': 'user', 'created_at': '2026-12-12T11:05:00Z'},
-                         {'id': 'm3', 'sender_id': U, 'body': 'פתחנו בירור. נא לשלוח תמונות של הכתם.', 'kind': 'staff', 'created_at': '2026-12-13T10:00:00Z'}])
+                         {'id': 'm3', 'sender_id': U, 'body': 'פתחנו בירור. נא לשלוח תמונות של הכתם.', 'kind': 'staff', 'created_at': '2026-12-13T10:00:00Z'}] + lines)
     if path == '/rest/v1/admin_audit':
         rows = [{'id': 2, 'at': '2026-12-13T10:00:00Z', 'actor_role': 'manager', 'action': 'rental.dispute', 'target_type': 'rental', 'target_id': 'LD-10003',
                  'reason': 'המשכירה דיווחה על כתם', 'before': {'status': 'paid'}, 'after': {'status': 'disputed'}, 'actor': {'first_name': 'עדן'}},
@@ -303,7 +314,13 @@ async def handle(route):
             return await ok([{'avg_all': 4.7, 'count_all': 3, 'avg_owner': None, 'count_owner': 0, 'avg_renter': 4.7, 'count_renter': 3}] if RATED['v'] else [])
         if fn == 'popular_listing_ids':
             return await ok([LISTINGS[1]['id'], LISTINGS[0]['id']])
-        if fn in ('propose_meeting', 'confirm_meeting', 'cancel_rental', 'open_dispute', 'set_my_notif_prefs', 'confirm_return'):
+        if fn in ('suggest_meeting', 'confirm_meeting', 'set_meeting_place'):
+            x = json.loads(req.post_data); calls.append('ACTION ' + fn + ' ' + req.post_data); rid, stage = x['p_rental'], x['p_stage']
+            if fn == 'confirm_meeting': meeting(rid, 'confirmed', stage, U)
+            elif fn == 'set_meeting_place': meeting(rid, 'place', stage, U, place=x['p_place'] or None)
+            else: meeting(rid, 'proposed', stage, U, at=x['p_day'] + 'T' + (x['p_time'] or '12:00') + ':00+02:00', day_only=not x['p_time'], **({'place': x['p_place'] or None} if x['p_place'] is not None else {}))
+            return await route.fulfill(status=204, headers={'access-control-allow-origin': '*'})
+        if fn in ('cancel_rental', 'open_dispute', 'set_my_notif_prefs', 'confirm_return'):
             if fn == 'confirm_return':
                 x = json.loads(req.post_data); next(y for y in RENTALS if y['id'] == x['p_id']).update(status='completed', late_waived=x.get('p_waive'), returned_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
             calls.append('ACTION ' + fn + ' ' + (req.post_data or ''))
@@ -602,6 +619,67 @@ async def launch_checks(b, base):
     await p.goto(base + '404.html'); await shot(p, 'dt_404'); await c.close()
 
 # The price of a late day, asking to return later, and the 2 free business days between bookings.
+async def meeting_checks(b, base):
+    # the handover and the return, set in the chat of the booking: only an option, only a day is asked for, the place is the owner's
+    def check(name, ok, extra=''): print('meeting', name, 'OK' if ok else 'FAIL', extra)
+    day = lambda n: time.strftime('%Y-%m-%d', time.localtime(time.time() + 2 * 3600 + n * 86400))
+    acted = lambda fn: [json.loads(c.split(' ', 2)[2]) for c in calls if c.startswith('ACTION ' + fn)]
+    snap = {'title': 'שמלת פוקסיה', 'image': 'samples/d_pink.jpg', 'cleaning': 'included', 'city': 'רמת גן', 'late_fee': 40, 'gap_days': 2}
+    booked = {'start_date': day(5), 'end_date': day(7), 'snapshot': snap}
+    mine = [{**rental('g1', 'LD-40001', 'paid'), **booked, 'renter_id': U}, {**rental('g2', 'LD-40002', 'paid'), **booked, 'owner_id': U}]
+    RENTALS.extend(mine)
+    for lang, w, h, nm in (('he', 390, 844, 'he'), ('he', 1366, 860, 'dt'), ('en', 390, 844, 'en'), ('fr', 390, 844, 'fr'), ('he', 320, 640, 'small')):
+        he = lang == 'he'
+        c = await b.new_context(viewport={'width': w, 'height': h}, is_mobile=w < 1000, has_touch=w < 1000); await c.route('https://test.supabase.co/**', handle); await c.route('wss://test.supabase.co/**', lambda r: r.abort())
+        await c.add_init_script(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', '{lang}'); localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})")
+        p = await c.new_page(); p.set_default_timeout(9000); p.on('pageerror', lambda e: check(f'{nm} page error', False, str(e)))
+        async def go(route_):
+            await p.goto(base + route_); await p.locator('.meetsum').wait_for(); await p.wait_for_timeout(600)
+        async def pic(name): await p.locator('#chat').scroll_into_view_if_needed(); await p.evaluate("document.querySelector('#chat').scrollIntoView({block: 'start'})"); await p.wait_for_timeout(250); await shot(p, f'meet_{nm}_{name}')
+        async def left(where):
+            if not he: print('meeting', nm, 'hebrew left', where, sorted(set(re.findall(r'[\u0590-\u05FF][\u0590-\u05FF\s״׳\'"-]*', await p.locator('main, .sheet').last.inner_text()))))
+        for k in ('g1', 'g2'): MEETINGS.pop(k, None); MEET_MSGS.pop(k, None)
+        card, sheet, send = p.locator('.meetcard'), p.locator('.sheet'), p.locator('.sheet button[type=submit]')
+        # the renter: nothing is set, and the code and the phone are there all the same
+        calls.clear(); await go('r/g1'); await p.screenshot(path=f'{OUT}/meet_{nm}_none.png', full_page=True)
+        check(f'{nm} nothing is needed', await p.locator('.codebox').count() == 1 and await p.locator('a[href^="tel:"]').count() >= 1 and await card.count() == 0)
+        await p.locator('.meetsum button').click(); await p.wait_for_timeout(900)
+        check(f'{nm} the button leads to the chat', await p.locator('.chat-form').evaluate('e => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight }')); await shot(p, f'meet_{nm}_chat')
+        check(f'{nm} try-on is not offered', await p.locator('.meetpill').count() == 2)
+        await p.locator('.meetpill').first.click(); await sheet.wait_for(); await p.wait_for_timeout(300); await shot(p, f'meet_{nm}_renter_sheet'); await left('renter sheet')
+        dt = p.locator('.sheet input[type=date]')
+        check(f'{nm} renter: no place to fill, the dates', await p.locator('.sheet input').count() == 2 and (await dt.get_attribute('min'), await dt.get_attribute('max'), await dt.input_value()) == (day(4), day(7), day(5)))
+        await dt.fill(''); await send.click(); check(f'{nm} a day is needed', await p.locator('.sheet .errbox').count() == 1 and not acted('suggest_meeting'))
+        await dt.fill(day(5)); await send.click(); await card.first.wait_for(); await p.wait_for_timeout(300)
+        check(f'{nm} only a day is sent', acted('suggest_meeting') == [{'p_rental': 'g1', 'p_stage': 'handover', 'p_day': day(5), 'p_time': None, 'p_place': None}] and await sheet.count() == 0)
+        txt = await card.first.inner_text()
+        if he: check(f'{nm} her card', 'אצל נועה, רמת גן' in txt and 'מחכה לאישור של נועה' in txt and '12:00' not in txt and 'מתאים לי' not in txt and 'כתובת' not in txt)
+        await pic('renter_waits')
+        # the owner answered: approved and wrote the address
+        meeting('g1', 'confirmed', 'handover', O); meeting('g1', 'place', 'handover', O, place='הרצל 5, קומה 2'); await go('r/g1'); await pic('renter_agreed')
+        if he: check(f'{nm} agreed, on the page and in the chat', re.search('נקבע[\\s\\S]*הרצל 5', await p.locator('.meetsum').inner_text()) is not None and await card.count() == 3 and await card.nth(0).locator('button').count() == 0 and await card.nth(2).locator('button').count() == 1)
+        await p.screenshot(path=f'{OUT}/meet_{nm}_agreed.png', full_page=True); await left('renter page')
+        # the owner: a proposal with an hour waits for her
+        meeting('g2', 'proposed', 'handover', R, at=day(5) + 'T18:30:00+02:00', day_only=False); calls.clear(); await go('r/g2'); await pic('owner_asked')
+        check(f'{nm} the page says it waits for her', await p.locator('.meetsum .btn-primary').count() == 1)
+        if he: check(f'{nm} what she sees', re.search('18:30[\\s\\S]*אצלך, רמת גן[\\s\\S]*מחכה לאישור שלך[\\s\\S]*מתאים לי[\\s\\S]*הוספת כתובת', await card.last.inner_text()) is not None)
+        await card.last.locator('.btn-primary').click(); await p.wait_for_timeout(500)
+        check(f'{nm} one tap approves', [x['p_stage'] for x in acted('confirm_meeting')] == ['handover'] and await card.count() == 2 and await card.last.locator('.btn-primary').count() == 0); await pic('owner_agreed')
+        await card.last.locator('button').last.click(); await sheet.wait_for(); await p.wait_for_timeout(300); await p.locator('.sheet input').fill('הרצל 5'); await shot(p, f'meet_{nm}_owner_place'); await left('place sheet')
+        await send.click(); await p.wait_for_timeout(500); check(f'{nm} the address', acted('set_meeting_place') == [{'p_rental': 'g2', 'p_stage': 'handover', 'p_place': 'הרצל 5'}] and 'הרצל 5' in await p.locator('.meetsum').inner_text())
+        # her own proposal for the return: the address is already there, and she can take it off
+        await p.locator('.meetpill').last.click(); await sheet.wait_for(); await p.wait_for_timeout(300); await shot(p, f'meet_{nm}_owner_sheet')
+        check(f'{nm} the address is known', await p.locator('.sheet input[maxlength]').input_value() == 'הרצל 5'); await p.locator('.sheet input[maxlength]').fill(''); await p.locator('.sheet input[type=time]').fill('10:00'); await send.click(); await p.wait_for_timeout(500)
+        check(f'{nm} her proposal', acted('suggest_meeting') == [{'p_rental': 'g2', 'p_stage': 'return', 'p_day': day(7), 'p_time': '10:00', 'p_place': ''}]); await pic('owner_return')
+        if he: meeting('g2', 'proposed', 'handover', R, at=day(6) + 'T12:00:00+02:00', day_only=True); await go('r/g2'); check(f'{nm} an older line has no buttons', await card.first.locator('button').count() == 0 and 'יש הצעה חדשה יותר' in await card.first.inner_text())
+        await p.screenshot(path=f'{OUT}/meet_{nm}_owner_page.png', full_page=True); await left('owner page')
+        # with the dress: only the return. Closed: the lines stay, without buttons
+        mine[1]['status'] = 'handed_over'; await go('r/g2'); check(f'{nm} with the renter: only the return', await p.locator('.meetpill').count() == 1)
+        mine[1]['status'] = 'completed'; await p.goto(base + 'r/g2'); await card.first.wait_for(); await p.wait_for_timeout(500)
+        check(f'{nm} closed: a record only', await card.locator('button').count() == 0 and await p.locator('.meetpill, .meetsum').count() == 0); mine[1]['status'] = 'paid'
+        check(f'{nm} no sideways scroll', not await p.evaluate('document.documentElement.scrollWidth > document.documentElement.clientWidth'))
+        await c.close()
+
 async def lateness_checks(b, base):
     def check(name, ok, extra=''): print('lateness', name, 'OK' if ok else 'FAIL', extra)
     day = lambda n: time.strftime('%Y-%m-%d', time.localtime(time.time() + n * 86400))
@@ -1352,12 +1430,12 @@ async def question_checks(b, base):
         ask = {**rental('t2', 'LD-30002', 'pending'), 'owner_id': U, 'start_date': day(10), 'end_date': day(11), 'respond_by': day(1) + 'T10:00:00Z'}
         RENTALS.extend([paid, ask]); calls.clear()
         await pg.goto(base + 'r/t1'); await pg.wait_for_timeout(900)
-        box = pg.locator('.infobox', has=pg.locator('strong', has_text='מדידה' if lang == 'he' else 'Try'))
-        print(' fitting box:', (await box.first.inner_text()).replace('\n', ' | ')); await box.first.locator('button').click()
+        box = pg.locator('.meetpill', has_text='מדידה' if lang == 'he' else 'Try')
+        print(' fitting buttons:', await box.count(), '(1)'); await box.click()
         dt = pg.locator('.sheet input[type=date]'); print(' dates:', await dt.get_attribute('min') == day(0), await dt.get_attribute('max') == day(9), '(True True)')
-        await dt.fill(day(5)); await pg.locator('.sheet input[type=time]').fill('18:00'); await pg.locator('.sheet input[maxlength]').fill('אצלי'); await shot(pg, name + '_sheet')
-        await pg.locator('.sheet .btn-primary').click(); await pg.wait_for_timeout(500); print(' sent:', [c for c in calls if 'propose_meeting' in c])
-        await box.first.scroll_into_view_if_needed(); await shot(pg, name + '_box')
+        await dt.fill(day(5)); await pg.locator('.sheet input[type=time]').fill('18:00'); await shot(pg, name + '_sheet')
+        await pg.locator('.sheet .btn-primary').click(); await pg.wait_for_timeout(500); print(' sent:', [c for c in calls if 'suggest_meeting' in c])
+        await pg.locator('.meetcard').last.scroll_into_view_if_needed(); await shot(pg, name + '_box'); MEETINGS.pop('t1', None); MEET_MSGS.pop('t1', None)
         paid['listing']['try_on'] = False; await pg.goto(base + 'r/t1'); await pg.wait_for_timeout(700); print(' not marked: boxes', await box.count(), '(0)')
         for rated in (True, False):
             RATED['v'] = rated; await pg.goto(base + 'r/t2'); await pg.wait_for_timeout(900)
@@ -1678,6 +1756,7 @@ async def main():
         if ONLY == 'quality': await quality_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'questions': await question_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'trial': await trial_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
+        if ONLY == 'meeting': await meeting_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'admin2': await admin2_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'confirm': await confirm_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'swipe': await swipe_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
@@ -1719,7 +1798,7 @@ async def main():
         await shot(pg, 'he_a11y')
         print('a11y classes', await pg.evaluate("document.documentElement.className"))
         await pg.get_by_role('button', name='איפוס הגדרות').click(); await pg.keyboard.press('Escape')
-        if ONLY != 'pages': await google_checks(b, base); await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await quality_checks(b, base); await gallery_checks(b, base); await swipe_checks(b, base); await filter_checks(b, base); await lateness_checks(b, base); await seo_checks(b, base); await photo_checks(b, base); await whatsapp_checks(b, base)
+        if ONLY != 'pages': await google_checks(b, base); await commitment_checks(pg, base); await launch_checks(b, base); await launch_db_checks(b, base); await quality_checks(b, base); await gallery_checks(b, base); await swipe_checks(b, base); await filter_checks(b, base); await lateness_checks(b, base); await meeting_checks(b, base); await seo_checks(b, base); await photo_checks(b, base); await whatsapp_checks(b, base)
         # bookings: arranging a time, cancelling with a reason, reporting a problem, late return
         async def go(route_, name, wait=1100):
             await pg.goto(base + route_); await pg.wait_for_timeout(wait); await pg.screenshot(path=f'{OUT}/{name}.png', full_page=True)
@@ -1731,10 +1810,10 @@ async def main():
         print('catalog dates and city', await pg.locator('main a[href^="/d/"]').count(), 'dresses'); await shot(pg, 'he_catalog_dates')
         await go('r/r2', 'he_rental_meeting')
         await pg.get_by_role('button', name='מתאים לי').click(); await pg.wait_for_timeout(500); print('confirm_meeting', acted('confirm_meeting'))
-        await pg.get_by_role('button', name='הצעת מועד', exact=False).first.click(); await pg.wait_for_timeout(300)
-        await pg.get_by_label('תאריך', exact=True).fill('2027-01-21'); await pg.get_by_label('שעה', exact=True).fill('18:30'); await pg.get_by_label('איפה נפגשות').fill('כיכר רבין')
+        await pg.locator('.meetpill', has_text='מסירה').click(); await pg.wait_for_timeout(300)
+        await pg.get_by_label('תאריך', exact=True).fill('2027-01-21'); await pg.get_by_label('שעה (לא חובה)').fill('18:30')
         await shot(pg, 'he_meeting_form')
-        await pg.get_by_role('button', name='שליחת ההצעה').click(); await pg.wait_for_timeout(500); print('propose_meeting', acted('propose_meeting'))
+        await pg.get_by_role('button', name='שליחת ההצעה').click(); await pg.wait_for_timeout(500); print('suggest_meeting', acted('suggest_meeting'))
         await pg.get_by_role('button', name='ביטול ההזמנה').first.click(); await pg.wait_for_timeout(400)
         await pg.get_by_text('האירוע בוטל או נדחה').click(); await shot(pg, 'he_cancel_sheet')
         await pg.locator('.sheet').get_by_role('button', name='ביטול ההזמנה').click(); await pg.wait_for_timeout(600); print('cancel_rental', acted('cancel_rental'))

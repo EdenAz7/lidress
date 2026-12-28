@@ -21,3 +21,4 @@ corrections.sql
 categories.sql
 one_price.sql
 late_cap.sql
+meeting_chat.sql

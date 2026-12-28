@@ -5,7 +5,7 @@ import { TopBar, Loader, Empty, ErrorBox, Chip } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
 import { STATUS, imgUrl, timeAgo } from '../lib/format.js';
-import { t } from '../lib/i18n.js';
+import { t, lang } from '../lib/i18n.js';
 
 // All the user's conversations: one per rental and one per question about a dress, newest first, with unread counts.
 export default function Chats() {
@@ -42,7 +42,7 @@ export default function Chats() {
         <ul className="chatlist">
           {rows?.map((c) => {
             const st = STATUS[c.status];
-            const preview = c.last_image ? `📷 ${t('תמונה')}` : c.last_body
+            const preview = c.last_kind === 'meeting' ? `📅 ${lang === 'he' ? c.last_body : t('מסירה והחזרה')}` : c.last_image ? `📷 ${t('תמונה')}` : c.last_body
               ? c.last_body
               : t('עוד אין הודעות. אפשר לכתוב ל{name}.', { name: c.other_name || '' });
             return (
