@@ -136,6 +136,7 @@ img { display: block; max-width: 100%; }
 .catbar { position: sticky; top: 0; z-index: 20; background: #fff; padding: 12px 16px 10px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--gray); }
 .searchbox { flex: 1; min-width: 0; height: 48px; border-radius: 24px; background: var(--gray); display: flex; align-items: center; gap: 8px; padding: 0 14px; }
 .searchbox input { flex: 1; min-width: 0; border: none; background: transparent; font-size: 15px; outline: none; }
+.searchbox:focus-within { outline: 2px solid var(--bordeaux); outline-offset: 2px; }   /* the field has no mark of its own */
 .chips-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 
 /* states */
@@ -569,6 +570,7 @@ html.a11y-contrast { --text2: #2E2A31; --border: #242127; --line: #8A838E; --bor
 html.a11y-contrast body { background: #fff; }
 html.a11y-contrast .muted { color: #2E2A31 !important; }
 html.a11y-contrast .btn-primary, html.a11y-contrast .round-btn.primary { background: #3E0A20; }
+html.a11y-contrast .app-promo .btn-primary { background: #fff; }   /* a light button on a dark strip */
 html.a11y-links a, html.a11y-links .btn-link, html.a11y-links .link-strong { text-decoration: underline !important; text-underline-offset: 3px; }
 html.a11y-links a:not(.btn), html.a11y-links button:not(.a11y-row):not(.a11y-chip) { outline: 2px dashed currentColor; outline-offset: 2px; }
 html.a11y-font body, html.a11y-font button, html.a11y-font input, html.a11y-font textarea, html.a11y-font select { font-family: Arial, Helvetica, sans-serif !important; letter-spacing: .02em; word-spacing: .06em; }
