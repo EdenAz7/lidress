@@ -11,7 +11,7 @@ const among = (query, column, v) => (v?.length ? query.in(column, [].concat(v)) 
 
 // Catalog search. Returns one page (PAGE_SIZE) and whether there are more.
 export const PAGE_SIZE = 24;
-export async function fetchListings({ category, sizes, city, min, max, q, ids, excludeOwner, colors, length, sleeve, condition, modest, cleaning,
+export async function fetchListings({ category, sizes, city, min, max, q, ids, owner, excludeOwner, colors, length, sleeve, condition, modest, cleaning,
   height, sort = 'new', page = 0, limit } = {}) {
   const size = limit || PAGE_SIZE;
   let query = supabase.from('listings').select(LISTING_FIELDS).eq('status', 'active');
@@ -37,6 +37,7 @@ export async function fetchListings({ category, sizes, city, min, max, q, ids, e
   if (ors.length === 1) query = query.or(ors[0]);
   if (ors.length === 2) query = query.or(`and(or(${ors[0]}),or(${ors[1]}))`);
   if (ids) query = query.in('id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000']);
+  if (owner) query = query.eq('owner_id', owner);
   if (excludeOwner) query = query.neq('owner_id', excludeOwner);
   const { data, error } = await query;
   if (error) throw error;

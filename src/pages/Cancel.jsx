@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
+import TermsNote from '../components/TermsNote.jsx';
 import { Chip, ErrorBox, TopBar } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -67,6 +68,7 @@ export default function Cancel() {
           <span>{t("הכללים האלה לא גורעים מזכות ביטול שהחוק נותן.")}</span>
           <span className="muted">{t("זה סיכום קצר. הנוסח המלא של תנאי הביטול יעלה לאתר לפני שהתשלום יתחיל.")} {PAY_NOT_YET}</span>
         </section>
+        <TermsNote />
       </main>
     </>
   );

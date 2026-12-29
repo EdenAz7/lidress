@@ -10,6 +10,7 @@ import { Handover, RentalPhotos, ReviewBox } from '../components/RentalExtras.js
 import { MeetingBar, MeetingCard, MeetingSheet, MeetingSummary, useMeetings } from '../components/Meetings.jsx';
 import Delay from '../components/Delay.jsx';
 import BeforePay from '../components/BeforePay.jsx';
+import TermsNote from '../components/TermsNote.jsx';
 import ChatNotice from '../components/ChatNotice.jsx';
 import RenterRating from '../components/RenterRating.jsx';
 import { CancelSheet, DisputeBox, DisputeSheet, LateReturnSheet } from '../components/RentalProblems.jsx';
@@ -265,7 +266,7 @@ export default function Rental() {
         {PAID.includes(r.status) && <RentalPhotos r={r} isOwner={isOwner} />}
         {r.status === 'completed' && <ReviewBox r={r} isOwner={isOwner} other={other} />}
 
-        {!isOwner && r.status === 'approved' && <BeforePay tryOn={r.snapshot?.try_on ?? r.listing?.try_on} start={r.start_date} />}
+        {!isOwner && r.status === 'approved' && <><BeforePay tryOn={r.snapshot?.try_on ?? r.listing?.try_on} start={r.start_date} /><TermsNote /></>}
         {actions.length > 0 && (
           <div className="stack10">
             {actions.map((a) => (

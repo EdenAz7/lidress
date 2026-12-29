@@ -46,6 +46,14 @@ in the masculine. The site speaks to its users in the feminine.
   "להתחיל מחדש" shows the dresses that are already loaded, without a reload, and is hidden when everything left is saved. Eden asked for a
   circle with "נטען" from the moment of the press (2026-12-28): it stays 0.4 seconds, also when all is ready. The same circle stands in
   the place of a photo that isn't here yet; the next three photos are brought ahead of time.
+- Dress page (Eden, 2026-12-29, after nemyz.com): the explanations are lines that open on a tap (`Fold` in ListingDetails.jsx). What she has to
+  know (deposit, late price, try-on, city) stands in the title of each line, so it is read without opening: keep it that way. "איך את מוגנת" says
+  only what the site already does; a new promise there is a legal text. Under it a row that shares the dress (ShareRow.jsx: WhatsApp and copy
+  link), and at the bottom two rows (MoreDresses.jsx): more of the same owner's dresses, and similar ones (same event type and one of the sizes, other owners).
+  They stand outside `.listing-cols`, or the photo that stays in its place on a computer covers them. `ShareCloset` = one link to all her dresses
+  (/u/<id>), in her closet and right after publishing (`state.published`). Test: UITEST_ONLY=dress.
+- "הכול בכפוף לתקנון האתר" (Eden, 2026-12-29): `TermsNote.jsx` stands under every text that tells the rules of a rental (dress page, /how, /faq, /cancel,
+  the pages for searches, before paying). A new page like that needs it too. The request form and the sign-up have their own box with the terms.
 - Page files, Google and AI engines: see section 5b. `index.html` is only the mold; its `<!--page-->` part is rewritten.
 - `src/pages/*` public pages; `src/pages/admin/*` the admin (Hebrew only, `dir="rtl"`); `src/components/*`;
   `src/lib/*` (supabase, auth, api, format, notifications, push, install, i18n, admin).
@@ -211,7 +219,8 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
   llms.txt and 404.html (the site itself, for every other address). Many AI engines don't run scripts, so the content
   must be in the file. Look at a file with scripts off to see what they see.
 - `.github/workflows/pages.yml` runs pages.mjs on gh-pages every half hour: new dresses get a page, hidden or deleted
-  ones lose it (404). It never builds the site. After a push it asks GitHub to publish (a workflow's push doesn't
+  ones lose it (404). Each owner of a public dress also gets /u/<id>.html (her first name and a picture, noindex), so that a closet
+  she shares has a preview in WhatsApp. It never builds the site. After a push it asks GitHub to publish (a workflow's push doesn't
   publish by itself) and tells Bing through IndexNow (the key file is public/<key>.txt; it is not a secret).
 - Closed site (site_gate says maintenance), Eden's choice of 2026-12-24: the 12 general pages (`soon: true` in
   `src/lib/seo.js`: home, /how, /faq, /rent/…, /lend) are in Google already, with the site map and llms.txt. A visitor
@@ -272,7 +281,7 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - Simulated server (no real data): `bash tools/uitest/build_mock.sh` then `python3 tools/uitest/mock_site.py`.
   Extend handle() with what the feature reads, add checks and screenshots (saved in /tmp/uitest). Look at
   the screenshots (/tmp/mockdist_open is the site once it is open, from tools/uitest/open.json.
-  UITEST_ONLY=signup | google | commit | launch | launchdb | quality | gallery | swipe | filters | lateness | questions | trial | meeting | photos | whatsapp | rating | legal | admin2 (UITEST_SIZE=390 or 1366: one screen) | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
+  UITEST_ONLY=dress | signup | google | commit | launch | launchdb | quality | gallery | swipe | filters | lateness | questions | trial | meeting | photos | whatsapp | rating | legal | admin2 (UITEST_SIZE=390 or 1366: one screen) | seo | cookies | tour | pages runs one part (UITEST_TOUR=phone: one walk of the tour; UITEST_LATE=he | dt | en | fr | owner: one round of lateness). Run the parts side by side, each with
   its own UITEST_PORT and UITEST_OUT, instead of one long run; phone 390×844 and desktop 1366×860, Hebrew and English).
 - Live site: it is behind the access code. Never type the code yourself; ask Eden to type it on the page in
   Chrome, then check. After testing in English, switch the browser back to Hebrew.

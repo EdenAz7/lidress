@@ -292,7 +292,7 @@ export default function Editor() {
         if (error) throw error;
       }
       if (!id) await clearDraft(draftKey);
-      nav(target === 'active' ? `/d/${listingId}` : '/closet', { replace: true });
+      nav(target === 'active' ? `/d/${listingId}` : '/closet', { replace: true, state: goesLive ? { published: true } : null });
     } catch (e) {
       setErr(errorText(e));
       setSaving('');
@@ -584,7 +584,7 @@ export default function Editor() {
       <Sheet open={preview} title={t("תצוגה מקדימה")} onClose={() => setPreview(false)}
         footer={<button type="button" className="btn btn-primary grow" onClick={() => setPreview(false)}>{t("חזרה לעריכה")}</button>}>
         <Gallery className="preview-gallery" photos={images.map((im, i) => ({ key: im.id || im.preview, src: im.preview, alt: im.alt || t("תמונה {0}", [i + 1]) }))} />
-        <ListingDetails l={{ ...f, title: f.title || t("בלי שם"), city: f.city || '?' }} />
+        <ListingDetails l={{ ...f, title: f.title || t("בלי שם"), city: f.city || '?' }} preview />
       </Sheet>
       <Confirm open={leaving} title={id ? t("לצאת בלי לשמור?") : t("לצאת מהפרסום?")}
         text={id ? t("השינויים שעשית בשמלה לא יישמרו.") : t("מה שמילאת נשמר במכשיר הזה, ואפשר להמשיך מאותו מקום בפעם הבאה.")}

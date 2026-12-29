@@ -4,6 +4,7 @@ import Icon from '../components/Icon.jsx';
 import { TopBar, Loader, ErrorBox, Empty, Chip, Confirm } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { LISTING_FIELDS, removeListingFiles } from '../lib/api.js';
+import { ShareCloset } from '../components/ShareRow.jsx';
 import { useAuth } from '../lib/auth.jsx';
 import { readDraft } from '../lib/draft.js';
 import { coverOf, LISTING_STATUS, ils, imgUrl, sizeLabel } from '../lib/format.js';
@@ -62,6 +63,7 @@ export default function Closet() {
           <Empty icon="hanger" title={t("הארון שלך ריק")} text={t("פרסמי שמלה ותתחילי להרוויח ממנה.")} action={<Link to="/publish" className="btn btn-primary">{t("לפרסם שמלה")}</Link>} />
         )}
         {rows?.length > 0 && <Link to="/calendar" className="link-strong gap8"><Icon name="calendar" size={20} /> {t("היומן שלי: השכרות וחסימות של כל השמלות")}</Link>}
+        {rows?.some((l) => l.status === 'active' && !l.hidden_at) && <div className="infobox stack8"><ShareCloset userId={user.id} /></div>}
         {rows?.map((l) => {
           const img = coverOf(l);
           const st = LISTING_STATUS[l.status];

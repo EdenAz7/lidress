@@ -1,10 +1,27 @@
+import { Link } from 'react-router-dom';
 import Icon from './Icon.jsx';
-import { eventDays, ils, sizeLabel, includedDays, maxDays, minDays, fmtHeight, dressLateFee, CLEANING_FREE_DAYS, BASE_DAYS, LATE_NOT_YET, LATE_MAX_PERCENT } from '../lib/format.js';
+import TermsNote from './TermsNote.jsx';
+import { eventDays, ils, sizeLabel, includedDays, maxDays, minDays, fmtHeight, dressLateFee, CLEANING_FREE_DAYS, BASE_DAYS, LATE_NOT_YET, LATE_MAX_PERCENT, PAY_NOT_YET } from '../lib/format.js';
 import { typeName, useCategories } from '../lib/categories.js';
 import { t } from '../lib/i18n.js';
 
+// A line that opens on a tap (Eden, 2026-12-29). What she has to know stands in the title, so it is read without opening.
+function Fold({ icon, title, sub, open, children }) {
+  return (
+    <details className="fold" open={open}>
+      <summary>
+        <Icon name={icon} />
+        <span className="grow minw0">{title}{sub && <span className="fold-sub muted small">{sub}</span>}</span>
+        <span className="fold-sign"><Icon name="plus" size={20} /><Icon name="minus" size={20} /></span>
+      </summary>
+      <div className="fold-body muted">{children}</div>
+    </details>
+  );
+}
+
 // The dress's details. The same on its page and in the preview before publishing.
-export default function ListingDetails({ l, children }) {
+// preview: without links, because they would lead her out of the form.
+export default function ListingDetails({ l, preview, children }) {
   const body = [['bust', t("חזה")], ['waist', t("מותן")], ['hips', t("ירכיים")]].filter(([k]) => l[k]);
   const late = dressLateFee(l);
   useCategories();   // draws the type again when the names arrive
@@ -28,34 +45,43 @@ export default function ListingDetails({ l, children }) {
         <span className="tag">{t("מצב:")} {t(l.condition)}</span>
       </div>
       {body.length > 0 && <p className="body"><strong>{t("היקפי השמלה בס״מ:")}</strong> {body.map(([k, label]) => `${label} ${l[k]}`).join(' · ')}</p>}
-      {l.description && <p className="body">{l.description}</p>}
 
-      <section className="infobox">
-        <div className="info-row">
-          <Icon name="shield" style={{ color: '#782345', flexShrink: 0 }} />
-          <div><strong>{t("פיקדון")} {ils(l.deposit)}</strong><br /><span className="muted">{t("תפיסת מסגרת באשראי יום-יומיים לפני המסירה. זה לא חיוב, והמסגרת משתחררת אחרי אישור ההחזרה.")}</span></div>
-        </div>
-        <div className="info-row">
-          <Icon name="clock" style={{ color: '#782345', flexShrink: 0 }} />
-          <div><strong>{late ? t("איחור בהחזרה: {0} לכל יום עסקים", [ils(late)]) : t("איחור בהחזרה: בלי תשלום")}</strong><br />
-            <span className="muted">{!late ? '' : (late < l.price_extra_day ? t("לכל היותר {0}% מהמחיר לאירוע, ועד גובה הפיקדון, כשהמשכירה לא אישרה את האיחור.", [LATE_MAX_PERCENT])
-              : t("כמו המחיר ליום עסקים נוסף, עד גובה הפיקדון, כשהמשכירה לא אישרה את האיחור.")) + ' '}{t("צריכה עוד זמן? מבקשים מהמשכירה איחור בעמוד ההזמנה.")}{late ? ' ' + LATE_NOT_YET : ''}</span></div>
-        </div>
-        <div className="info-row">
-          <Icon name="drop" style={{ color: '#782345', flexShrink: 0 }} />
-          <div><strong>{l.cleaning === 'included' ? t("ניקוי כלול במחיר") : t("מחזירים אחרי ניקוי יבש · {0} ימי עסקים נוספים חינם", [CLEANING_FREE_DAYS])}</strong><br />
-            <span className="muted">{l.cleaning === 'included' ? t("מחזירים בלי ניקוי. המשכירה דואגת לניקוי.") : t("השוכרת דואגת לניקוי יבש לפני ההחזרה, ולכן המחיר כולל {0} ימי עסקים במקום {1}.", [includedDays(l), BASE_DAYS])}</span></div>
-        </div>
-        <div className="info-row">
-          <Icon name="hanger" style={{ color: '#782345', flexShrink: 0 }} />
-          <div><strong>{l.try_on ? t("אפשר למדוד לפני ההשכרה") : t("בלי מדידה")}</strong><br />
-            <span className="muted">{l.try_on ? t("קובעות מדידה עם המשכירה בעמוד ההזמנה, אחרי תשלום המקדמה.") : t("השמלה ללא אפשרות מדידה מוקדמת, וההזמנה היא על אחריותך.")}</span></div>
-        </div>
-        <div className="info-row">
-          <Icon name="pin" style={{ color: '#782345', flexShrink: 0 }} />
-          <div><strong>{t("איסוף עצמי,")} {l.city}{l.area_note ? ` (${l.area_note})` : ''}</strong><br /><span className="muted">{t("הכתובת המדויקת והטלפון נמסרים רק אחרי תשלום.")}</span></div>
-        </div>
-      </section>
+      <div className="folds">
+        {l.description && <Fold icon="dress" title={t("תיאור השמלה")} open><p>{l.description}</p></Fold>}
+        <Fold icon="card" title={`${t("פיקדון")} ${ils(l.deposit)}`}>
+          <p>{t("תפיסת מסגרת באשראי יום-יומיים לפני המסירה. זה לא חיוב, והמסגרת משתחררת אחרי אישור ההחזרה.")}</p>
+        </Fold>
+        <Fold icon="clock" title={late ? t("איחור בהחזרה: {0} לכל יום עסקים", [ils(late)]) : t("איחור בהחזרה: בלי תשלום")}>
+          <p>{!late ? '' : (late < l.price_extra_day ? t("לכל היותר {0}% מהמחיר לאירוע, ועד גובה הפיקדון, כשהמשכירה לא אישרה את האיחור.", [LATE_MAX_PERCENT])
+            : t("כמו המחיר ליום עסקים נוסף, עד גובה הפיקדון, כשהמשכירה לא אישרה את האיחור.")) + ' '}{t("צריכה עוד זמן? מבקשים מהמשכירה איחור בעמוד ההזמנה.")}{late ? ' ' + LATE_NOT_YET : ''}</p>
+        </Fold>
+        <Fold icon="drop" title={l.cleaning === 'included' ? t("ניקוי כלול במחיר") : t("מחזירים אחרי ניקוי יבש · {0} ימי עסקים נוספים חינם", [CLEANING_FREE_DAYS])}>
+          <p>{l.cleaning === 'included' ? t("מחזירים בלי ניקוי. המשכירה דואגת לניקוי.") : t("השוכרת דואגת לניקוי יבש לפני ההחזרה, ולכן המחיר כולל {0} ימי עסקים במקום {1}.", [includedDays(l), BASE_DAYS])}</p>
+        </Fold>
+        <Fold icon="hanger" title={l.try_on ? t("אפשר למדוד לפני ההשכרה") : t("בלי מדידה")}>
+          <p>{l.try_on ? t("קובעות מדידה עם המשכירה בעמוד ההזמנה, אחרי תשלום המקדמה.") : t("השמלה ללא אפשרות מדידה מוקדמת, וההזמנה היא על אחריותך.")}</p>
+        </Fold>
+        <Fold icon="pin" title={t("מסירה והחזרה")} sub={`${t("איסוף עצמי,")} ${l.city}${l.area_note ? ` (${l.area_note})` : ''}`}>
+          <ul className="bullets">
+            <li>{t("הכתובת המדויקת והטלפון נמסרים רק אחרי תשלום.")}</li>
+            <li>{t("אחרי התשלום מסכמות בצ׳אט או בטלפון מתי נפגשות.")}</li>
+            <li>{t("במסירה בודקות את השמלה, מצלמות אותה, ורק אז נותנות למשכירה את קוד המסירה.")}</li>
+            <li>{t("בסוף מחזירות את השמלה למשכירה ומסמנות את זה בעמוד ההזמנה. יש לה 48 שעות לבדוק אותה.")}</li>
+          </ul>
+        </Fold>
+        <Fold icon="shield" title={t("איך את מוגנת")}>
+          {/* only what the site does today: a new promise here is a legal text, and needs Eden and the lawyer */}
+          <ul className="bullets">
+            <li>{t("משלמים רק אחרי שהמשכירה אישרה. שליחת בקשה לא עולה כסף.")}</li>
+            <li>{t("הטלפון שלך נחשף רק למשכירה, ורק אחרי התשלום.")}</li>
+            <li>{t("התמונות מהמסירה ומההחזרה נשמרות בעמוד ההזמנה.")}</li>
+            <li>{t("השמלה לא כמו בתיאור, או שיש בה פגם? מדווחות בעמוד ההזמנה, וצוות LiDress בודק ומחליט.")}</li>
+            <li>{t("המשכירה ביטלה? מקבלים החזר מלא.")} {!preview && <Link to="/cancel">{t("כל כללי הביטול")}</Link>}</li>
+          </ul>
+          <p>{PAY_NOT_YET}</p>
+        </Fold>
+      </div>
+      <TermsNote plain={preview} />
     </>
   );
 }

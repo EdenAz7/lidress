@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
+import TermsNote from '../components/TermsNote.jsx';
 import { TopBar } from '../components/ui.jsx';
 import { t } from '../lib/i18n.js';
 
@@ -51,6 +52,7 @@ export default function HowItWorks() {
             ))}
           </ol>
         </div>
+        <TermsNote />
         {tab === 'rent'
           ? <Link to="/catalog" className="btn btn-primary btn-block">{t('למצוא שמלה')}</Link>
           : <Link to="/publish" className="btn btn-primary btn-block">{t('לפרסם שמלה')}</Link>}

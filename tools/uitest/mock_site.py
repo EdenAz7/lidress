@@ -10,7 +10,7 @@ import asyncio, json, time, http.server, threading, functools, urllib.parse
 from playwright.async_api import async_playwright
 
 PORT = int(os.environ.get('UITEST_PORT', 8774))   # another port for each part when they run side by side
-ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, google, commit, launch, launchdb, quality, gallery, swipe, filters, lateness, questions, trial, meeting, admin2, photos, whatsapp, rating, legal, confirm, seo, cookies, tour or pages. Empty = all of them
+ONLY = os.environ.get('UITEST_ONLY')   # one part: signup, google, commit, launch, launchdb, quality, gallery, swipe, filters, lateness, questions, trial, meeting, admin2, photos, whatsapp, rating, legal, dress, confirm, seo, cookies, tour or pages. Empty = all of them
 # Answers like GitHub Pages: /how is how.html, and an address with no file gets 404.html (the site itself) with status 404.
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -710,10 +710,10 @@ async def lateness_checks(b, base):
         # what a renter sees before she books: the price of an extra day, or no charge. Also on a dress that can't be booked for extra days
         # a late day costs at most 30% of the price for an event: 135 of 450
         for fee, want in ((40, 'איחור בהחזרה: 40 ₪ לכל יום עסקים'), (200, 'איחור בהחזרה: 135 ₪ לכל יום עסקים'), (0, 'איחור בהחזרה: בלי תשלום')):
-            LISTINGS[0].update(price_extra_day=fee, max_days=3); await go(p, 'd/' + LISTINGS[0]['id'], '.info-row')
-            txt = await p.locator('main').inner_text()
+            LISTINGS[0].update(price_extra_day=fee, max_days=3); await go(p, 'd/' + LISTINGS[0]['id'], '.fold')
+            txt = await p.locator('main').text_content()
             if he: check(f'{nm} dress {fee}', want in txt and ('עדיין לא גובים' in txt) == bool(fee) and ('לכל היותר 30%' in txt) == (fee == 200) and ('כמו המחיר ליום עסקים נוסף' in txt) == (fee == 40))
-            await p.locator('.info-row').nth(2).scroll_into_view_if_needed(); await shot(p, f'late_{nm}_dress_{fee}')
+            await p.locator('.fold').nth(3).scroll_into_view_if_needed(); await shot(p, f'late_{nm}_dress_{fee}')
         LISTINGS[0].update(price_extra_day=40, max_days=None)
         BUSY[:] = [{'start_date': day(12), 'end_date': day(14), 'kind': 'rental'}, {'start_date': day(15), 'end_date': day(18), 'kind': 'prep'}]
         await go(p, 'd/' + LISTINGS[0]['id'] + '/book', '.cal-grid')
@@ -1127,6 +1127,7 @@ async def seo_checks(b, base):
         await p.goto(site + f); titles.append((await p.title(), await p.locator('meta[name=description]').get_attribute('content')))
     check('every page has its own name and description', len(titles) == 19 and len({x[0] for x in titles}) == 19 and len({x[1] for x in titles}) == 19, len(titles))
     await c.close()
+    r = await b.new_context(); p = await r.new_page(); x = await p.goto(site + 'u/22222222-2222-2222-2222-222222222222'); raw = await x.text(); check('a shared closet: its name and a picture, not for Google', x.status == 200 and '<meta property="og:title" content="הארון של נועה' in raw and re.search('og:image" content="[^"]*samples/', raw) and 'content="noindex"' in raw and '/u/' not in open(DIST + '_open/sitemap.xml', encoding='utf8').read(), raw[:0]); await r.close()
     # open: a new visitor is in at once, also when the check of the gate fails
     c, p = await fresh(code=False); await c.route('**/rpc/site_gate', lambda r: r.abort())
     await p.goto(site + 'd/00000000-0000-0000-0000-000000000005'); await p.locator('.actionbar').wait_for()
@@ -1139,7 +1140,7 @@ async def seo_checks(b, base):
         for path in ('', 'catalog', 'rent/evening', 'rent/mother-of-the-bride', 'lend', 'faq', 'd/' + dress):
             await p.goto(site + path); await p.locator('main').wait_for(); await p.wait_for_timeout(700)
             wide = await p.evaluate('document.documentElement.scrollWidth - innerWidth'); noalt = await p.locator('img:not([alt])').count(); h1 = await p.locator('h1').count(); seen = await p.locator('#root').is_visible()
-            hebrew = await p.evaluate("[...document.querySelectorAll('main .landing-text, main .landing-cta, .landlink, main .faq, main h2')].filter((x) => /[\u0590-\u05FF]/.test(x.textContent)).length") if lang != 'he' else 0
+            hebrew = await p.evaluate("[...document.querySelectorAll('main .landing-text, main .landing-cta, .landlink, main .faq, main h2:not(.more-dresses h2)')].filter((x) => /[\u0590-\u05FF]/.test(x.textContent)).length") if lang != 'he' else 0
             check(f'{name} /{path[:28]}', wide <= 0 and not noalt and h1 == 1 and seen and not hebrew, f'overflow {wide}, no alt {noalt}, h1 {h1}, hebrew {hebrew}')
             await p.screenshot(path=f"{OUT}/seo_{name}_{(path[:12] or 'home').replace('/', '_')}.png", full_page=True)
         await c.close()
@@ -1440,7 +1441,7 @@ async def question_checks(b, base):
         print(' saved: try_on', SAVED.get('try_on'), 'deposit', SAVED.get('deposit'))
         LISTINGS[0].update(owner_id=O, deposit=500, try_on=True, listing_images=one)
         await pg.goto(base + 'd/' + LISTINGS[0]['id']); await pg.wait_for_timeout(900)
-        print(' dress row:', (await pg.locator('.info-row').nth(3).inner_text()).replace('\n', ' | ')); await pg.locator('.info-row').nth(3).scroll_into_view_if_needed(); await shot(pg, name + '_dress')
+        print(' dress row:', (await pg.locator('.fold').nth(4).text_content()).replace('\n', ' | ')); await pg.locator('.fold').nth(4).scroll_into_view_if_needed(); await shot(pg, name + '_dress')
         paid = {**rental('t1', 'LD-30001', 'paid'), 'renter_id': U, 'start_date': day(10), 'end_date': day(11)}; paid['listing'] = {**paid['listing'], 'try_on': True}
         ask = {**rental('t2', 'LD-30002', 'pending'), 'owner_id': U, 'start_date': day(10), 'end_date': day(11), 'respond_by': day(1) + 'T10:00:00Z'}
         RENTALS.extend([paid, ask]); calls.clear()
@@ -1826,7 +1827,7 @@ async def legal_checks(b, base):
             for x in ([] if he else await p.locator('main option').all_inner_texts()): t = t.replace(x, '')
             left = [] if he else [x for x in re.findall(r'[\u0590-\u05FF][\u0590-\u05FF ]+', t) if x.strip() not in DATA]
             check(what + ': fits' + ('' if he else ', translated'), not await p.evaluate('document.documentElement.scrollWidth > innerWidth') and not left, left[:5]); await p.screenshot(path=f'{OUT}/{name}_{what}.png', full_page=True)
-        DATA = ['שמלת פוקסיה', 'נועה', 'מאיה', 'רמת גן', 'עדן', 'השמלה שלי', 'ורוד', 'תיאור לדוגמה', 'ירושלים', 'היי', 'האירוע בערב', 'מתי אפשר לאסוף', 'מחר בשש', 'פתחנו בירור', 'נא לשלוח תמונות של הכתם', 'הבד נמתח', 'ערב', 'שמלת ערב נוצצת', 'חולון', 'שמלה', 'הודעה חדשה ממאיה', 'טקסט פוגעני לדוגמה', 'מתאימה גם למידה', 'כן', 'היא נמתחת', 'חיפה']   # what users wrote, and city names
+        DATA = ['שמלת פוקסיה', 'שמלת סאטן שמפניה', 'שמלת מוקה', 'נועה', 'מאיה', 'רמת גן', 'עדן', 'השמלה שלי', 'ורוד', 'תיאור לדוגמה', 'ירושלים', 'היי', 'האירוע בערב', 'מתי אפשר לאסוף', 'מחר בשש', 'פתחנו בירור', 'נא לשלוח תמונות של הכתם', 'הבד נמתח', 'ערב', 'שמלת ערב נוצצת', 'חולון', 'שמלה', 'הודעה חדשה ממאיה', 'טקסט פוגעני לדוגמה', 'מתאימה גם למידה', 'כן', 'היא נמתחת', 'חיפה']   # what users wrote, and city names
         # sign-up: both boxes are needed, and the account keeps what she agreed to
         c, p = await page(False); await go(p, 'login?mode=signup'); signed.clear()
         await p.locator('input[autocomplete=given-name]').fill('מאיה'); await p.locator('input[list=cities]').fill('חיפה'); await p.locator('input[type=tel]').fill('050-1234567'); await p.locator('input[type=email]').fill('maya@example.com'); await p.locator('input[type=password]').fill('secret1')
@@ -1843,7 +1844,7 @@ async def legal_checks(b, base):
         check('cancel form is ready', await p.locator('main select').first.input_value() == 'cancel' and len(await p.locator('main form input').nth(2).input_value()) > 5 and await p.locator('main form .hint').count() >= 1); await clean(p, 'cancel_form')
         await p.locator('main form input').nth(0).fill('Maya'); await p.locator('main form input').nth(1).fill('maya@example.com'); await p.locator('main textarea').fill('LD-10003'); await p.locator('main form .btn-primary').click(); await p.locator('.empty').wait_for()
         sent = acted('submit_support_ticket'); check('cancel request without an account', len(sent) == 1 and sent[0]['p_category'] == 'cancel' and sent[0]['p_body'] == 'LD-10003', sent[:1])
-        await go(p, 'd/' + LISTINGS[0]['id'], '.gallery'); none = await p.locator('main').inner_text(); check('dress page: no try-on is said', NOTRY[lang] in none); await clean(p, 'dress')
+        await go(p, 'd/' + LISTINGS[0]['id'], '.gallery'); none = await p.locator('main').text_content(); check('dress page: no try-on is said', NOTRY[lang] in none); await clean(p, 'dress')
         await p.locator('main a[href^="/support?cat=photo"]').click(); await p.locator('main form').wait_for(); calls.clear(); note = await p.locator('main form .hint').first.inner_text(); subj = await p.locator('main form input').nth(2).input_value()
         await p.locator('main select').first.select_option('technical'); cleared = await p.locator('main form input').nth(2).input_value(); await p.locator('main select').first.select_option('photo')
         await p.locator('main form input').nth(0).fill('Maya'); await p.locator('main form input').nth(1).fill('maya@example.com'); await p.locator('main textarea').fill('this is my photo'); await clean(p, 'photo_form'); await p.locator('main form .btn-primary').click(); await p.locator('.empty').wait_for()
@@ -1886,13 +1887,86 @@ async def legal_checks(b, base):
         await p.locator('input[type=file]').set_input_files([DIST + '/samples/d_pink.jpg', DIST + '/samples/d_champ.jpg']); await p.locator('details.faq summary').click(); await p.locator('details.faq input').nth(1).fill('Pink dress from the back'); await clean(p, 'form_photos')
         nxt = p.locator('.actionbar .btn-primary'); await p.wait_for_timeout(900); await p.reload(); await p.locator('details.faq summary').click(); back = await p.locator('details.faq input').nth(1).input_value(); await nxt.click(); await p.locator('main input').first.fill('Dress'); await p.locator('main select').first.select_option('ערב'); await p.locator('.pill', has_text='38').first.click(); await nxt.click(); await p.locator('.progress-bars .on').nth(2).wait_for()
         await p.locator('main input[inputmode=numeric]').first.fill('400'); await p.locator('main select').filter(has=p.locator('option', has_text='חיפה')).select_option('חיפה'); value = p.locator('[aria-describedby=value-hint]'); await value.fill('60000'); await nxt.click(); await p.wait_for_timeout(300); over = await p.locator('.err-text').count(); await clean(p, 'form_price'); await value.fill('1800'); await nxt.click(); await p.locator('.commit').last.wait_for()
-        await nxt.click(); await p.locator('#commit-err').wait_for(); await shot(p, name + '_form_err'); await p.locator('.commit-check input').first.check(); await p.locator('.commit-check input').last.check(); await p.locator('.commit:has(#commit-photos) label.check:not(.commit-check) input').check(); await clean(p, 'form_publish'); await nxt.click(); await p.wait_for_url('**/d/**')
+        await nxt.click(); await p.locator('#commit-err').wait_for(); await shot(p, name + '_form_err'); await p.locator('.commit-check input').first.check(); await p.locator('.commit-check input').last.check(); await p.locator('.commit:has(#commit-photos) label.check:not(.commit-check) input').check(); await clean(p, 'form_publish'); LISTINGS[0]['owner_id'] = U; await nxt.click(); await p.wait_for_url('**/d/**'); await p.locator('.okbox .share-row').wait_for(); check('just published: share the closet', '/u/' + U in urllib.parse.unquote(await p.locator('.okbox .share-row a').get_attribute('href')) and await p.locator('.share-row').count() == 2); await clean(p, 'published'); LISTINGS[0]['owner_id'] = O
         alts = [json.loads(x.split(' ', 2)[2]).get('alt') for x in calls if x.startswith('ACTION image')]; kinds = [(x['p_kind'], x['p_version']) for x in acted('accept_commitment')]
         check('publishing keeps the description, the value, both texts and the permission', back == 'Pink dress from the back' and alts == [None, back] and over == 1 and SAVED.get('dress_value') == 1800 and SAVED.get('promo_ok') is True and kinds == [('photos', 1), ('owner', 2)], (alts, SAVED.get('dress_value'), SAVED.get('promo_ok'), kinds)); await c.close()
         if lang == 'he' and w > 1000:
             c, p = await page(); LISTINGS[0].update(dress_value=1800, promo_ok=True, promo_at='2026-12-28T10:00:00Z'); await go(p, 'admin/listings?id=' + LISTINGS[0]['id'], '.dl'); t = await p.locator('.dl').first.inner_text(); check('admin: value and permission', '1,800' in t and 'מותר מ-' in t); await shot(p, 'adm_legal_dress')
             await go(p, 'admin/rentals?id=g1', '.dl'); t = await p.locator('.dl').first.inner_text(); check('admin: what the booking keeps', 'אפשרית' in t and '1,800' in t); await shot(p, 'adm_legal_rental'); LISTINGS[0].update(dress_value=None, promo_ok=False, promo_at=None); await c.close()
     for x in mine: RENTALS.remove(x)
+
+# The dress page: what opens on a tap, the row that shares the dress, and "subject to the terms" under every text with rules.
+async def dress_checks(b, base):
+    TERMS = {'he': 'בכפוף לתקנון האתר', 'en': "subject to the site's terms", 'fr': "sous réserve des conditions"}
+    ASK = {'he': 'מה דעתך על השמלה הזאת?', 'en': 'What do you think of this dress?', 'fr': 'Que penses-tu de cette robe ?'}
+    one = 'd/' + LISTINGS[0]['id']
+    # more dresses: two of hers and a stranger's one like it (as the server filters them)
+    def extra(n, owner, name, **kw): return {**LISTINGS[0], 'id': f'00000000-0000-0000-0000-0000000002{n:02d}', 'owner_id': owner, 'title': f'שמלה {n}', 'owner': {'first_name': name, 'city': 'חיפה'}, 'city': 'חיפה', 'price_event': 300 + n, **kw}
+    HERS = [extra(1, O, 'נועה', category='כלה'), extra(2, O, 'נועה', sizes=['46'])]; OTHERS = [extra(11, R, 'מאיה', sizes=['38']), extra(12, R, 'מאיה', sizes=['50']), extra(13, R, 'מאיה', category='כלה')]; ROOM = {'all': HERS + OTHERS}
+    async def server(route):
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(route.request.url).query)
+        if route.request.method != 'GET' or 'owner_id' not in q and 'id' not in q: return await handle(route)
+        rows = LISTINGS[:1] + ROOM['all'] if 'limit' in q else ROOM['all']; how = q.get('owner_id', [''])[0]
+        if 'id' in q:
+            rows = [x for x in ROOM['all'] if x['id'] in q['id'][0]]
+            if not rows: return await handle(route)
+        elif 'limit' not in q and not how.endswith(O): return await handle(route)
+        if how: rows = [x for x in rows if (x['owner_id'] == how.split('.')[1]) == how.startswith('eq.')]
+        if 'category' in q: rows = [x for x in rows if x['category'] in q['category'][0]]
+        if 'sizes' in q: rows = [x for x in rows if set(x['sizes']) & set(re.findall(r'[\w]+', q['sizes'][0].split('.', 1)[1]))]
+        rows = rows[:int(q.get('limit', ['99'])[0])]; single = 'pgrst.object' in (route.request.headers.get('accept') or '')
+        await route.fulfill(status=200, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(rows[0] if single else rows))
+    MORE = {'he': ['עוד מהארון של נועה', 'שמלות דומות'], 'en': ["More from נועה's closet", 'Similar dresses'], 'fr': ['Dans le dressing de נועה', 'Robes similaires']}
+    for lang, w, h in (('he', 390, 844), ('he', 320, 568), ('he', 1366, 860), ('en', 390, 844), ('fr', 390, 844), ('en', 1366, 860)):
+        name = f"dress_{lang}_{w}"
+        def check(what, ok, extra=''): print(name, what, 'OK' if ok else 'FAIL', extra)
+        async def fresh(session=False):
+            c = await b.new_context(viewport={'width': w, 'height': h}, is_mobile=w < 600, has_touch=w < 600, permissions=['clipboard-read', 'clipboard-write'])
+            await c.route('https://test.supabase.co/**', handle); await c.route('https://test.supabase.co/rest/v1/listings?**', server); await c.route('wss://test.supabase.co/**', lambda r: r.abort())
+            await c.add_init_script(f"localStorage.setItem('lidress_access_code', '300100'); localStorage.setItem('lidress_lang', '{lang}');" + (f"localStorage.setItem('sb-test-auth-token', {json.dumps(json.dumps(SESSION))})" if session else ''))
+            p = await c.new_page(); p.set_default_timeout(9000); p.on('pageerror', lambda e: check('page error', False, str(e))); return c, p
+        async def pic(p, what): await p.screenshot(path=f'{OUT}/{name}_{what}.png', full_page=True)
+        async def fits(p, what): check(what + ' fits', not await p.evaluate('document.documentElement.scrollWidth > innerWidth'))
+        c, p = await fresh(); await p.goto(base + one); await p.locator('.fold').first.wait_for(); await p.wait_for_timeout(500)
+        folds = p.locator('.fold'); opened = "x => x.map((d) => d.open)"
+        check('seven lines, only the description is open', await folds.evaluate_all(opened) == [True] + [False] * 6, await folds.evaluate_all(opened)); await pic(p, 'closed')
+        seen = await p.locator('main').inner_text(); check('deposit and late price are read without opening', '500' in seen and '60' in seen and (lang != 'he' or ('בלי מדידה' in seen and 'איסוף עצמי, רמת גן' in seen)))
+        high = await p.locator('.fold summary').evaluate_all("x => Math.min(...x.map((s) => s.getBoundingClientRect().height))"); check('easy to press', high >= 44, high)
+        await folds.nth(1).locator('summary').press('Enter'); check('opens with the keyboard', await folds.nth(1).evaluate('d => d.open')); await folds.nth(1).locator('summary').click(); check('and closes', not await folds.nth(1).evaluate('d => d.open'))
+        for i in range(1, 7): await folds.nth(i).locator('summary').click()
+        check('all open', all(await folds.evaluate_all(opened))); t = await p.locator('.fold').last.inner_text(); check('what protects her: five lines and the test payment', await folds.last.locator('li').count() == 5 and len(t) > 200); await fits(p, 'all open'); await pic(p, 'open')
+        left = [] if lang == 'he' else [x for x in re.findall(r'[\u0590-\u05FF][\u0590-\u05FF ]+', await p.locator('main').inner_text()) if x.strip() not in ('שמלת פוקסיה', 'תיאור לדוגמה', 'רמת גן', 'נועה', 'טקסט פוגעני לדוגמה', 'מאיה', 'שמלה', 'חיפה')]; check('translated', not left, left)
+        # the share row
+        wa = p.locator('.share-row a'); text = urllib.parse.parse_qs(urllib.parse.urlparse(await wa.get_attribute('href')).query)['text'][0]
+        check('WhatsApp with the question, the dress and its link', (await wa.get_attribute('href')).startswith('https://wa.me/?text=') and text.startswith(ASK[lang]) and 'שמלת פוקסיה' in text and '450' in text and text.endswith('\n' + base + one), text)
+        await p.locator('.share-row button').click(); await p.wait_for_timeout(200); check('copies the link', await p.evaluate('navigator.clipboard.readText()') == base + one and await p.locator('.share-row [role=status]').inner_text() != ''); await p.locator('.share-row').screenshot(path=f'{OUT}/{name}_share.png')
+        await p.evaluate("Object.defineProperty(navigator, 'clipboard', { value: undefined })"); await p.wait_for_timeout(2600); await p.locator('.share-row button').click(); await p.wait_for_timeout(200); check('copies without a clipboard too', await p.locator('.share-row .share-url').count() == 0 and await p.locator('.share-row [role=status]').inner_text() != '')
+        await p.evaluate("document.execCommand = () => false"); await p.wait_for_timeout(2600); await p.locator('.share-row button').click(); await p.wait_for_timeout(200); check('and shows the link when it cannot', await p.locator('.share-url').inner_text() == base + one); await fits(p, 'the link')
+        # more dresses: hers without this one, and the ones like it from others; a tap opens the dress from its top, with nothing of the last one
+        rows = p.locator('.more-dresses section'); got = [[await rows.nth(i).locator('h2').inner_text(), await rows.nth(i).locator('.lcard-title').all_inner_texts()] for i in range(await rows.count())]
+        check('more dresses', got == [[MORE[lang][0], ['שמלה 1', 'שמלה 2']], [MORE[lang][1], ['שמלה 11']]], got); check('price and city on each', all(('חיפה' in x and '30' in x or 'חיפה' in x and '31' in x) for x in await p.locator('.more-row .lcard').all_inner_texts()) and await p.locator('.more-all').count() == 0)
+        await p.locator('.more-dresses').scroll_into_view_if_needed(); await shot(p, name + '_more'); await fits(p, 'more dresses')
+        ROOM['all'] = [extra(20 + i, O, 'נועה') for i in range(10)]; await p.reload(); await p.locator('.more-all').wait_for(); r_ = p.locator('.more-row').first; check('ten of hers: eight, and a link to the closet', await r_.locator('.lcard').count() == 8 and await p.locator('.more-all').get_attribute('href') == '/u/' + O and await p.locator('.more-dresses section').count() == 1)
+        await r_.locator('.heart-btn').last.focus(); await p.wait_for_timeout(500); box = await r_.locator('.lcard').last.bounding_box(); check('the row slides', box['x'] >= -1 and box['x'] + box['width'] <= w + 1, box); await fits(p, 'a long row'); await p.evaluate('scrollTo(0, document.body.scrollHeight)'); await p.wait_for_timeout(300); pic_, top_ = await p.locator('.gallery').bounding_box(), await p.locator('.more-dresses').bounding_box(); check('the photo stops above the rows', pic_['y'] + pic_['height'] <= top_['y'] + 1, (pic_, top_)); await shot(p, name + '_more_long')
+        await folds.nth(2).locator('summary').click(); await r_.locator('.lcard-link').first.click(); await p.wait_for_url('**/d/*220'); await p.locator('.fold').first.wait_for(); await p.wait_for_timeout(400); check('a tap opens that dress', await p.locator('h1').inner_text() == 'שמלה 20' and await p.evaluate('scrollY') == 0 and await folds.evaluate_all(opened) == [True] + [False] * 6)
+        ROOM['all'] = []; await p.goto(base + one); await p.locator('.fold').first.wait_for(); await p.wait_for_timeout(600); check('nothing to show: no rows', await p.locator('.more-dresses').count() == 0); ROOM['all'] = HERS + OTHERS
+        for i in range(1, 7): await folds.nth(i).locator('summary').click()
+        # the terms: a link here, and a line on every page with rules
+        note = p.locator('.terms-note'); check('subject to the terms', TERMS[lang] in (await note.inner_text())); await note.locator('a').click(); await p.locator('.sheet').wait_for(); await p.wait_for_timeout(300); await shot(p, name + '_terms'); check('one sheet', await p.locator('.sheet').count() == 1); await p.go_back(); await p.wait_for_timeout(300); check('back closes it and the lines stay open', await p.locator('.sheet').count() == 0 and all(await folds.evaluate_all(opened)))
+        for path in ('faq', 'how', 'cancel', 'rent/evening', 'lend'):
+            await p.goto(base + path); await p.locator('.terms-note').wait_for(); check('terms on ' + path, await p.locator('.terms-note').count() == 1 and TERMS[lang] in await p.locator('.terms-note').inner_text()); await fits(p, path); await p.locator('.terms-note').scroll_into_view_if_needed(); await shot(p, f"{name}_{path.replace('/', '_')}")
+        for x in LISTINGS[1:4]:   # a sample, a hidden one and a paused one aren't shared
+            await p.goto(base + 'd/' + x['id']); await p.wait_for_timeout(600); check('not shared: ' + str(x['status'] if not x['hidden_at'] else 'hidden'), await p.locator('.share-row').count() == 0)
+        await c.close()
+        # her own dress, a dress with no description, before paying, and the preview in the form
+        c, p = await fresh(True); LISTINGS[0]['owner_id'] = U; await p.goto(base + one); await p.locator('.share-row').wait_for(); text = urllib.parse.unquote(await p.locator('.share-row a').get_attribute('href')); check('her own dress: other words', ASK[lang] not in text and 'LiDress' in text and base + one in text, text); await p.locator('.share-row').screenshot(path=f'{OUT}/{name}_share_mine.png'); check('no other dresses under her own', await p.locator('.more-dresses').count() == 0 and await p.locator('.share-row').count() == 1)
+        # her closet: one link to all of it, and the page her friends get
+        await p.goto(base + 'closet'); await p.locator('.share-row').wait_for(); text = urllib.parse.unquote(await p.locator('.share-row a').get_attribute('href')); check('her closet: WhatsApp', text.endswith('\n' + base + 'u/' + U), text); await fits(p, 'closet'); await shot(p, name + '_closet')
+        await p.locator('.share-row button').click(); await p.wait_for_timeout(200); check('her closet: copy', await p.evaluate('navigator.clipboard.readText()') == base + 'u/' + U); left = [] if lang == 'he' else re.findall(r'[\u0590-\u05FF]{2,}', await p.locator('.share-row').inner_text()); check('her closet: translated', not left, left)
+        LISTINGS[0]['owner_id'] = O; await p.goto(base + 'u/' + O); await p.locator('.lcard').first.wait_for(); check('the page of a closet', await p.locator('.lcard').count() == 2, await p.locator('.lcard').count())
+        LISTINGS[0]['description'] = None; await p.goto(base + one); await p.locator('.fold').first.wait_for(); await p.wait_for_timeout(400); check('no description: six closed lines', await p.locator('.fold').evaluate_all(opened) == [False] * 6); LISTINGS[0]['description'] = 'תיאור לדוגמה.'
+        RENTALS.append({**rental('t1', 'LD-31001', 'approved'), 'renter_id': U, 'paid_at': None, 'pay_by': '2027-01-05T10:00:00Z'}); await p.goto(base + 'r/t1'); await p.locator('.terms-note').wait_for(); await p.locator('.terms-note a').click(); await p.locator('.sheet').wait_for(); check('before paying: one sheet', await p.locator('.sheet').count() == 1); RENTALS.pop()
+        await p.goto(base + one + '/book'); await p.locator('.cal-grid').wait_for(); await fits(p, 'book'); await c.close()
 
 async def main():
     async with async_playwright() as p:
@@ -1931,6 +2005,7 @@ async def main():
         if ONLY == 'gallery': await gallery_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'whatsapp': await whatsapp_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'rating': await rating_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
+        if ONLY == 'dress': await dress_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'legal': await legal_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'photos': await photo_checks(b, base); print('ERRORS', errs[:10]); return await b.close()
         if ONLY == 'launch': await launch_checks(b, base); print('ERRORS', errs[:10]); return await b.close()

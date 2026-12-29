@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { BottomNav, ListingCard, Loader, TopBar } from '../components/ui.jsx';
+import TermsNote from '../components/TermsNote.jsx';
 import SiteFooter from '../components/SiteFooter.jsx';
 import { fetchListings } from '../lib/api.js';
 import { LANDING, landingAt } from '../lib/landing.js';
@@ -72,6 +73,7 @@ export default function Landing() {
               <p>{t(a)}</p>
             </details>
           ))}
+          <TermsNote />
           <p className="muted small"><Link to="/how" className="link-strong">{t('איך זה עובד')}</Link> · <Link to="/faq" className="link-strong">{t('כל השאלות הנפוצות')}</Link></p>
         </section>
         <section className="stack10">

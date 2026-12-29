@@ -452,10 +452,13 @@ img { display: block; max-width: 100%; }
   .app-promo { max-width: 720px; }
 
   /* dress page: photos on one side, details on the other */
-  .listing-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; padding-top: 24px; }
+  .listing-page { padding-top: 24px; }
+  .listing-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
   .listing-page .gallery { position: sticky; top: 92px; border-radius: 22px; overflow: hidden; }
   .listing-page .gallery-track img { height: 640px; }
   .listing-page .pad { padding-top: 0; }
+  .listing-page .more-dresses { padding-top: 50px; }
+  .more-row > * { flex-basis: 200px; }
 
   /* sheets open as centered windows */
   .sheet-wrap { align-items: center; padding: 24px; }
@@ -601,6 +604,28 @@ html.a11y-gray { filter: grayscale(1); }
 .prefs tbody th { font-weight: 600; font-size: 15px; }
 .prefs tbody th span { display: block; font-weight: 400; }
 .prefs input { width: 24px; height: 24px; accent-color: var(--bordeaux); }
+/* the dress page: lines that open on a tap, and the row that shares the dress */
+.folds { border-top: 1px solid var(--line); }
+.fold { border-bottom: 1px solid var(--line); }
+.fold summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 0; font-weight: 600; line-height: 1.4; cursor: pointer; list-style: none; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary svg { flex-shrink: 0; color: var(--bordeaux); }
+.fold-sub { display: block; font-weight: 400; }
+.fold-sign { display: flex; }
+.fold:not([open]) .fold-sign svg:last-child, .fold[open] .fold-sign svg:first-child { display: none; }
+.fold-body { padding: 0 0 16px; padding-inline-start: 34px; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.fold-body p { margin: 0; }
+.fold-body ul + p { margin-top: 10px; }
+.terms-note { margin: 0; }
+.terms-note a { color: inherit; }
+.share-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.okbox .share-row .btn { background: #fff; }
+/* more dresses under a dress: a row that slides to the side */
+.more-dresses { padding: 26px 16px 0; min-width: 0; }
+.more-row { display: flex; gap: 12px; overflow-x: auto; margin-inline: -16px; padding: 2px 16px 8px; scroll-padding-inline: 16px; scroll-snap-type: x proximity; }
+.more-row > * { flex: 0 0 148px; scroll-snap-align: start; }
+.more-all { flex-shrink: 0; }
+.share-url { overflow-wrap: anywhere; user-select: all; }
 .faq { border: 1px solid var(--line); border-radius: 14px; }
 .faq summary { display: flex; align-items: center; gap: 10px; padding: 14px 16px; font-weight: 600; cursor: pointer; list-style: none; }
 .faq summary::-webkit-details-marker { display: none; }

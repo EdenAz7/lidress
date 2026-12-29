@@ -27,7 +27,7 @@ if (!dir || !fs.existsSync(path.join(dir, 'seo.json'))) { console.error('usage: 
 const { shell, bodies, closedBodies = {}, questions } = JSON.parse(fs.readFileSync(path.join(dir, 'seo.json'), 'utf8'));
 
 /* ---------- what is public right now ---------- */
-const FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, model_height, bust, waist, hips, min_days, max_days, status, is_sample, created_at, updated_at, listing_images(id, url, thumb_url, position, alt)';
+const FIELDS = 'id, owner_id, title, description, category, size, sizes, color, length, sleeve, modest, brand, condition, price_event, price_extra_day, deposit, cleaning, city, model_height, bust, waist, hips, min_days, max_days, status, is_sample, created_at, updated_at, listing_images(id, url, thumb_url, position, alt), owner:profiles!listings_owner_id_fkey(first_name)';
 async function ask(url, init = {}) {
   const res = await fetch(SUPABASE_URL + url, { ...init, headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000) });
   if (!res.ok) throw new Error(`${url.split('?')[0]}: ${res.status} ${(await res.text()).slice(0, 200)}`);
@@ -95,10 +95,10 @@ function dressBody(l) {
   const kind = LANDING.find((p) => p.filter?.category === l.category);
   const im = pics(l);
   return `<div class="shell"><header class="topnav"><div class="topnav-in"><a href="/" class="topnav-logo"><img src="/brand/logo_word.png" alt="LiDress Showroom"/></a></div></header>`
-    + `<main class="page wide has-footer listing-page"><div class="gallery"><div class="gallery-track">${im.map((x, i) => `<img src="${esc(abs(x.url))}" alt="${esc(x.alt ? `${l.title}: ${x.alt}` : `${l.title}, תמונה ${i + 1} מתוך ${im.length}`)}"${i ? ' loading="lazy"' : ''}/>`).join('')}</div></div>`
+    + `<main class="page wide has-footer listing-page"><div class="listing-cols"><div class="gallery"><div class="gallery-track">${im.map((x, i) => `<img src="${esc(abs(x.url))}" alt="${esc(x.alt ? `${l.title}: ${x.alt}` : `${l.title}, תמונה ${i + 1} מתוך ${im.length}`)}"${i ? ' loading="lazy"' : ''}/>`).join('')}</div></div>`
     + `<div class="pad stack18"><h1 class="h1">${esc(l.title)}</h1><ul class="bullets">${dressText(l).map(([k, v]) => `<li><strong>${k}:</strong> ${esc(v)}</li>`).join('')}</ul>`
     + `${l.description ? `<p class="body">${esc(l.description)}</p>` : ''}<p><a class="btn btn-primary" href="/d/${esc(l.id)}/book">בקשת השכרה</a></p>`
-    + `<p>${kind ? `<a href="${kind.path}">עוד ${esc(kind.name)}</a> · ` : ''}<a href="/catalog">לקטלוג</a> · <a href="/how">איך זה עובד</a></p></div></main></div>`;
+    + `<p>${kind ? `<a href="${kind.path}">עוד ${esc(kind.name)}</a> · ` : ''}<a href="/catalog">לקטלוג</a> · <a href="/how">איך זה עובד</a></p></div></div></main></div>`;
 }
 
 /* ---------- facts in the format search engines read (schema.org) ---------- */
@@ -191,6 +191,13 @@ if (open) {
     const url = `/d/${l.id}`;
     files.set(fileOf(url), page({ url, title: fullTitle(dressTitle(l)), desc: dressDesc(l), image: pics(l)[0] && abs(pics(l)[0].url), facts: dressFacts(l), body: dressBody(l), data: { listing: l } }));
   }
+  // The closet of each owner, only so that a link she shares opens with its name and a picture. Not for Google: the dresses have pages of their own.
+  const closets = new Map();
+  for (const l of listings) closets.set(l.owner_id, [...(closets.get(l.owner_id) || []), l]);
+  for (const hers of closets.values()) {
+    const url = `/u/${hers[0].owner_id}`, name = hers[0].owner?.first_name, im = pics(hers[0])[0];
+    files.set(fileOf(url), page({ url, title: fullTitle(name ? `הארון של ${name}` : 'שמלות להשכרה'), desc: `שמלות להשכרה: ${short(hers.map((l) => l.title).join(', '), 130)}`, image: im && abs(im.url), noindex: true }));
+  }
 }
 
 const shown = PAGES.filter(inGoogle);
@@ -219,7 +226,8 @@ for (const [f, text] of files) {
   fs.writeFileSync(to, text);
   changed.push(f);
 }
-for (const f of [...(fs.existsSync(path.join(dir, 'd')) ? fs.readdirSync(path.join(dir, 'd')).map((x) => `d/${x}`) : []), 'sitemap.xml', 'llms.txt']) {
+const inside = (sub) => (fs.existsSync(path.join(dir, sub)) ? fs.readdirSync(path.join(dir, sub)).map((x) => `${sub}/${x}`) : []);
+for (const f of [...inside('d'), ...inside('u'), 'sitemap.xml', 'llms.txt']) {
   if (files.has(f) || !fs.existsSync(path.join(dir, f))) continue;
   fs.rmSync(path.join(dir, f));
   changed.push(f);
