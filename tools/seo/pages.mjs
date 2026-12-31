@@ -85,7 +85,7 @@ function withDresses(body, list) {
 function dressText(l) {
   const body = [['חזה', l.bust], ['מותן', l.waist], ['ירכיים', l.hips]].filter(([, v]) => v).map(([k, v]) => `${k} ${v} ס״מ`).join(', ');
   return [
-    ['מחיר', `${ils(l.price_event)} לאירוע, עד ${l.cleaning === 'renter' ? 7 : 5} ימי עסקים`],
+    ['מחיר', `${ils(l.price_event)} ל-${Math.min(l.cleaning === 'renter' ? 7 : 5, l.max_days || 99)} ימי עסקים${l.price_extra_day ? `, וכל יום עסקים נוסף ${ils(l.price_extra_day)}` : ''}`],
     ['פיקדון', l.deposit ? `${ils(l.deposit)}, תפיסת מסגרת ולא חיוב` : ''],
     ['מידה', sizes(l).join(', ')], ['היקפים', body], ['צבע', l.color], ['אורך', l.length], ['שרוול', l.sleeve], ['סגנון', l.modest ? 'צנוע' : ''],
     ['מותג', l.brand], ['מצב', l.condition], ['ניקוי', l.cleaning === 'included' ? 'כלול במחיר' : 'השוכרת מחזירה אחרי ניקוי יבש'], ['איסוף', l.city],

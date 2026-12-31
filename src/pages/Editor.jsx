@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import Gallery from '../components/Gallery.jsx';
 import ListingDetails from '../components/ListingDetails.jsx';
+import PriceDays, { daysCovered, daysExample } from '../components/PriceDays.jsx';
 import Icon from '../components/Icon.jsx';
 import { Loader, ErrorBox, Confirm, Sheet, TopBar } from '../components/ui.jsx';
 import { supabase, errorText } from '../lib/supabase.js';
 import { LISTING_FIELDS, compressImage, fetchBusy, openImage, removeListingFiles, uploadListingImage } from '../lib/api.js';
 import { clearDraft, readDraft, writeDraft } from '../lib/draft.js';
 import { useAuth } from '../lib/auth.jsx';
-import { SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, fmtHeight, includedDays, maxDays, minDays, GAP_DAYS, LATE_NOT_YET, LATE_MAX_PERCENT, dressLateFee } from '../lib/format.js';
+import { SIZES, LENGTHS, SLEEVES, CONDITIONS, CITIES, COLORS, ils, imgUrl, COMMISSION, todayIL, MAX_SIZES, sizeLabel, MODEL_HEIGHT, CLEANING_FREE_DAYS, BASE_DAYS, MAX_CALENDAR_DAYS, MOST_BUSINESS_DAYS, fmtHeight, includedDays, maxDays, minDays, GAP_DAYS, LATE_NOT_YET, LATE_MAX_PERCENT, dressLateFee } from '../lib/format.js';
 import { typeName, useCategories } from '../lib/categories.js';
 import { t, locale } from '../lib/i18n.js';
 import { fetchCommitment, acceptedAt, acceptCommitment } from '../lib/commitments.js';
@@ -70,7 +71,7 @@ export default function Editor() {
       if (error || !data) return setErr(error ? errorText(error) : t("השמלה לא נמצאה"));
       if (data.owner_id !== user.id) return setErr(t("אפשר לערוך רק שמלות שלך."));
       const { listing_images, owner, size, sizes, ...rest } = data;
-      setF({ ...BLANK, ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v ?? ''])), sizes: sizes?.length ? sizes : size ? [size] : [] });
+      setF({ ...BLANK, ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v ?? ''])), max_days: rest.max_days < MOST_BUSINESS_DAYS ? rest.max_days || '' : '', sizes: sizes?.length ? sizes : size ? [size] : [] });
       setStatus(data.status); kept.current = data.category;
       setImages((listing_images || []).sort((a, b) => a.position - b.position).map((im) => ({ id: im.id, url: im.url, thumb_url: im.thumb_url, alt: im.alt || '', preview: imgUrl(im.url) })));
       const { data: bl } = await supabase.from('blocks').select('id, start_date, end_date').eq('listing_id', id).order('start_date');
@@ -453,7 +454,15 @@ export default function Editor() {
 
         {step === 2 && (
           <>
-            <label className="field">{t("מחיר לאירוע (עד")} {included} {t("ימי עסקים)")}
+            <fieldset className="fs">
+              <legend>{t("מי דואגת לניקוי השמלה?")}</legend>
+              {[['included', t("אני, והניקוי כלול במחיר. המחיר לאירוע הוא ל-{0} ימי עסקים.", [BASE_DAYS])], ['renter', t("השוכרת, בניקוי יבש לפני ההחזרה. המחיר לאירוע הוא ל-{0} ימי עסקים.", [BASE_DAYS + CLEANING_FREE_DAYS])]].map(([v, label]) => (
+                <label key={v} className={`radio ${f.cleaning === v ? 'on' : ''}`}>
+                  <input type="radio" name="clean" checked={f.cleaning === v} onChange={() => setF({ ...f, cleaning: v })} />{label}
+                </label>
+              ))}
+            </fieldset>
+            <label className="field">{t("מחיר לאירוע, ל-{0} ימי עסקים", [included])}
               <span className="money"><input inputMode="numeric" value={f.price_event} onChange={num('price_event')} /><span>₪</span></span>
               {(errs.price_event || price > MAX_PRICE) && <span className="err-text" role="alert">{errs.price_event || t("מחיר בין 50 ל-1,500 ₪.")}</span>}
             </label>
@@ -466,7 +475,8 @@ export default function Editor() {
             )}
             <label className="field">{t("מחיר ליום עסקים נוסף או ליום איחור")}
               <span className="money"><input inputMode="numeric" value={f.price_extra_day} onChange={num('price_extra_day')} aria-describedby="extra-hint" /><span>₪</span></span>
-              <span className="hint" id="extra-hint">{t("ליום נוסף שהוזמן מראש, וגם ליום איחור שלא אישרת. כשהשמלה חוזרת באיחור יש לך 48 שעות לוותר, ואם לא ויתרת, השוכרת מחויבת. ריק = בלי תשלום.")}<br />
+              <span className="hint" id="extra-hint">{t("על כל יום מעבר ל-{0} ימי העסקים שבמחיר: יום נוסף שהוזמן מראש, או יום איחור שלא אישרת. ריק = בלי תשלום.", [included])}<br />
+                {t("כשהשמלה חוזרת באיחור יש לך 48 שעות לוותר, ואם לא ויתרת, השוכרת מחויבת.")}<br />
                 {t("על איחור אין עמלה, והתשלום הוא עד גובה הפיקדון.")} {LATE_NOT_YET}</span>
               {price >= 50 && price <= MAX_PRICE && late < extra && <span className="hint" role="status"><strong>{t("המחיר ליום איחור יהיה {0}, כי הוא לכל היותר {1}% מהמחיר לאירוע.", [ils(late), LATE_MAX_PERCENT])}</strong></span>}
               {errs.price_extra_day && <span className="err-text">{errs.price_extra_day}</span>}
@@ -493,8 +503,17 @@ export default function Editor() {
                 ? <span className="err-text" role="alert">{t("המינימום גדול מהמקסימום.")}</span>
                 : <strong className="small" role="status">{least === most ? t("השוכרת תוכל לבקש את השמלה ל-{0} ימי עסקים בדיוק.", [most])
                   : least > 1 ? t("השוכרת תוכל לבקש את השמלה ל-{0} עד {1} ימי עסקים.", [least, most]) : t("השוכרת תוכל לבקש את השמלה לעד {0} ימי עסקים.", [most])}</strong>)}
-              <span className="hint">{most > included ? (extra ? t("עד {0} ימים כלולים במחיר לאירוע, ועל כל יום נוסף היא משלמת {1}.", [included, ils(extra)]) : t("לא כתבת מחיר ליום נוסף, ולכן כל הימים כלולים במחיר לאירוע.")) + ' ' : ''}{t("שישי ושבת לא נספרים.")}</span>
+              <span className="hint">{t("ההשכרה הארוכה ביותר היא {0} ימים, כולל שישי ושבת.", [MAX_CALENDAR_DAYS])}</span>
             </fieldset>
+            {price >= 50 && price <= MAX_PRICE && most >= least && (
+              <section className="infobox stack4" aria-live="polite" aria-label={t("כך השוכרת תראה את המחיר")}>
+                <span className="small muted">{t("כך השוכרת תראה את המחיר")}</span>
+                <strong>{ils(price)} {daysCovered(f)}</strong>
+                <PriceDays l={f} />
+                {daysExample(f) && <p className="small muted">{daysExample(f)}</p>}
+                {!extra && most > included && <p className="small"><strong>{t("שימי לב: לא כתבת מחיר ליום נוסף, ולכן השוכרת לא תשלם על ימים נוספים.")}</strong></p>}
+              </section>
+            )}
             <label className="field">{t("פיקדון")}
               <span className="money"><input inputMode="numeric" value={f.deposit} onChange={num('deposit')} aria-describedby="deposit-hint" /><span>₪</span></span>
               <span className="hint" id="deposit-hint">{t("נתפס כמסגרת באשראי של השוכרת לפני המסירה, ולא חיוב.")}</span>
@@ -506,14 +525,6 @@ export default function Editor() {
               <span className="hint" id="value-hint">{t("כמה היא שווה היום. השוכרת רואה את הסכום לפני ההזמנה, והוא עוזר לצוות להחליט אם יש מחלוקת על נזק.")}</span>
               {errs.dress_value && <span className="err-text">{errs.dress_value}</span>}
             </label>
-            <fieldset className="fs">
-              <legend>{t("ניקוי")}</legend>
-              {[['included', t("ניקוי כלול, אני דואגת לו")], ['renter', t("השוכרת מחזירה אחרי ניקוי יבש (מקבלת {0} ימי עסקים נוספים בלי תשלום)", [CLEANING_FREE_DAYS])]].map(([v, t]) => (
-                <label key={v} className={`radio ${f.cleaning === v ? 'on' : ''}`}>
-                  <input type="radio" name="clean" checked={f.cleaning === v} onChange={() => setF({ ...f, cleaning: v, max_days: Number(f.max_days) < maxDays({ cleaning: v }) ? f.max_days : '' })} />{t}
-                </label>
-              ))}
-            </fieldset>
             <div className="grid2 gap10">
               <label className="field">{t("עיר לאיסוף")}
                 <select value={f.city} onChange={set('city')}><option value="">{t("בחירה")}</option>{CITIES.map((c) => <option key={c}>{c}</option>)}</select>

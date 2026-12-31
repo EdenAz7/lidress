@@ -7,7 +7,8 @@ import BeforePay from '../components/BeforePay.jsx';
 import { fetchListing, fetchBusy } from '../lib/api.js';
 import { supabase, errorText } from '../lib/supabase.js';
 import { useAuth } from '../lib/auth.jsx';
-import { coverOf, ils, imgUrl, todayIL, addDays, daysBetween, fmtRange, priceFor, includedDays, eventDays, maxDays, minDays, businessDays, CLEANING_FREE_DAYS, MAX_CALENDAR_DAYS, GAP_DAYS, LATE_NOT_YET, dressLateFee } from '../lib/format.js';
+import PriceDays, { daysCovered, daysExample } from '../components/PriceDays.jsx';
+import { coverOf, ils, imgUrl, todayIL, addDays, daysBetween, fmtRange, priceFor, includedDays, eventDays, maxDays, minDays, businessDays, CLEANING_FREE_DAYS, BASE_DAYS, MAX_CALENDAR_DAYS, GAP_DAYS, LATE_NOT_YET, dressLateFee } from '../lib/format.js';
 import { joined, t } from '../lib/i18n.js';
 import { fetchCommitment, acceptCommitment } from '../lib/commitments.js';
 
@@ -70,14 +71,17 @@ export default function Book() {
           {img && <img src={imgUrl(img)} alt="" className="thumb" />}
           <div className="stack2">
             <strong>{l.title}</strong>
-            <span className="muted small">{ils(l.price_event)} {t("לאירוע, עד")} {eventDays(l)} {t("ימי עסקים")}{l.price_extra_day && maxDays(l) > inc ? t(" · יום נוסף {0}", [ils(l.price_extra_day)]) : ''}</span>
+            <span className="muted small">{ils(l.price_event)} {daysCovered(l)}</span>
           </div>
         </section>
 
-        {(l.min_days > 1 || l.max_days) && (
-          <p className="infobox small">{l.min_days > 1 && l.max_days ? t("המשכירה משכירה את השמלה ל-{0} עד {1} ימי עסקים.", [l.min_days, maxDays(l)])
-            : l.max_days ? t("המשכירה משכירה את השמלה לעד {0} ימי עסקים.", [maxDays(l)]) : t("המשכירה משכירה את השמלה ל-{0} ימי עסקים לפחות.", [l.min_days])}</p>
-        )}
+        <section className="infobox stack4" aria-label={t("מה כלול במחיר")}>
+          <strong>{t("המחיר, {0}, הוא ל-{1} ימי עסקים.", [ils(l.price_event), eventDays(l)])}{l.cleaning === 'renter' && eventDays(l) > BASE_DAYS ? ' ' + t("{0} מהם לניקוי יבש, שאת דואגת לו.", [eventDays(l) - BASE_DAYS]) : ''}</strong>
+          <PriceDays l={l} />
+          {daysExample(l) && <p className="small muted">{daysExample(l)}</p>}
+          {(l.min_days > 1 || l.max_days) && <p className="small">{l.min_days > 1 && l.max_days ? t("המשכירה משכירה את השמלה ל-{0} עד {1} ימי עסקים.", [l.min_days, maxDays(l)])
+            : l.max_days ? t("המשכירה משכירה את השמלה לעד {0} ימי עסקים.", [maxDays(l)]) : t("המשכירה משכירה את השמלה ל-{0} ימי עסקים לפחות.", [l.min_days])}</p>}
+        </section>
         <Calendar busy={busy} start={start} end={end} minDate={minDate} onPick={(s, e) => setRange({ start: s, end: e })} />
         {busy.some((b) => b.kind === 'prep' && b.end_date >= minDate) && <p className="muted small" style={{ margin: 0 }}>{t("בין הזמנה להזמנה נשארים {0} ימי עסקים פנויים, להכנה ולניקוי.", [GAP_DAYS])}</p>}
 
@@ -90,9 +94,9 @@ export default function Book() {
           {valid && (
             <>
               <div className="sumrow"><strong>{fmtRange(start, end)}</strong><span>{bd} {t("ימי עסקים")}</span></div>
-              <div className="sumrow"><span>{t("דמי השכרה (עד")} {eventDays(l)} {t("ימי עסקים)")}</span><span>{ils(l.price_event)}</span></div>
+              <div className="sumrow"><span>{t("דמי השכרה, {0} ימי עסקים כלולים", [eventDays(l)])}</span><span>{ils(l.price_event)}</span></div>
               <div className="sumrow muted small"><span>{weekend ? t("סוף שבוע בלבד נספר כיום עסקים אחד") : t("שישי ושבת לא נספרים")}{l.cleaning === 'renter' ? t(", וכלולים {0} ימים לניקוי יבש", [CLEANING_FREE_DAYS]) : ''}</span><span>✓</span></div>
-              {bd > inc && <div className="sumrow"><span>{bd - inc} {t("ימי עסקים נוספים ×")} {ils(l.price_extra_day)}</span><span>{ils((bd - inc) * l.price_extra_day)}</span></div>}
+              {bd > inc && <div className="sumrow"><span>{bd - inc === 1 ? t("יום עסקים נוסף") : l.price_extra_day ? <>{bd - inc} {t("ימי עסקים נוספים ×")} {ils(l.price_extra_day)}</> : t("{0} ימי עסקים נוספים", [bd - inc])}</span><span>{l.price_extra_day ? ils((bd - inc) * l.price_extra_day) : t("בלי תוספת")}</span></div>}
               <div className="sumrow"><span>{t("דמי שירות")}</span><span>0 ₪</span></div>
               <div className="sumrow total"><span>{t("לתשלום אחרי אישור")}</span><span>{ils(price)}</span></div>
               <div className="sumrow muted"><span>{t("פיקדון (תפיסת מסגרת, לא חיוב)")}</span><span>{ils(l.deposit)}</span></div>

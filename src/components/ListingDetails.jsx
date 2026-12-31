@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import Icon from './Icon.jsx';
 import TermsNote from './TermsNote.jsx';
+import PriceDays, { daysCovered, daysExample } from './PriceDays.jsx';
 import { eventDays, ils, sizeLabel, includedDays, maxDays, minDays, fmtHeight, dressLateFee, CLEANING_FREE_DAYS, BASE_DAYS, LATE_NOT_YET, LATE_MAX_PERCENT, PAY_NOT_YET } from '../lib/format.js';
 import { typeName, useCategories } from '../lib/categories.js';
 import { t } from '../lib/i18n.js';
@@ -30,7 +31,8 @@ export default function ListingDetails({ l, preview, children }) {
       <div className="stack6">
         {children}
         <h1 className="h1">{l.title}</h1>
-        <p className="price-lg">{ils(l.price_event)} <small>{t("לאירוע, עד")} {eventDays(l)} {t("ימי עסקים")}{l.price_extra_day && maxDays(l) > includedDays(l) ? t(" · יום עסקים נוסף {0}", [ils(l.price_extra_day)]) : ''}</small></p>
+        <p className="price-lg">{ils(l.price_event)} <small>{daysCovered(l)}</small></p>
+        <PriceDays l={l} />
         {minDays(l) > 1 && <p className="muted small">{t("ההשכרה היא ל-{0} ימי עסקים לפחות.", [minDays(l)])}</p>}
       </div>
       <div className="wrap8">
@@ -48,6 +50,14 @@ export default function ListingDetails({ l, preview, children }) {
 
       <div className="folds">
         {l.description && <Fold icon="dress" title={t("תיאור השמלה")} open><p>{l.description}</p></Fold>}
+        <Fold icon="calendar" title={t("{0} ימי עסקים כלולים במחיר", [eventDays(l)])} sub={daysExample(l)}>
+          <ul className="bullets">
+            {l.cleaning === 'renter' && eventDays(l) > BASE_DAYS && <li>{t("{0} ימי עסקים, ועוד {1} כי השוכרת דואגת לניקוי יבש.", [BASE_DAYS, eventDays(l) - BASE_DAYS])}</li>}
+            {l.price_extra_day > 0 && maxDays(l) > includedDays(l) && <li>{t("על כל יום עסקים נוסף שמסמנים ביומן משלמים {0}. את הסכום המלא רואים לפני ששולחים בקשה.", [ils(l.price_extra_day)])}</li>}
+            <li>{t("ההשכרה הארוכה ביותר לשמלה הזאת היא {0} ימי עסקים.", [maxDays(l)])}</li>
+            <li>{t("יום נוסף שמזמינים מראש הוא לא איחור. איחור הוא רק כשהשמלה חוזרת אחרי התאריך שנקבע, בלי אישור של המשכירה.")}</li>
+          </ul>
+        </Fold>
         <Fold icon="card" title={`${t("פיקדון")} ${ils(l.deposit)}`}>
           <p>{t("תפיסת מסגרת באשראי יום-יומיים לפני המסירה. זה לא חיוב, והמסגרת משתחררת אחרי אישור ההחזרה.")}</p>
         </Fold>

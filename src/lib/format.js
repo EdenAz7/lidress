@@ -65,8 +65,9 @@ export function fmtTime(ts) {
 export const BASE_DAYS = 5;
 export const CLEANING_FREE_DAYS = 2;
 export const MAX_CALENDAR_DAYS = 14;
+export const MOST_BUSINESS_DAYS = 10;   // 14 days in a row always hold 2 Fridays and 2 Saturdays
 export const includedDays = (l) => (l?.cleaning === 'renter' ? BASE_DAYS + CLEANING_FREE_DAYS : BASE_DAYS);
-export const maxDays = (l) => Math.min(includedDays(l) + 5, Number(l?.max_days) || 99);
+export const maxDays = (l) => Math.min(includedDays(l) + 5, MOST_BUSINESS_DAYS, Number(l?.max_days) || 99);
 export const minDays = (l) => Number(l?.min_days) || 1;
 // what "for an event, up to N business days" says: never more than the longest rental the owner agrees to
 export const eventDays = (l) => Math.min(includedDays(l), maxDays(l));
@@ -76,10 +77,8 @@ export function businessDays(start, end) {
   while (d <= e) { const w = d.getDay(); if (w !== 5 && w !== 6) n += 1; d.setDate(d.getDate() + 1); }
   return n;
 }
-export function priceFor(listing, start, end) {
-  const bd = businessDays(start, end);
-  return listing.price_event + Math.max(0, bd - includedDays(listing)) * (listing.price_extra_day || 0);
-}
+export const priceForDays = (l, days) => Number(l.price_event) + Math.max(0, days - includedDays(l)) * (Number(l.price_extra_day) || 0);
+export const priceFor = (l, start, end) => priceForDays(l, businessDays(start, end));
 export const COMMISSION = 0.18;
 
 // Between one booking of a dress and the next these business days always stay free (gap_days() in the database).

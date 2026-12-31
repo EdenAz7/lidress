@@ -689,7 +689,7 @@ async def meeting_checks(b, base):
 
 async def lateness_checks(b, base):
     def check(name, ok, extra=''): print('lateness', name, 'OK' if ok else 'FAIL', extra)
-    day = lambda n: time.strftime('%Y-%m-%d', time.localtime(time.time() + n * 86400))
+    day = lambda n: time.strftime('%Y-%m-%d', time.localtime(time.time() + 2 * 3600 + n * 86400))   # Israel's day
     acted = lambda fn: [json.loads(c.split(' ', 2)[2]) for c in calls if c.startswith('ACTION ' + fn)]
     snap = {'title': 'שמלת פוקסיה', 'image': 'samples/d_pink.jpg', 'cleaning': 'included', 'city': 'רמת גן', 'late_fee': 40, 'gap_days': 2}
     out = {'status': 'handed_over', 'start_date': day(-3), 'end_date': day(1), 'handed_over_at': day(-3) + 'T10:00:00Z', 'snapshot': snap}
@@ -723,6 +723,17 @@ async def lateness_checks(b, base):
         await p.locator('.cal-head button').last.click(); await p.wait_for_timeout(200); days = p.locator('.cal-grid button:not([disabled])'); await days.nth(9).click(); await days.nth(11).click(); await p.wait_for_timeout(300)
         if he: check(f'{nm} booking summary', await p.locator('.sumrow', has_text='איחור בלי אישור').inner_text() == 'איחור בלי אישור, לכל יום עסקים\n40 ₪' and await p.locator('.sumbox').get_by_text('עדיין לא גובים').count() == 1)
         await p.screenshot(path=f'{OUT}/late_{nm}_book.png', full_page=True)
+        # what the price covers, before she picks dates, and two weeks that cost what the example says
+        for clean, extra, total in (('included', 40, 650), ('renter', 40, 570), ('included', None, 450)):
+            LISTINGS[0].update(cleaning=clean, price_extra_day=extra); await go(p, 'd/' + LISTINGS[0]['id'], '.fold'); tag = f'{nm} {clean} {extra}'; n = 7 if clean == 'renter' else 5
+            top = await p.locator('main .price-days').inner_text(); line = p.locator('.fold').nth(1 if await p.locator('.fold').first.get_attribute('open') is not None else 0); head = await line.locator('summary').inner_text()
+            check(f'{tag} dress page', str(n) in await p.locator('.price-lg').inner_text() and str(n) in head and (str(total) in head) == bool(extra) and ('40' in top) == bool(extra), top + ' | ' + head)
+            await line.locator('summary').click(); await p.wait_for_timeout(150); await p.evaluate('scrollTo(0, 0)'); await p.screenshot(path=f'{OUT}/days_{nm}_{clean}_{extra}_dress.png', full_page=True); check(f'{tag} no sideways scroll', not await wide(p))
+            await go(p, 'd/' + LISTINGS[0]['id'] + '/book', '.cal-grid'); info = await p.locator('.infobox.stack4').inner_text(); check(f'{tag} before the dates', str(n) in info and str(total) in info and await p.locator('.infobox.stack4 > p').count() == (2 if extra else 1), info.replace('\n', ' | '))
+            await p.locator('.cal-head button').last.click(); await p.wait_for_timeout(150); days = p.locator('.cal-grid button:not([disabled])'); await days.nth(3).click(); await days.nth(16).click(); await p.wait_for_timeout(200)
+            check(f'{tag} two weeks', str(total) in await p.locator('.sumrow.total').inner_text(), (await p.locator('.sumbox').inner_text()).replace('\n', ' | ')[:260]); await p.screenshot(path=f'{OUT}/days_{nm}_{clean}_{extra}_book.png', full_page=True); check(f'{tag} booking no sideways scroll', not await wide(p))
+            await days.nth(3).click(); await days.nth(17).click(); check(f'{tag} 15 days are too many', await p.locator('.sumbox .err-text').count() == 1)
+        LISTINGS[0].update(cleaning='included', price_extra_day=40)
         # the renter asks for more time
         r1 = mine[0]; r1['end_date'] = day(1); DELAYS.clear(); DELAY_DATES['d1'] = {'first_day': day(2), 'last_day': day(8), 'booked': False}; calls.clear()
         await go(p, 'r/d1', box); await p.screenshot(path=f'{OUT}/late_{nm}_ask.png', full_page=True)
@@ -773,8 +784,12 @@ async def lateness_checks(b, base):
         price = p.locator('main input[inputmode=numeric]').first; await price.fill('10000'); check(f'{nm} a price over the limit: said at once, no sums', await p.locator('.err-text').count() == 2 and await p.locator('.sumbox').count() == 0); await shot(p, f'late_{nm}_editor_err'); await price.fill('450')
         await fee.fill('200'); check(f'{nm} the limit on a late day', '135' in await p.locator('main .hint[role=status]').inner_text()); await p.screenshot(path=f'{OUT}/late_{nm}_editor_cap.png', full_page=True)
         await fee.fill('60'); txt = await p.locator('main').inner_text(); check(f'{nm} no word about the limit under it', await p.locator('main .hint[role=status]').count() == 0)
-        if he: check(f'{nm} says what an extra day costs', 'ועל כל יום נוסף היא משלמת 60 ₪' in txt)
-        await p.screenshot(path=f'{OUT}/late_{nm}_editor.png', full_page=True); await fee.fill('')
+        # what the price covers, and what two weeks cost: 5 business days, or 7 when the renter cleans (Eden, 2027-01-01)
+        seen_ = p.locator('main .infobox[aria-label]'); label = p.locator('main .field').first; clean = p.locator('input[name=clean]')
+        check(f'{nm} 5 days and two weeks', '750' in await seen_.inner_text() and '5' in await label.inner_text())
+        if he: check(f'{nm} says what an extra day costs', 'כל יום עסקים נוסף: 60 ₪' in await seen_.inner_text() and 'לדוגמה, שבועיים (10 ימי עסקים): 750 ₪' in txt)
+        await p.screenshot(path=f'{OUT}/late_{nm}_editor.png', full_page=True)
+        await clean.nth(1).check(); check(f'{nm} 7 days when the renter cleans', '630' in await seen_.inner_text() and '7' in await label.inner_text()); await clean.nth(0).check(); await fee.fill('')
         if he: check(f'{nm} no price', 'לא כתבת מחיר ליום נוסף' in await p.locator('main').inner_text())
         check(f'{nm} editor no sideways scroll', not await wide(p)); await nxt.click(); await p.locator('.blockrow, input[type=date]').first.wait_for(); SAVED.clear()
         await nxt.click(); await p.wait_for_timeout(900); check(f'{nm} saved', SAVED.get('price_extra_day') == 0 and 'late_fee' not in SAVED and 'buffer_days' not in SAVED, str(SAVED.get('price_extra_day'))); LISTINGS[3]['owner_id'] = O; await c.close()
@@ -954,11 +969,11 @@ async def launch_db_checks(b, base):
     for lang, vp in (('he', (390, 844)), ('en', (390, 844)), ('he', (1366, 860))):
         c2, q = await fresh(vp, lang); await q.goto(base + 'd/' + LISTINGS[0]['id'] + '/book'); await q.locator('.cal-grid').wait_for()
         await q.get_by_role('button', name='החודש הבא' if lang == 'he' else 'Next month').click()
-        sunday = q.locator('.cal-grid button', has_text='10')   # 10 January 2027
-        await sunday.first.click(); await sunday.first.click(); short = await q.locator('.sumbox .err-text').inner_text()
-        await sunday.first.click(); await q.locator('.cal-grid button', has_text='14').first.click(); long = await q.locator('.sumbox .err-text').inner_text()
+        lead = await q.locator('.cal-grid > span').count(); at = lambda n: q.locator('.cal-grid button').nth(7 + (7 - lead) % 7 + n)   # n days after a Sunday in the second week of the month, or later
+        await at(0).click(); await at(0).click(); short = await q.locator('.sumbox .err-text').inner_text()
+        await at(0).click(); await at(4).click(); long = await q.locator('.sumbox .err-text').inner_text()
         await shot(q, f'{lang}_{vp[0]}_length_book')
-        await sunday.first.click(); await q.locator('.cal-grid button', has_text='12').first.click()
+        await at(0).click(); await at(2).click()
         check(f'booking {lang} {vp[0]}', await q.locator('.sumbox .total').count() == 1, f'{short} | {long}'); await c2.close()
     LISTINGS[0].update(min_days=None, max_days=None)
     # support: a photo and a booking
@@ -1423,7 +1438,7 @@ async def question_checks(b, base):
         MEETINGS.pop('r1') if old is None else MEETINGS.update(r1=old)
         await ctx.close()
     # trying on: marked in the form, shown on the dress, arranged on the booking page. And the renter's rating next to her request
-    day = lambda n: time.strftime('%Y-%m-%d', time.localtime(time.time() + n * 86400))
+    day = lambda n: time.strftime('%Y-%m-%d', time.localtime(time.time() + 2 * 3600 + n * 86400))   # Israel's day
     for lang, size in (('he', (390, 844)), ('en', (390, 844)), ('he', (1366, 860))):
         name = f"try_{lang}_{'desk' if size[0] > 1000 else 'phone'}"
         ctx = await b.new_context(viewport={'width': size[0], 'height': size[1]}, device_scale_factor=1)
@@ -1499,7 +1514,7 @@ async def trial_checks(b, base):
 # The rating is the last step: it opens only when the owner confirmed that the dress is back, and she can confirm only after the
 # renter marked the return or from the return day on.
 async def rating_checks(b, base):
-    day = lambda n: time.strftime('%Y-%m-%d', time.localtime(time.time() + n * 86400))
+    day = lambda n: time.strftime('%Y-%m-%d', time.localtime(time.time() + 2 * 3600 + n * 86400))   # Israel's day
     keep = [dict(x) for x in RENTALS]; REVIEWS = {}
     OKS = {'he': 'השמלה חזרה תקינה', 'en': 'The dress came back fine', 'fr': 'La robe est revenue en bon état'}; BACK = {'he': 'החזרתי את השמלה', 'en': 'I returned the dress', 'fr': "J'ai rendu la robe"}
     async def reviews(route):
@@ -1929,11 +1944,11 @@ async def dress_checks(b, base):
         async def fits(p, what): check(what + ' fits', not await p.evaluate('document.documentElement.scrollWidth > innerWidth'))
         c, p = await fresh(); await p.goto(base + one); await p.locator('.fold').first.wait_for(); await p.wait_for_timeout(500)
         folds = p.locator('.fold'); opened = "x => x.map((d) => d.open)"
-        check('seven lines, only the description is open', await folds.evaluate_all(opened) == [True] + [False] * 6, await folds.evaluate_all(opened)); await pic(p, 'closed')
+        check('eight lines, only the description is open', await folds.evaluate_all(opened) == [True] + [False] * 7, await folds.evaluate_all(opened)); await pic(p, 'closed')
         seen = await p.locator('main').inner_text(); check('deposit and late price are read without opening', '500' in seen and '60' in seen and (lang != 'he' or ('בלי מדידה' in seen and 'איסוף עצמי, רמת גן' in seen)))
         high = await p.locator('.fold summary').evaluate_all("x => Math.min(...x.map((s) => s.getBoundingClientRect().height))"); check('easy to press', high >= 44, high)
         await folds.nth(1).locator('summary').press('Enter'); check('opens with the keyboard', await folds.nth(1).evaluate('d => d.open')); await folds.nth(1).locator('summary').click(); check('and closes', not await folds.nth(1).evaluate('d => d.open'))
-        for i in range(1, 7): await folds.nth(i).locator('summary').click()
+        for i in range(1, 8): await folds.nth(i).locator('summary').click()
         check('all open', all(await folds.evaluate_all(opened))); t = await p.locator('.fold').last.inner_text(); check('what protects her: five lines and the test payment', await folds.last.locator('li').count() == 5 and len(t) > 200); await fits(p, 'all open'); await pic(p, 'open')
         left = [] if lang == 'he' else [x for x in re.findall(r'[\u0590-\u05FF][\u0590-\u05FF ]+', await p.locator('main').inner_text()) if x.strip() not in ('שמלת פוקסיה', 'תיאור לדוגמה', 'רמת גן', 'נועה', 'טקסט פוגעני לדוגמה', 'מאיה', 'שמלה', 'חיפה')]; check('translated', not left, left)
         # the share row
@@ -1948,9 +1963,9 @@ async def dress_checks(b, base):
         await p.locator('.more-dresses').scroll_into_view_if_needed(); await shot(p, name + '_more'); await fits(p, 'more dresses')
         ROOM['all'] = [extra(20 + i, O, 'נועה') for i in range(10)]; await p.reload(); await p.locator('.more-all').wait_for(); r_ = p.locator('.more-row').first; check('ten of hers: eight, and a link to the closet', await r_.locator('.lcard').count() == 8 and await p.locator('.more-all').get_attribute('href') == '/u/' + O and await p.locator('.more-dresses section').count() == 1)
         await r_.locator('.heart-btn').last.focus(); await p.wait_for_timeout(500); box = await r_.locator('.lcard').last.bounding_box(); check('the row slides', box['x'] >= -1 and box['x'] + box['width'] <= w + 1, box); await fits(p, 'a long row'); await p.evaluate('scrollTo(0, document.body.scrollHeight)'); await p.wait_for_timeout(300); pic_, top_ = await p.locator('.gallery').bounding_box(), await p.locator('.more-dresses').bounding_box(); check('the photo stops above the rows', pic_['y'] + pic_['height'] <= top_['y'] + 1, (pic_, top_)); await shot(p, name + '_more_long')
-        await folds.nth(2).locator('summary').click(); await r_.locator('.lcard-link').first.click(); await p.wait_for_url('**/d/*220'); await p.locator('.fold').first.wait_for(); await p.wait_for_timeout(400); check('a tap opens that dress', await p.locator('h1').inner_text() == 'שמלה 20' and await p.evaluate('scrollY') == 0 and await folds.evaluate_all(opened) == [True] + [False] * 6)
+        await folds.nth(2).locator('summary').click(); await r_.locator('.lcard-link').first.click(); await p.wait_for_url('**/d/*220'); await p.locator('.fold').first.wait_for(); await p.wait_for_timeout(400); check('a tap opens that dress', await p.locator('h1').inner_text() == 'שמלה 20' and await p.evaluate('scrollY') == 0 and await folds.evaluate_all(opened) == [True] + [False] * 7)
         ROOM['all'] = []; await p.goto(base + one); await p.locator('.fold').first.wait_for(); await p.wait_for_timeout(600); check('nothing to show: no rows', await p.locator('.more-dresses').count() == 0); ROOM['all'] = HERS + OTHERS
-        for i in range(1, 7): await folds.nth(i).locator('summary').click()
+        for i in range(1, 8): await folds.nth(i).locator('summary').click()
         # the terms: a link here, and a line on every page with rules
         note = p.locator('.terms-note'); check('subject to the terms', TERMS[lang] in (await note.inner_text())); await note.locator('a').click(); await p.locator('.sheet').wait_for(); await p.wait_for_timeout(300); await shot(p, name + '_terms'); check('one sheet', await p.locator('.sheet').count() == 1); await p.go_back(); await p.wait_for_timeout(300); check('back closes it and the lines stay open', await p.locator('.sheet').count() == 0 and all(await folds.evaluate_all(opened)))
         for path in ('faq', 'how', 'cancel', 'rent/evening', 'lend'):
@@ -1964,7 +1979,7 @@ async def dress_checks(b, base):
         await p.goto(base + 'closet'); await p.locator('.share-row').wait_for(); text = urllib.parse.unquote(await p.locator('.share-row a').get_attribute('href')); check('her closet: WhatsApp', text.endswith('\n' + base + 'u/' + U), text); await fits(p, 'closet'); await shot(p, name + '_closet')
         await p.locator('.share-row button').click(); await p.wait_for_timeout(200); check('her closet: copy', await p.evaluate('navigator.clipboard.readText()') == base + 'u/' + U); left = [] if lang == 'he' else re.findall(r'[\u0590-\u05FF]{2,}', await p.locator('.share-row').inner_text()); check('her closet: translated', not left, left)
         LISTINGS[0]['owner_id'] = O; await p.goto(base + 'u/' + O); await p.locator('.lcard').first.wait_for(); check('the page of a closet', await p.locator('.lcard').count() == 2, await p.locator('.lcard').count())
-        LISTINGS[0]['description'] = None; await p.goto(base + one); await p.locator('.fold').first.wait_for(); await p.wait_for_timeout(400); check('no description: six closed lines', await p.locator('.fold').evaluate_all(opened) == [False] * 6); LISTINGS[0]['description'] = 'תיאור לדוגמה.'
+        LISTINGS[0]['description'] = None; await p.goto(base + one); await p.locator('.fold').first.wait_for(); await p.wait_for_timeout(400); check('no description: seven closed lines', await p.locator('.fold').evaluate_all(opened) == [False] * 7); LISTINGS[0]['description'] = 'תיאור לדוגמה.'
         RENTALS.append({**rental('t1', 'LD-31001', 'approved'), 'renter_id': U, 'paid_at': None, 'pay_by': '2027-01-05T10:00:00Z'}); await p.goto(base + 'r/t1'); await p.locator('.terms-note').wait_for(); await p.locator('.terms-note a').click(); await p.locator('.sheet').wait_for(); check('before paying: one sheet', await p.locator('.sheet').count() == 1); RENTALS.pop()
         await p.goto(base + one + '/book'); await p.locator('.cal-grid').wait_for(); await fits(p, 'book'); await c.close()
 
