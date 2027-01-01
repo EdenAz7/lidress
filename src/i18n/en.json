@@ -1514,7 +1514,6 @@
 "ארבעה שלבים קצרים: תמונות, פרטים ומידות, מחיר לאירוע (ל-5 או 7 ימי עסקים), מחיר ליום נוסף ופיקדון, וימים שבהם השמלה פנויה.": "Four short steps: photos, details and sizes, price per event (for 5 or 7 business days), price for an extra day and deposit, and the days when the dress is free.",
 "כל משכירה קובעת את המחיר לשמלה שלה, והוא מופיע ליד התמונה בקטלוג. המחיר הוא ל-5 ימי עסקים, או ל-7 כשהשוכרת דואגת לניקוי יבש, וימים נוספים הם בתשלום נפרד. אפשר לסנן לפי תקציב. בנוסף יש פיקדון, שהוא תפיסת מסגרת באשראי ולא חיוב.": "Each owner sets the price of her dress, and it appears next to the photo in the catalog. The price covers 5 business days, or 7 when the renter takes care of dry cleaning, and extra days are paid separately. You can filter by budget. There is also a deposit, which is a card hold and not a charge.",
 "על כמה ימים המחיר שלי?": "How many days does my price cover?",
-"המחיר לאירוע הוא ל-5 ימי עסקים, או ל-7 אם בחרת שהשוכרת דואגת לניקוי יבש. שישי ושבת לא נספרים. על כל יום נוסף השוכרת משלמת את המחיר ליום נוסף שכתבת בטופס. אם לא כתבת מחיר כזה, ימים נוספים הם בלי תשלום. אפשר לקבוע גם מינימום ומקסימום ימים.": "The price per event covers 5 business days, or 7 if you chose that the renter takes care of dry cleaning. Fridays and Saturdays are not counted. For every extra day the renter pays the extra-day price you wrote in the form. If you did not write one, extra days are free. You can also set a minimum and a maximum number of days.",
 "ל-{0} ימי עסקים": "for {0} business days",
 "לדוגמה, שבועיים (10 ימי עסקים): {0}": "For example, two weeks (10 business days): {0}",
 "לדוגמה, {0} ימי עסקים: {1}": "For example, {0} business days: {1}",
@@ -1536,9 +1535,12 @@
 "אני, והניקוי כלול במחיר. המחיר לאירוע הוא ל-{0} ימי עסקים.": "I do, and cleaning is included. The price per event is for {0} business days.",
 "השוכרת, בניקוי יבש לפני ההחזרה. המחיר לאירוע הוא ל-{0} ימי עסקים.": "The renter, with dry cleaning before the return. The price per event is for {0} business days.",
 "מחיר לאירוע, ל-{0} ימי עסקים": "Price per event, for {0} business days",
-"על כל יום מעבר ל-{0} ימי העסקים שבמחיר: יום נוסף שהוזמן מראש, או יום איחור שלא אישרת. ריק = בלי תשלום.": "For every day beyond the {0} business days in the price: an extra day booked in advance, or a late day you did not approve. Empty = no charge.",
 "כשהשמלה חוזרת באיחור יש לך 48 שעות לוותר, ואם לא ויתרת, השוכרת מחויבת.": "When the dress comes back late you have 48 hours to waive the charge, and if you did not, the renter owes it.",
 "ההשכרה הארוכה ביותר היא {0} ימים, כולל שישי ושבת.": "The longest rental is {0} days, including Fridays and Saturdays.",
 "כך השוכרת תראה את המחיר": "This is how the renter will see the price",
-"שימי לב: לא כתבת מחיר ליום נוסף, ולכן השוכרת לא תשלם על ימים נוספים.": "Please note: you did not set a price for an extra day, so the renter will not pay for extra days."
+"המחיר לאירוע הוא ל-5 ימי עסקים, או ל-7 אם בחרת שהשוכרת דואגת לניקוי יבש. שישי ושבת לא נספרים. על כל יום נוסף השוכרת משלמת את המחיר ליום נוסף שכתבת בטופס. חובה לכתוב מחיר כזה, ואם כתבת 0, אין תשלום על ימים נוספים וגם לא על איחור. אפשר לקבוע גם מינימום ומקסימום ימים.": "The price per event covers 5 business days, or 7 if you chose that the renter takes care of dry cleaning. Fridays and Saturdays are not counted. For every extra day the renter pays the extra-day price you wrote in the form. You have to write one, and if you wrote 0, there is no charge for extra days or for lateness. You can also set a minimum and a maximum number of days.",
+"על כל יום מעבר ל-{0} ימי העסקים שבמחיר: יום נוסף שהוזמן מראש, או יום איחור שלא אישרת. מי שלא רוצה לגבות כותבת 0.": "For every day beyond the {0} business days in the price: an extra day booked in advance, or a late day you did not approve. If you don't want to charge, write 0.",
+"שימי לב: כתבת 0, ולכן השוכרת לא תשלם על ימים נוספים, וגם לא על איחור.": "Please note: you wrote 0, so the renter will not pay for extra days, and not for lateness either.",
+"עוד חסר המחיר ליום נוסף.": "The price for an extra day is still missing.",
+"חסר מחיר ליום נוסף. בלי תשלום? כותבים 0.": "The price for an extra day is missing. No charge? Write 0."
 }

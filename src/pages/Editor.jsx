@@ -135,6 +135,8 @@ export default function Editor() {
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const num = (k) => (e) => setF({ ...f, [k]: e.target.value.replace(/\D/g, '').slice(0, 5) });
+  // She has to write it, so nobody rents out two weeks for the price of five days by mistake; 0 = free (Eden, 2027-01-01).
+  const extraError = () => (f.price_extra_day === '' ? t("חסר מחיר ליום נוסף. בלי תשלום? כותבים 0.") : Number(f.price_extra_day) > 1000 ? t("עד 1,000 ₪ ליום.") : '');
 
   async function addFiles(list) {
     const files = [...list].slice(0, 8 - images.length);
@@ -180,7 +182,7 @@ export default function Editor() {
     if (s === 2) {
       const p = Number(f.price_event);
       if (!p || p < 50 || p > MAX_PRICE) e.price_event = t("מחיר בין 50 ל-1,500 ₪.");
-      if (Number(f.price_extra_day) > 1000) e.price_extra_day = t("עד 1,000 ₪ ליום.");
+      if (extraError()) e.price_extra_day = extraError();
       if (Number(f.deposit) > 10000) e.deposit = t("עד 10,000 ₪.");
       if (Number(f.dress_value) > MAX_VALUE) e.dress_value = t("עד 50,000 ₪.");
       if (f.min_days && f.max_days && Number(f.min_days) > Number(f.max_days)) e.days = t("המינימום גדול מהמקסימום.");
@@ -475,11 +477,11 @@ export default function Editor() {
             )}
             <label className="field">{t("מחיר ליום עסקים נוסף או ליום איחור")}
               <span className="money"><input inputMode="numeric" value={f.price_extra_day} onChange={num('price_extra_day')} aria-describedby="extra-hint" /><span>₪</span></span>
-              <span className="hint" id="extra-hint">{t("על כל יום מעבר ל-{0} ימי העסקים שבמחיר: יום נוסף שהוזמן מראש, או יום איחור שלא אישרת. ריק = בלי תשלום.", [included])}<br />
+              <span className="hint" id="extra-hint">{t("על כל יום מעבר ל-{0} ימי העסקים שבמחיר: יום נוסף שהוזמן מראש, או יום איחור שלא אישרת. מי שלא רוצה לגבות כותבת 0.", [included])}<br />
                 {t("כשהשמלה חוזרת באיחור יש לך 48 שעות לוותר, ואם לא ויתרת, השוכרת מחויבת.")}<br />
                 {t("על איחור אין עמלה, והתשלום הוא עד גובה הפיקדון.")} {LATE_NOT_YET}</span>
               {price >= 50 && price <= MAX_PRICE && late < extra && <span className="hint" role="status"><strong>{t("המחיר ליום איחור יהיה {0}, כי הוא לכל היותר {1}% מהמחיר לאירוע.", [ils(late), LATE_MAX_PERCENT])}</strong></span>}
-              {errs.price_extra_day && <span className="err-text">{errs.price_extra_day}</span>}
+              {errs.price_extra_day && extraError() && <span className="err-text">{extraError()}</span>}
             </label>
             <fieldset className="fs">
               <legend>{t("לכמה ימים אפשר לשכור ממך את השמלה?")}</legend>
@@ -509,9 +511,9 @@ export default function Editor() {
               <section className="infobox stack4" aria-live="polite" aria-label={t("כך השוכרת תראה את המחיר")}>
                 <span className="small muted">{t("כך השוכרת תראה את המחיר")}</span>
                 <strong>{ils(price)} {daysCovered(f)}</strong>
-                <PriceDays l={f} />
+                {f.price_extra_day === '' ? <p className="small"><strong>{t("עוד חסר המחיר ליום נוסף.")}</strong></p> : <PriceDays l={f} />}
                 {daysExample(f) && <p className="small muted">{daysExample(f)}</p>}
-                {!extra && most > included && <p className="small"><strong>{t("שימי לב: לא כתבת מחיר ליום נוסף, ולכן השוכרת לא תשלם על ימים נוספים.")}</strong></p>}
+                {f.price_extra_day !== '' && !extra && <p className="small"><strong>{t("שימי לב: כתבת 0, ולכן השוכרת לא תשלם על ימים נוספים, וגם לא על איחור.")}</strong></p>}
               </section>
             )}
             <label className="field">{t("פיקדון")}

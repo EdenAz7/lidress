@@ -414,7 +414,7 @@ async def fill_dress(pg, base):
     await pg.locator('main select').first.select_option('ערב')
     await pg.locator('.pill', has_text='38').first.click(); await nxt.click()
     await pg.locator('.progress-bars .on').nth(2).wait_for()   # the server first checks the texts for contact details
-    await pg.locator('main input[inputmode=numeric]').first.fill('400')
+    await pg.locator('main input[inputmode=numeric]').first.fill('400'); await pg.locator('[aria-describedby=extra-hint]').fill('50')   # both prices are a must
     await pg.locator('main select').filter(has=pg.locator('option', has_text='חיפה')).select_option('חיפה'); await nxt.click(); await pg.wait_for_timeout(300)
     return nxt
 
@@ -790,7 +790,12 @@ async def lateness_checks(b, base):
         if he: check(f'{nm} says what an extra day costs', 'כל יום עסקים נוסף: 60 ₪' in await seen_.inner_text() and 'לדוגמה, שבועיים (10 ימי עסקים): 750 ₪' in txt)
         await p.screenshot(path=f'{OUT}/late_{nm}_editor.png', full_page=True)
         await clean.nth(1).check(); check(f'{nm} 7 days when the renter cleans', '630' in await seen_.inner_text() and '7' in await label.inner_text()); await clean.nth(0).check(); await fee.fill('')
-        if he: check(f'{nm} no price', 'לא כתבת מחיר ליום נוסף' in await p.locator('main').inner_text())
+        # the price of an extra day is a must, and 0 is an answer (Eden, 2027-01-01)
+        MISS = {'he': 'חסר מחיר ליום נוסף', 'en': 'The price for an extra day is missing', 'fr': "Il manque le prix d'un jour supplémentaire"}[lang]; ZERO = {'he': 'כתבת 0', 'en': 'you wrote 0', 'fr': 'vous avez écrit 0'}[lang]
+        check(f'{nm} empty: no same price for more days', await seen_.locator('.price-days').count() == 0); await p.evaluate('scrollTo(0, document.body.scrollHeight)'); SAVED.clear(); await nxt.click(); await p.wait_for_timeout(400); err = p.locator('main .err-text')
+        check(f'{nm} empty: stopped, and she sees why', await err.count() == 1 and MISS in await err.inner_text() and await err.evaluate('e => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight }') and not SAVED); await shot(p, f'late_{nm}_editor_missing')
+        await p.locator('.actionbar .btn-outline').click(); await p.wait_for_timeout(500); check(f'{nm} empty: not saved either', not SAVED and MISS in await err.inner_text())
+        await fee.fill('0'); check(f'{nm} 0 is an answer', ZERO in await seen_.inner_text() and await err.count() == 0); await p.screenshot(path=f'{OUT}/late_{nm}_editor_zero.png', full_page=True)
         check(f'{nm} editor no sideways scroll', not await wide(p)); await nxt.click(); await p.locator('.blockrow, input[type=date]').first.wait_for(); SAVED.clear()
         await nxt.click(); await p.wait_for_timeout(900); check(f'{nm} saved', SAVED.get('price_extra_day') == 0 and 'late_fee' not in SAVED and 'buffer_days' not in SAVED, str(SAVED.get('price_extra_day'))); LISTINGS[3]['owner_id'] = O; await c.close()
     # the dress comes back late: its owner gives up the price or asks for it, and both sides see the choice
@@ -1774,7 +1779,7 @@ async def photo_checks(b, base):
         async def form(p):   # from the photos to the last step
             nxt = p.locator('.actionbar .btn-primary'); await nxt.click(); await p.locator('main input').first.fill('Dress' if lang != 'he' else 'שמלה')
             await p.locator('main select').first.select_option('ערב'); await p.locator('.pill').filter(has_text='38').first.click(); await nxt.click(); await p.locator('.progress-bars .on').nth(2).wait_for()
-            await p.locator('main input[inputmode=numeric]').first.fill('400')
+            await p.locator('main input[inputmode=numeric]').first.fill('400'); await p.locator('[aria-describedby=extra-hint]').fill('50')
             await p.locator('main select').filter(has=p.locator('option', has_text='חיפה')).select_option('חיפה'); await nxt.click(); await p.locator('.progress-bars .on').nth(3).wait_for(); return nxt
         # the files are gone right after she chose them, and the dress is still published
         c, p = await fresh(lang, vp); d, files = gallery(); calls.clear(); sizes = []
@@ -1901,7 +1906,7 @@ async def legal_checks(b, base):
         calls.clear(); SAVED.clear(); COMMIT.update(active=True, accepted=None); await p.goto(base); await p.evaluate("new Promise((res, rej) => { const r = indexedDB.deleteDatabase('lidress'); r.onsuccess = res; r.onerror = rej; })"); await go(p, 'publish')
         await p.locator('input[type=file]').set_input_files([DIST + '/samples/d_pink.jpg', DIST + '/samples/d_champ.jpg']); await p.locator('details.faq summary').click(); await p.locator('details.faq input').nth(1).fill('Pink dress from the back'); await clean(p, 'form_photos')
         nxt = p.locator('.actionbar .btn-primary'); await p.wait_for_timeout(900); await p.reload(); await p.locator('details.faq summary').click(); back = await p.locator('details.faq input').nth(1).input_value(); await nxt.click(); await p.locator('main input').first.fill('Dress'); await p.locator('main select').first.select_option('ערב'); await p.locator('.pill', has_text='38').first.click(); await nxt.click(); await p.locator('.progress-bars .on').nth(2).wait_for()
-        await p.locator('main input[inputmode=numeric]').first.fill('400'); await p.locator('main select').filter(has=p.locator('option', has_text='חיפה')).select_option('חיפה'); value = p.locator('[aria-describedby=value-hint]'); await value.fill('60000'); await nxt.click(); await p.wait_for_timeout(300); over = await p.locator('.err-text').count(); await clean(p, 'form_price'); await value.fill('1800'); await nxt.click(); await p.locator('.commit').last.wait_for()
+        await p.locator('main input[inputmode=numeric]').first.fill('400'); await p.locator('[aria-describedby=extra-hint]').fill('50'); await p.locator('main select').filter(has=p.locator('option', has_text='חיפה')).select_option('חיפה'); value = p.locator('[aria-describedby=value-hint]'); await value.fill('60000'); await nxt.click(); await p.wait_for_timeout(300); over = await p.locator('.err-text').count(); await clean(p, 'form_price'); await value.fill('1800'); await nxt.click(); await p.locator('.commit').last.wait_for()
         await nxt.click(); await p.locator('#commit-err').wait_for(); await shot(p, name + '_form_err'); await p.locator('.commit-check input').first.check(); await p.locator('.commit-check input').last.check(); await p.locator('.commit:has(#commit-photos) label.check:not(.commit-check) input').check(); await clean(p, 'form_publish'); LISTINGS[0]['owner_id'] = U; await nxt.click(); await p.wait_for_url('**/d/**'); await p.locator('.okbox .share-row').wait_for(); check('just published: share the closet', '/u/' + U in urllib.parse.unquote(await p.locator('.okbox .share-row a').get_attribute('href')) and await p.locator('.share-row').count() == 2); await clean(p, 'published'); LISTINGS[0]['owner_id'] = O
         alts = [json.loads(x.split(' ', 2)[2]).get('alt') for x in calls if x.startswith('ACTION image')]; kinds = [(x['p_kind'], x['p_version']) for x in acted('accept_commitment')]
         check('publishing keeps the description, the value, both texts and the permission', back == 'Pink dress from the back' and alts == [None, back] and over == 1 and SAVED.get('dress_value') == 1800 and SAVED.get('promo_ok') is True and kinds == [('photos', 1), ('owner', 2)], (alts, SAVED.get('dress_value'), SAVED.get('promo_ok'), kinds)); await c.close()

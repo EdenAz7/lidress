@@ -1514,7 +1514,6 @@
 "ארבעה שלבים קצרים: תמונות, פרטים ומידות, מחיר לאירוע (ל-5 או 7 ימי עסקים), מחיר ליום נוסף ופיקדון, וימים שבהם השמלה פנויה.": "Quatre étapes courtes : photos, détails et tailles, prix par événement (pour 5 ou 7 jours ouvrés), prix du jour supplémentaire et caution, puis les jours où la robe est libre.",
 "כל משכירה קובעת את המחיר לשמלה שלה, והוא מופיע ליד התמונה בקטלוג. המחיר הוא ל-5 ימי עסקים, או ל-7 כשהשוכרת דואגת לניקוי יבש, וימים נוספים הם בתשלום נפרד. אפשר לסנן לפי תקציב. בנוסף יש פיקדון, שהוא תפיסת מסגרת באשראי ולא חיוב.": "Chaque propriétaire fixe le prix de sa robe, affiché à côté de la photo dans le catalogue. Le prix couvre 5 jours ouvrés, ou 7 quand la locataire s'occupe du nettoyage à sec, et les jours supplémentaires se paient en plus. Vous pouvez filtrer par budget. Il y a aussi une caution : une empreinte bancaire, pas un débit.",
 "על כמה ימים המחיר שלי?": "Combien de jours mon prix couvre-t-il ?",
-"המחיר לאירוע הוא ל-5 ימי עסקים, או ל-7 אם בחרת שהשוכרת דואגת לניקוי יבש. שישי ושבת לא נספרים. על כל יום נוסף השוכרת משלמת את המחיר ליום נוסף שכתבת בטופס. אם לא כתבת מחיר כזה, ימים נוספים הם בלי תשלום. אפשר לקבוע גם מינימום ומקסימום ימים.": "Le prix par événement couvre 5 jours ouvrés, ou 7 si vous avez choisi que la locataire s'occupe du nettoyage à sec. Le vendredi et le samedi ne comptent pas. Pour chaque jour supplémentaire, la locataire paie le prix que vous avez indiqué dans le formulaire. Si vous n'en avez pas indiqué, les jours supplémentaires sont gratuits. Vous pouvez aussi fixer un minimum et un maximum de jours.",
 "ל-{0} ימי עסקים": "pour {0} jours ouvrés",
 "לדוגמה, שבועיים (10 ימי עסקים): {0}": "Par exemple, deux semaines (10 jours ouvrés) : {0}",
 "לדוגמה, {0} ימי עסקים: {1}": "Par exemple, {0} jours ouvrés : {1}",
@@ -1536,9 +1535,12 @@
 "אני, והניקוי כלול במחיר. המחיר לאירוע הוא ל-{0} ימי עסקים.": "Moi, et le nettoyage est inclus. Le prix par événement est pour {0} jours ouvrés.",
 "השוכרת, בניקוי יבש לפני ההחזרה. המחיר לאירוע הוא ל-{0} ימי עסקים.": "La locataire, par un nettoyage à sec avant le retour. Le prix par événement est pour {0} jours ouvrés.",
 "מחיר לאירוע, ל-{0} ימי עסקים": "Prix par événement, pour {0} jours ouvrés",
-"על כל יום מעבר ל-{0} ימי העסקים שבמחיר: יום נוסף שהוזמן מראש, או יום איחור שלא אישרת. ריק = בלי תשלום.": "Pour chaque jour au-delà des {0} jours ouvrés du prix : un jour supplémentaire réservé à l'avance, ou un jour de retard que vous n'avez pas accepté. Vide = gratuit.",
 "כשהשמלה חוזרת באיחור יש לך 48 שעות לוותר, ואם לא ויתרת, השוכרת מחויבת.": "Si la robe revient en retard, vous avez 48 heures pour renoncer au paiement, sinon la locataire doit le payer.",
 "ההשכרה הארוכה ביותר היא {0} ימים, כולל שישי ושבת.": "La location la plus longue est de {0} jours, vendredis et samedis compris.",
 "כך השוכרת תראה את המחיר": "Voici comment la locataire verra le prix",
-"שימי לב: לא כתבת מחיר ליום נוסף, ולכן השוכרת לא תשלם על ימים נוספים.": "Attention : vous n'avez pas indiqué de prix pour un jour supplémentaire, la locataire ne paiera donc pas les jours supplémentaires."
+"המחיר לאירוע הוא ל-5 ימי עסקים, או ל-7 אם בחרת שהשוכרת דואגת לניקוי יבש. שישי ושבת לא נספרים. על כל יום נוסף השוכרת משלמת את המחיר ליום נוסף שכתבת בטופס. חובה לכתוב מחיר כזה, ואם כתבת 0, אין תשלום על ימים נוספים וגם לא על איחור. אפשר לקבוע גם מינימום ומקסימום ימים.": "Le prix par événement couvre 5 jours ouvrés, ou 7 si vous avez choisi que la locataire s'occupe du nettoyage à sec. Le vendredi et le samedi ne comptent pas. Pour chaque jour supplémentaire, la locataire paie le prix que vous avez indiqué dans le formulaire. Ce prix est obligatoire, et si vous avez écrit 0, les jours supplémentaires et le retard ne sont pas facturés. Vous pouvez aussi fixer un minimum et un maximum de jours.",
+"על כל יום מעבר ל-{0} ימי העסקים שבמחיר: יום נוסף שהוזמן מראש, או יום איחור שלא אישרת. מי שלא רוצה לגבות כותבת 0.": "Pour chaque jour au-delà des {0} jours ouvrés du prix : un jour supplémentaire réservé à l'avance, ou un jour de retard que vous n'avez pas accepté. Si vous ne voulez rien facturer, écrivez 0.",
+"שימי לב: כתבת 0, ולכן השוכרת לא תשלם על ימים נוספים, וגם לא על איחור.": "Attention : vous avez écrit 0, la locataire ne paiera donc ni les jours supplémentaires, ni le retard.",
+"עוד חסר המחיר ליום נוסף.": "Il manque encore le prix d'un jour supplémentaire.",
+"חסר מחיר ליום נוסף. בלי תשלום? כותבים 0.": "Il manque le prix d'un jour supplémentaire. Gratuit ? Écrivez 0."
 }

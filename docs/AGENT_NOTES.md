@@ -294,7 +294,8 @@ Domain: li-dress.com at GoDaddy (A records to GitHub Pages, CNAME www → edenaz
 - What the price covers (Eden, 2027-01-01): "for 5 business days", or 7 when the renter cleans, and what every further day costs are
   written by `PriceDays.jsx` in the same words in the form, on the dress page and before a request. The question who cleans comes first in
   the price step, because it decides 5 or 7. The longest rental is 14 calendar days = 10 business days (`MOST_BUSINESS_DAYS`), so never
-  show 12. An empty extra-day price = extra days are free, and the form warns about it. An extra day booked ahead is never called late.
+  show 12. The owner has to write the extra-day price (Eden, 2027-01-01):
+  0 = extra days and lateness are free, and the form says so. The database can't tell 0 from empty, so dresses from before keep their 0. An extra day booked ahead is never called late.
 - Price per event includes 5 business days (Friday and Saturday not counted) + price per extra business
   day. If the renter returns it after dry cleaning she gets 2 extra business days free.
 - Lateness (Eden, 2026-12-27 and 28): one price for an extra day and for a late day, 0 is allowed, and a late day is at most 30% of the price for an event; the owner may give it up when the
